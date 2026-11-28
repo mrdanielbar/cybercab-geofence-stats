@@ -6,7 +6,9 @@ The heat on the map is **ordinary traffic** (FHWA HPMS 2024), not Tesla miles.
 
 ![Austin geofence card, v4.3](mockups/austin-geofence-v4.3.png)
 
-The map uses the Austin geofence **in effect on 18 Oct 2026** (valid 31 Aug–23 Oct 2026; 264 sq mi). A later outline, dated 9 Nov 2026, is much larger (443 sq mi, 9.0 billion annual miles) and is in the history tables, not on this card. Earlier mockups are in `mockups/`.
+The map uses the Austin geofence **in effect on 18 Oct 2026** (valid 31 Aug–23 Oct 2026; 264 sq mi). A later outline, dated 9 Nov 2026, is much larger (443 sq mi, 9.0 billion annual miles) and is in the history tables, not on this card. Earlier and later mockups are in `mockups/`.
+
+**Changelog (29 Nov 2026):** Added the v4.4 render scripts and placement-variant mockups (Cybercab cutout on the range line), plus a snapshot of the in-progress v4.5 script. The hero image is still v4.3.
 
 ## Card metrics
 
@@ -72,6 +74,8 @@ python3 render_austin_v43.py
 
 That writes `mockups/austin-geofence-v4.3.png`. `render_austin_v42.py` and `render_austin_v41.py` rebuild the earlier cards the same way.
 
+`python3 render_austin_v44.py` writes `mockups/austin-geofence-v4.4.png`. `python3 render_austin_v44_variants.py` writes the start / middle / end placements and a side-by-side compare; it needs `assets/cybercab-cutout.png`. `render_austin_v45.py` is a snapshot of in-progress work and is not the hero card.
+
 To recompute the Austin geofence history from scratch (needs the 2.6 GB HPMS geodatabase and four county block shapefiles):
 
 ```bash
@@ -85,12 +89,18 @@ python3 compute_austin_history.py
 
 | Path | Role |
 |---|---|
-| `render_austin_v43.py` | Builds the current Austin card |
+| `render_austin_v43.py` | Builds the current hero Austin card (v4.3) |
+| `render_austin_v44.py` | v4.4 card (stylised Cybercab icon) |
+| `render_austin_v44_variants.py` | v4.4 start / middle / end placements with a cutout on the range line |
+| `render_austin_v45.py` | Snapshot of in-progress v4.5 script (not the hero) |
 | `render_austin_v42.py`, `render_austin_v41.py` | Earlier card layouts |
 | `compute_austin_history.py` | Rebuilds the history CSV and SQLite database |
 | `scripts/download_raw.sh` | Fetches HPMS 2024 and Census TIGER blocks into `raw/` |
-| `mockups/austin-geofence-v4.3.png` | Latest card (hero image) |
+| `mockups/austin-geofence-v4.3.png` | Hero image |
+| `mockups/austin-geofence-v4.4.png` | v4.4 card |
+| `mockups/austin-geofence-v4.4-{start,middle,end,compare}.png` | v4.4 placement variants |
 | `mockups/austin-geofence-v4.2.png`, `v4.1.png`, `v4.png` | Prior layouts |
+| `assets/cybercab-cutout.png` | Cutout used by the v4.4 placement variants |
 | `data/austin_card.csv` | Numbers drawn on the card |
 | `data/us_denominators.csv` | US land, road miles, VMT, and population |
 | `data/austin_geofence_history.csv` | Nine Austin geofence versions with area, population, road miles, and VMT |
