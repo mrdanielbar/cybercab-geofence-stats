@@ -1,0 +1,10 @@
+name,namelsad,classfp,pop_2020_blocks,pop_in_geofence,share_of_city,rank_2025,pop_2025,major_50k,covered_10pct,pop_2020_official,pop_2020_source
+Dallas,Dallas city,C1,1224081.0,604089.8624741768,0.46313798498565695,9.0,1329491.0,True,True,1304341.0,"Vintage 2025 estimates base (April 1, 2020)"
+Richardson,Richardson city,C1,78997.0,27327.457304803364,0.22875822287630473,260.0,118542.0,True,True,119460.0,"Vintage 2025 estimates base (April 1, 2020)"
+Irving,Irving city,C1,256684.0,1831.769027232219,0.007133584756006944,91.0,257076.0,False,False,256781.0,"Vintage 2025 estimates base (April 1, 2020)"
+Carrollton,Carrollton city,C1,51339.0,8327.65399586811,0.0623878425245959,218.0,134562.0,False,False,133482.0,"Vintage 2025 estimates base (April 1, 2020)"
+Farmers Branch,Farmers Branch city,C1,35991.0,28876.305651964845,0.8117706525347139,1091.0,38320.0,False,True,35572.0,"Vintage 2025 estimates base (April 1, 2020)"
+University Park,University Park city,C1,25278.0,25278.0,0.9999604414731595,1596.0,25323.0,False,True,25279.0,"Vintage 2025 estimates base (April 1, 2020)"
+Highland Park,Highland Park town,C1,8864.0,8864.0,1.0,,,False,True,8864.0,"2020 Census blocks, area-weighted in 2020 place polygon (Dallas County; place is local)"
+Addison,Addison town,C1,16661.0,8666.102308073487,0.5201429871000232,,,False,True,16661.0,"2020 Census blocks, area-weighted in 2020 place polygon (Dallas County; place is local)"
+Cockrell Hill,Cockrell Hill city,C1,3815.0,183.6961218700136,0.04815101490694983,,,False,False,3815.0,"2020 Census blocks, area-weighted in 2020 place polygon (Dallas County; place is local)"

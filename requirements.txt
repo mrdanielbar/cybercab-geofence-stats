@@ -8,3 +8,4 @@ shapely>=2.0
 pyogrio>=0.9
 pillow>=10.0
 fonttools>=4.0
+openpyxl>=3.1

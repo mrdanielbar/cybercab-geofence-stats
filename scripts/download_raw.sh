@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Download the large inputs that are not stored in this repo.
-# Needed only to *rebuild* data/austin_geofence_history.csv and
-# data/geofences.sqlite. Rendering the Austin card does not need these files.
+# Needed only to *rebuild* Austin history or the Dallas card from scratch.
+# Rendering the committed mockups does not need these files.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -54,9 +54,62 @@ for name in travis williamson bastrop hays; do
   echo "Blocks ready: $dest"
 done
 
+# Dallas County blocks, used by compute_dallas_card.py
+dest="$CENSUS/dallas_co"
+if compgen -G "$dest/tl_2020_48113_tabblock20.shp" > /dev/null; then
+  echo "Blocks already present: $dest"
+else
+  mkdir -p "$dest"
+  zip="$CENSUS/tl_2020_48113_tabblock20.zip"
+  url="https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/tl_2020_48113_tabblock20.zip"
+  echo "Downloading Dallas County blocks (48113)…"
+  curl -L --fail --retry 3 -o "$zip" "$url"
+  unzip -q -o "$zip" -d "$dest"
+  rm -f "$zip"
+  echo "Blocks ready: $dest"
+fi
+
+# 2020 TIGER/Line incorporated places for Texas (Dallas card city coverage)
+dest="$CENSUS/places/tx"
+if compgen -G "$dest/tl_2020_48_place.shp" > /dev/null; then
+  echo "Places already present: $dest"
+else
+  mkdir -p "$dest"
+  zip="$CENSUS/tl_2020_48_place.zip"
+  url="https://www2.census.gov/geo/tiger/TIGER2020/PLACE/tl_2020_48_place.zip"
+  echo "Downloading Texas 2020 place boundaries…"
+  curl -L --fail --retry 3 -o "$zip" "$url"
+  unzip -q -o "$zip" -d "$dest"
+  rm -f "$zip"
+  echo "Places ready: $dest"
+fi
+
+# 2020 PL 94-171 for Texas (Dallas card block population)
+pl="$CENSUS/pl/tx2020.pl.zip"
+if [[ -f "$pl" ]]; then
+  echo "PL 94-171 already present: $pl"
+else
+  mkdir -p "$CENSUS/pl"
+  url="https://www2.census.gov/programs-surveys/decennial/2020/data/01-Redistricting_File--PL_94-171/Texas/tx2020.pl.zip"
+  echo "Downloading Texas 2020 PL 94-171…"
+  curl -L --fail --retry 3 -o "$pl" "$url"
+  echo "PL ready: $pl"
+fi
+
+# Census Vintage 2025 incorporated-place rank table
+popest="$CENSUS/popest/SUB-IP-EST2025-ANNRNK.xlsx"
+if [[ -f "$popest" ]]; then
+  echo "Place ranks already present: $popest"
+else
+  mkdir -p "$CENSUS/popest"
+  url="https://www2.census.gov/programs-surveys/popest/tables/2020-2025/cities/totals/SUB-IP-EST2025-ANNRNK.xlsx"
+  echo "Downloading Vintage 2025 place-rank table…"
+  echo "(If this URL 404s, get SUB-IP-EST2025-ANNRNK.xlsx from census.gov and save it at $popest.)"
+  curl -L --fail --retry 3 -o "$popest" "$url" || echo "Place-rank download failed; place the Census file at $popest manually."
+fi
+
 echo
 echo "Raw inputs are in $RAW"
-echo "Block population counts used by the history script are already in"
-echo "  data/austin_area_block_pop.csv"
-echo "  (2020 Census PL 94-171 P1, blocks in the four counties above)."
-echo "Rebuild history with:  python3 compute_austin_history.py"
+echo "Austin block population counts are already in data/austin_area_block_pop.csv."
+echo "Rebuild Austin history with:  python3 compute_austin_history.py"
+echo "Rebuild the Dallas card with:  python3 compute_dallas_card.py"
