@@ -1,0 +1,2 @@
+city,area_sq_mi,area_pct_us_land,road_mi_hpms,road_pct_us,vmt_annual,vmt_pct_us,pop_2020,pop_pct_us,n_segments_colored,pct_min,pct_p50,pct_p99,pct_max,vmin_pct,vmax_pct
+Austin,263.816623,0.0074674,2906.233758,0.068974,7712179385.589766,0.232401,797485.6,0.240606,6958,0.00000140,0.006561,0.08680,0.227113,0.001,0.3

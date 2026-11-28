@@ -1,0 +1,5 @@
+metric,value,source
+us_land_area_sq_mi,3533038.280,"Census 2020 GEOINFO (GEOINFO2020.GEOINFO), 50 states + DC, land only"
+us_public_road_mi,4213536,"FHWA HM-20 2025, data.transportation.gov 3hqe-sh4k, 50 states + DC (2024 published PDF: 4,208,454)"
+us_vmt_annual,3318485319230,"FHWA VM-2 2025, data.transportation.gov nps9-3pm2, 50 states + DC"
+us_pop_2020,331449281,"Census 2020 resident population, 50 states + DC"

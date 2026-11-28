@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Download the large inputs that are not stored in this repo.
+# Needed only to *rebuild* data/austin_geofence_history.csv and
+# data/geofences.sqlite. Rendering the Austin card does not need these files.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+RAW="$ROOT/raw"
+HPMS_DIR="$RAW/hpms"
+CENSUS="$RAW/census"
+mkdir -p "$HPMS_DIR" "$CENSUS"
+
+# FHWA Highway Performance Monitoring System 2024, via BTS NTAD.
+# Item page: https://geodata.bts.gov/datasets/5e6a977c2d7c4ec1bdc82e684d3384f2
+# Data as of 31 Dec 2024. The zip expands to HPMS2024.gdb (~2.6 GB download).
+HPMS_URL="https://www.arcgis.com/sharing/rest/content/items/5e6a977c2d7c4ec1bdc82e684d3384f2/data"
+HPMS_ZIP="$RAW/HPMS2024.zip"
+
+if [[ ! -d "$HPMS_DIR/HPMS2024.gdb" ]]; then
+  echo "Downloading HPMS 2024 file geodatabase (~2.6 GB)…"
+  curl -L --fail --retry 3 -o "$HPMS_ZIP" "$HPMS_URL"
+  echo "Unpacking into $HPMS_DIR"
+  unzip -q -o "$HPMS_ZIP" -d "$HPMS_DIR"
+  echo "HPMS ready: $HPMS_DIR/HPMS2024.gdb"
+else
+  echo "HPMS already present: $HPMS_DIR/HPMS2024.gdb"
+fi
+
+# 2020 Census TIGER/Line tabulation blocks for the four counties that
+# intersect Austin geofence versions. Unzipped folders are read by
+# compute_austin_history.py.
+# https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/
+declare -A COUNTIES=(
+  [travis]=48453
+  [williamson]=48491
+  [bastrop]=48021
+  [hays]=48209
+)
+
+for name in travis williamson bastrop hays; do
+  fips="${COUNTIES[$name]}"
+  dest="$CENSUS/$name"
+  if compgen -G "$dest/tl_2020_${fips}_tabblock20.shp" > /dev/null; then
+    echo "Blocks already present: $dest"
+    continue
+  fi
+  mkdir -p "$dest"
+  zip="$CENSUS/tl_2020_${fips}_tabblock20.zip"
+  url="https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/tl_2020_${fips}_tabblock20.zip"
+  echo "Downloading $name County blocks ($fips)…"
+  curl -L --fail --retry 3 -o "$zip" "$url"
+  unzip -q -o "$zip" -d "$dest"
+  rm -f "$zip"
+  echo "Blocks ready: $dest"
+done
+
+echo
+echo "Raw inputs are in $RAW"
+echo "Block population counts used by the history script are already in"
+echo "  data/austin_area_block_pop.csv"
+echo "  (2020 Census PL 94-171 P1, blocks in the four counties above)."
+echo "Rebuild history with:  python3 compute_austin_history.py"

@@ -1,0 +1,17 @@
+# Large raw downloads (HPMS 2024 GDB is ~2.6 GB; Census TIGER extracts)
+raw/
+HPMS2024.zip
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+
+# Tool / OS caches
+.contextily_cache/
+.cache/
+*.gpkg-journal
+.DS_Store
