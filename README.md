@@ -4,13 +4,15 @@ Austin-only stats and map cards for Tesla’s Robotaxi / Cybercab service area: 
 
 The heat on the map is **ordinary traffic** (FHWA HPMS 2024), not Tesla miles.
 
-![Austin geofence card, v4.5](mockups/austin-geofence-v4.5.png)
+![Austin geofence card, v4.6](mockups/austin-geofence-v4.6.png)
 
 The map uses the Austin geofence **in effect on 18 Oct 2026** (valid 31 Aug–23 Oct 2026; 264 sq mi). A later outline, dated 9 Nov 2026, is much larger (443 sq mi, 9.0 billion annual miles) and is in the history tables, not on this card. Earlier and later mockups are in `mockups/`.
 
 **Changelog (29 Nov 2026):** Added the v4.4 render scripts and placement-variant mockups (Cybercab cutout on the range line).
 
 **Changelog (29 Nov 2026, later):** v4.5 is now the hero card. The legend is a uniform-width bar at the bottom, road width is linear in each section’s share of geofence VMT, and the Cybercab cutout is 2× the v4.4 size and sits left of the range line.
+
+**Changelog (29 Nov 2026, v4.6):** v4.6 is the hero card. Low-share roads use a 1.0 px width floor and a brighter low-end blue (width still linear in VMT share above that floor; red still heaviest). “#12 US city” is 1.6× its v4.5 size. Annual VMT sits directly under the top share figure, written as “7.71 B annual VMT in geofence.” Area % and road miles % share one row. The Teslas-in-geofence stat is removed; the robotaxi count stays a placeholder. Fine print on the PNG is two short credit lines; the method stays in this README. The Cybercab range line is a champagne-to-bronze gold gradient at the same true 279 mi scale, with the cutout left of the start.
 
 ## Card metrics
 
@@ -20,10 +22,9 @@ The map uses the Austin geofence **in effect on 18 Oct 2026** (valid 31 Aug–23
 | **Population, % of US** | **0.241%** | 2020 Census block population, area-weighted into the polygon, divided by the 2020 US resident population (331,449,281). Equals 797,486 people. |
 | **#12 US city** | City of Austin | Census Vintage 2025 place estimates, 1 July 2025 (Austin city 1,002,632). Rank of the **incorporated city**, not of the geofence population. |
 | **Robotaxis in geofence** | — | **Placeholder.** No official count is on the card. |
-| **Teslas in geofence** | — | **Placeholder.** No official count is on the card. |
 | **Area, % of US land** | 0.0075% (264 sq mi) | Geofence area in UTM (EPSG:32614), divided by US land area (Census 2020 GEOINFO: 3,533,038.280 sq mi, 50 states + DC). |
 | **Road miles, % of US** | 0.069% (2,906 mi) | HPMS 2024 centerline miles clipped to the geofence, including local streets with no AADT, divided by US public road miles (FHWA HM-20 2025: 4,213,536 mi). |
-| **Annual miles** | 7.71 billion | AADT × clipped centerline length (mi) × 365, on counted roads only. |
+| **Annual VMT in geofence** | 7.71 billion | AADT × clipped centerline length (mi) × 365, on counted roads only. Shown under the top share figure. |
 | **Cybercab range (est.)** | 279 mi | True-scale line next to the map, folded because a straight 279-mile bar would be about 8× the panel width. |
 
 ### Colour scale
@@ -32,11 +33,11 @@ Each line is one **undissolved** HPMS 2024 section clipped to the geofence, colo
 
 > section annual VMT ÷ all counted-road VMT inside the Austin geofence
 
-on a log scale from **0.001% to 0.3%**. The busiest section is 0.227%. Local streets (functional system 7) usually have no AADT in HPMS, so they are omitted from the heat and from the 7.71 billion / 0.232% figures; they **are** included in the 2,906 road-mile count (892 mi with AADT + 2,014 mi local, no AADT). Road miles are HPMS clipped centerlines, not OSM.
+on a log scale from **0.001% to 0.3%**. Line width is linear in the same share, with a **1.0 px floor** and a 7 px cap at 0.3% (the busiest Austin section is 0.227%, drawn at 5.54 px). Local streets (functional system 7) usually have no AADT in HPMS, so they are omitted from the heat and from the 7.71 billion / 0.232% figures; they **are** included in the 2,906 road-mile count (892 mi with AADT + 2,014 mi local, no AADT). Road miles are HPMS clipped centerlines, not OSM.
 
 ## Estimated or placeholder
 
-- **Robotaxis in geofence** and **Teslas in geofence** are placeholders.
+- **Robotaxis in geofence** is a placeholder.
 - **Cybercab range** is an estimate: Tesla’s invited-buyer configurator figure, “279 mi (EPA est.),” reported 19 Nov 2026. It is not the unadjusted EPA CSI figure (418.226 mi, May 2026).
 - Some older outlines in the history file were **traced from published maps**, not exact app polygons. See the `source` column in `data/austin_geofence_history.csv`. The 18 Oct 2026 outline used on the card is an exact app polygon (`exact = True`).
 
@@ -46,7 +47,7 @@ on a log scale from **0.001% to 0.3%**. The busiest section is 0.227%. Local str
 2. **Area.** Polygon area in the local UTM zone (EPSG:32614), converted with 1,609.344 m = 1 mi.
 3. **Population.** 2020 Census PL 94-171 block counts (P1), area-weighted into the polygon (intersection area / block area) in EPSG:5070. Blocks are TIGER/Line 2020 tabulation blocks for Travis, Williamson, Bastrop, and Hays Counties.
 4. **Road miles and VMT.** FHWA HPMS 2024 (BTS NTAD GDB, data as of 31 Dec 2024), clipped to the polygon. VMT = AADT × clipped length × 365. HPMS stores one centerline per route with two-way AADT, so divided highways are not double-counted.
-5. **Range line.** 279 miles of true ground distance at the geofence’s latitude, drawn in Web Mercator with the same metres-per-pixel convention as the map and the 5-mile scale bar, then folded to fit.
+5. **Range line.** 279 miles of true ground distance at the geofence’s latitude, drawn in Web Mercator with the same metres-per-pixel convention as the map and the 5-mile scale bar (40.793 true m/px; axes 1314×978), then folded to fit. From v4.6 the line is a gold gradient, pale champagne at the start to deep amber/bronze at the end, matching the Cybercab cutout.
 
 Geofence history (nine Austin versions, 22 Jun 2025 onward) is computed the same way and stored as data, not drawn on the card: `data/austin_geofence_history.csv` and `data/geofences.sqlite` (table `geofence_versions`).
 
@@ -65,18 +66,18 @@ Geofence history (nine Austin versions, 22 Jun 2025 onward) is computed the same
 
 ## Reproduce
 
-Render the v4.3 card from the processed inputs already in `data/` (no HPMS download required). OpenStreetMap tiles are fetched at render time.
+Render the current card from the processed inputs already in `data/` (no HPMS download required). OpenStreetMap tiles are fetched at render time.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python3 render_austin_v43.py
+python3 render_austin_v46.py
 ```
 
-`python3 render_austin_v45.py` writes the current hero, `mockups/austin-geofence-v4.5.png`, and needs `assets/cybercab-cutout.png`.
+`python3 render_austin_v46.py` writes the current hero, `mockups/austin-geofence-v4.6.png`, and needs `assets/cybercab-cutout.png`.
 
-`python3 render_austin_v43.py` rebuilds the previous hero. `render_austin_v42.py` and `render_austin_v41.py` rebuild earlier cards. `python3 render_austin_v44.py` writes `mockups/austin-geofence-v4.4.png`. `python3 render_austin_v44_variants.py` writes the start / middle / end placements and a side-by-side compare.
+`python3 render_austin_v45.py` rebuilds the previous hero. `render_austin_v43.py`, `render_austin_v42.py`, and `render_austin_v41.py` rebuild earlier cards. `python3 render_austin_v44.py` writes `mockups/austin-geofence-v4.4.png`. `python3 render_austin_v44_variants.py` writes the start / middle / end placements and a side-by-side compare.
 
 To recompute the Austin geofence history from scratch (needs the 2.6 GB HPMS geodatabase and four county block shapefiles):
 
@@ -91,19 +92,21 @@ python3 compute_austin_history.py
 
 | Path | Role |
 |---|---|
-| `render_austin_v45.py` | Builds the current hero Austin card (v4.5) |
+| `render_austin_v46.py` | Builds the current hero Austin card (v4.6) |
+| `render_austin_v45.py` | Previous hero (v4.5 layout) |
 | `render_austin_v44.py` | v4.4 card (stylised Cybercab icon) |
 | `render_austin_v44_variants.py` | v4.4 start / middle / end placements with a cutout on the range line |
-| `render_austin_v43.py` | Previous hero (v4.3 layout) |
+| `render_austin_v43.py` | v4.3 layout |
 | `render_austin_v42.py`, `render_austin_v41.py` | Earlier card layouts |
 | `compute_austin_history.py` | Rebuilds the history CSV and SQLite database |
 | `scripts/download_raw.sh` | Fetches HPMS 2024 and Census TIGER blocks into `raw/` |
-| `mockups/austin-geofence-v4.5.png` | Hero image |
-| `mockups/austin-geofence-v4.3.png` | Previous hero |
+| `mockups/austin-geofence-v4.6.png` | Hero image |
+| `mockups/austin-geofence-v4.5.png` | Previous hero |
+| `mockups/austin-geofence-v4.3.png` | v4.3 card |
 | `mockups/austin-geofence-v4.4.png` | v4.4 card |
 | `mockups/austin-geofence-v4.4-{start,middle,end,compare}.png` | v4.4 placement variants |
 | `mockups/austin-geofence-v4.2.png`, `v4.1.png`, `v4.png` | Prior layouts |
-| `assets/cybercab-cutout.png` | Cutout used by the v4.4 placement variants |
+| `assets/cybercab-cutout.png` | Cutout used from v4.4 onward |
 | `data/austin_card.csv` | Numbers drawn on the card |
 | `data/us_denominators.csv` | US land, road miles, VMT, and population |
 | `data/austin_geofence_history.csv` | Nine Austin geofence versions with area, population, road miles, and VMT |
