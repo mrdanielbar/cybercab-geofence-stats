@@ -1,0 +1,658 @@
+#!/usr/bin/env python3
+"""v4.9 Dallas mockup, same design as Austin v4.9.
+
+Current Dallas geofence (EwoutH/robotaxi_stats, 25 Nov 2026). Combined stats
+are for the whole geofence. Title names Dallas and Richardson because both
+are major cities (Vintage 2025 pop ≥ 50,000) with more than 10% of the city's
+population inside the geofence. Ranks: #9 Dallas, #260 Richardson (Vintage 2025).
+Robotaxi count is 252 (est.), Robotaxi Tracker, 28 Nov 2026.
+
+Writes mockups/dallas-geofence-v4.9.png. Does not overwrite Austin or earlier PNGs.
+"""
+from __future__ import annotations
+
+import json, math, textwrap, warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import geopandas as gpd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib import colors as mcolors
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.collections import LineCollection
+from PIL import Image
+import contextily as ctx
+import contextily.tile as _ctxt
+from shapely.geometry import shape, box as shapely_box
+
+warnings.filterwarnings("ignore")
+_ctxt.USER_AGENT = "tesla-robotaxi-geofence-map/4.9 (small research render; OSM tile policy followed; cached)"
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "data"
+OUT = ROOT / "mockups"
+GEOJSON = DATA / "dallas_current.geojson"
+SEGS = DATA / "segments_dallas_current.gpkg"
+CARD_CSV = DATA / "dallas_card.csv"
+OUT.mkdir(exist_ok=True)
+CUTOUT = ROOT / "assets" / "cybercab-cutout.png"
+
+VMIN, VMAX = 0.001, 0.3
+NORM = mcolors.LogNorm(VMIN, VMAX)
+CMAP = LinearSegmentedColormap.from_list(
+    "blue_red",
+    # Brighter low-end blue so thin roads stay visible on the dark basemap.
+    ["#5eb8f5", "#3d8fd4", "#7ebce0", "#fee391", "#fd8d3c", "#e31a1c", "#7f0000"],
+    N=256,
+)
+# Polished gold, lit from the upper left. Same sheen on every stretch of the bar.
+METAL_INTENSITY_STOPS = [
+    (0.00, (0x3D, 0x24, 0x08)),
+    (0.22, (0x6B, 0x3D, 0x0A)),
+    (0.50, (0xC8, 0x96, 0x2A)),
+    (0.78, (0xE8, 0xC8, 0x6A)),
+    (1.00, (0xF8, 0xEF, 0xD0)),
+]
+BAR_WIDTH_PX = 11.0
+# Centerline fillet; must exceed half-width so the inner corner stays slightly rounded.
+CORNER_RADIUS_PX = 9.0
+# Light direction: from upper left and a bit above the page (unit vector x, y, z).
+METAL_LIGHT = ( -0.50, 0.55, 0.67 )
+
+# Width is linear in VMT share, with a 1.0 px floor so low-share roads stay visible.
+# Colour-scale cap (0.3%) → 7 px. Colour itself stays on the log scale.
+LW_MIN, LW_MAX = 1.0, 7.0
+
+# 1.6× the v4.5 rank size (14.5 pt).
+RANK_PT = 14.5 * 1.6
+
+CYBERCAB_RANGE_MI = 279.0
+CYBERCAB_LABEL = "Cybercab range (est.)"
+CYBERCAB_LABEL_PT = 10.5 * 1.5  # 15.75
+
+GAP_MI_V42 = 0.80
+GAP_MI_V43 = GAP_MI_V42 * 1.15  # 0.92 mi; v4.3 gap rule
+GAP_MI = GAP_MI_V43 * 1.5   # 1.38 mi; wider gap between fence and range line
+
+# v4.4 icon was 54 px wide; 2× = 108 px.
+CAB_WIDTH_PX_V44 = 54
+CAB_WIDTH_PX = CAB_WIDTH_PX_V44 * 2
+
+CAB_CLEAR_PX = 15.0
+US_VMT = 3_318_485_319_230
+# Est. annual miles per robotaxi: Tesla Safety Report Austin week
+# ending 18 Oct 2026 (437,800 mi) ÷ 7 ÷ ~460 Austin robotaxis then
+# × 365. Fleet ~460 is the contemporaneous late-Oct 2026 count
+# (Robotaxi Tracker path: 265 on 30 Sep, 674 on 31 Oct; ~460 mid-month).
+AVG_ANNUAL_MI_PER_ROBOTAXI = 437_800 / 7 * 365 / 460  # 49,626
+
+
+def cab_size(cutout, m_per_px):
+    w = CAB_WIDTH_PX * m_per_px
+    h = w * (cutout.shape[0] / cutout.shape[1])
+    return w, h
+
+
+def measure_title_merc(ax, m_per_px):
+    """Title width/height in map units, including the dark bbox pad."""
+    tmp = ax.text(
+        0, 0, CYBERCAB_LABEL, fontsize=CYBERCAB_LABEL_PT, color="white",
+        fontweight="normal", va="bottom", ha="left",
+        bbox=dict(fc="black", ec="none", alpha=0.55, pad=2.2),
+    )
+    ax.figure.canvas.draw()
+    r = tmp.get_window_extent(renderer=ax.figure.canvas.get_renderer())
+    tmp.remove()
+    return r.width * m_per_px, r.height * m_per_px
+
+
+def clearance_px(box, geom, m_per_px):
+    if geom is None or geom.is_empty:
+        return float("inf")
+    if box.intersects(geom):
+        inter = box.intersection(geom)
+        # negative if overlapping, in px
+        return -((inter.area ** 0.5) / m_per_px) if not inter.is_empty else 0.0
+    return float(box.distance(geom) / m_per_px)
+
+
+def place_cab_and_title(ax, cutout, xs, ys, ext, px_w, fence_geom, lat, width_merc, roads_geom=None):
+    """Park the car with ≥15 px gap from fence, roads, bars, title, and map edges.
+
+    The 1.38 mi fence-to-range gap is narrower than the 108 px car plus margins,
+    so the car sits above the serpentine, beside the range title.
+    """
+    from shapely.geometry import LineString
+
+    m_per_px = (ext[2] - ext[0]) / px_w
+    clear = CAB_CLEAR_PX * m_per_px
+    w, h = cab_size(cutout, m_per_px)
+    title_w, title_h = measure_title_merc(ax, m_per_px)
+    bar_top = float(ys.max()) + width_merc / 2.0
+    # Shelf above the bars
+    y0 = bar_top + clear
+    y1 = y0 + h
+    # If the shelf would hit the map top, drop it to keep 15 px under the axes edge
+    if y1 + clear > ext[3]:
+        y1 = ext[3] - clear
+        y0 = y1 - h
+    # Group: [car] 15px [title], centered on the serpentine, then clamped
+    group_w = w + clear + title_w
+    mid = (float(xs[0]) + float(xs[-1])) / 2.0
+    x_left = mid - group_w / 2.0
+    min_x = ext[0] + clear
+    max_x = ext[2] - clear
+    if x_left < min_x:
+        x_left = min_x
+    if x_left + group_w > max_x:
+        x_left = max_x - group_w
+    x0, x1 = x_left, x_left + w
+    title_x = x1 + clear
+    # Vertically center the title on the car
+    title_y = (y0 + y1) / 2.0
+
+    cab_box = shapely_box(x0, y0, x1, y1)
+    title_box = shapely_box(title_x, title_y - title_h / 2.0, title_x + title_w, title_y + title_h / 2.0)
+    bar_geom = LineString(list(zip(xs, ys))).buffer(width_merc / 2.0, cap_style=2, join_style=1)
+    notes = ["cab above the range line, beside the title (1.38 mi gap too narrow for 108 px car + 15 px margins)"]
+
+    # Nudge up if we still clip the bars (shouldn't after bar_top+clear)
+    if cab_box.intersects(bar_geom):
+        y0 = bar_geom.bounds[3] + clear
+        y1 = y0 + h
+        cab_box = shapely_box(x0, y0, x1, y1)
+        title_y = (y0 + y1) / 2.0
+        title_box = shapely_box(title_x, title_y - title_h / 2.0, title_x + title_w, title_y + title_h / 2.0)
+        notes.append("nudged cab up to clear the bars")
+
+    clears = {
+        "fence": clearance_px(cab_box, fence_geom, m_per_px),
+        "bars": clearance_px(cab_box, bar_geom, m_per_px),
+        "title": clearance_px(cab_box, title_box, m_per_px),
+        "roads": clearance_px(cab_box, roads_geom, m_per_px) if roads_geom is not None else float("inf"),
+        "map_left": (x0 - ext[0]) / m_per_px,
+        "map_right": (ext[2] - x1) / m_per_px,
+        "map_bottom": (y0 - ext[1]) / m_per_px,
+        "map_top": (ext[3] - y1) / m_per_px,
+    }
+    ok = all(v >= CAB_CLEAR_PX - 0.05 for v in clears.values())
+    if not ok:
+        notes.append("CLEARANCE SHORTFALL")
+
+    ax.text(
+        title_x, title_y, CYBERCAB_LABEL, ha="left", va="center",
+        fontsize=CYBERCAB_LABEL_PT, color="white", zorder=18, fontweight="normal",
+        bbox=dict(fc="black", ec="none", alpha=0.55, pad=2.2),
+    )
+    ax.imshow(
+        cutout, extent=(x0, x1, y0, y1),
+        origin="upper", interpolation="lanczos", zorder=20,
+        aspect="auto", clip_on=True,
+    )
+    return dict(
+        x0=x0, x1=x1, y0=y0, y1=y1,
+        w_mi=merc_to_miles(w, lat), h_mi=merc_to_miles(h, lat),
+        notes=notes, clears_px=clears, ok=ok,
+        overlaps_fence=clears["fence"] < CAB_CLEAR_PX,
+    )
+
+
+def miles_to_merc(miles: float, lat: float) -> float:
+    return miles * 1609.344 / math.cos(math.radians(lat))
+
+
+def merc_to_miles(merc: float, lat: float) -> float:
+    return merc * math.cos(math.radians(lat)) / 1609.344
+
+
+def hex_color(pct: float) -> str:
+    v = min(max(float(pct), VMIN), VMAX)
+    return mcolors.to_hex(CMAP(NORM(v)))
+
+
+def heat_width(pct) -> np.ndarray:
+    """Linear in share of geofence VMT, clipped to the colour-scale cap."""
+    t = np.clip(np.asarray(pct, dtype=float) / VMAX, 0.0, 1.0)
+    return LW_MIN + t * (LW_MAX - LW_MIN)
+
+
+def osm_basemap(ax, ext, px_w):
+    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * ((ext[1] + ext[3]) / 2 + 20037508.34) / 40075016.68))))
+    z = int(min(15, max(8, math.ceil(math.log2(156543.03 * math.cos(math.radians(lat)) * px_w / (ext[2] - ext[0]))))))
+    img, e = ctx.bounds2img(ext[0], ext[1], ext[2], ext[3], zoom=z, source=ctx.providers.OpenStreetMap.Mapnik, ll=False)
+    a = img[..., :3].astype(float)
+    gray = a @ np.array([0.299, 0.587, 0.114])
+    out = (255 - gray) * 0.20 + 26
+    out = np.stack([out.clip(0, 255)] * 3, axis=-1).astype("uint8")
+    ax.imshow(out, extent=e, interpolation="bilinear", zorder=0, origin="upper")
+    ax.set_xlim(ext[0], ext[2])
+    ax.set_ylim(ext[1], ext[3])
+
+
+def fit_extent(ax, fence_bounds, pad=0.08):
+    b = fence_bounds
+    dx, dy = (b[2] - b[0]) * pad, (b[3] - b[1]) * pad
+    ext = (b[0] - dx, b[1] - dy, b[2] + dx, b[3] + dy)
+    bb = ax.get_position()
+    ar = bb.width * ax.figure.get_figwidth() / (bb.height * ax.figure.get_figheight())
+    w, h = ext[2] - ext[0], ext[3] - ext[1]
+    cx, cy = (ext[0] + ext[2]) / 2, (ext[1] + ext[3]) / 2
+    if w / h < ar:
+        w = h * ar
+    else:
+        h = w / ar
+    return (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+
+
+def shift_extent_left(ext, fence_bounds, lat, left_pad_mi=1.7):
+    w = ext[2] - ext[0]
+    left = fence_bounds[0] - miles_to_merc(left_pad_mi, lat)
+    return (left, ext[1], left + w, ext[3])
+
+
+def scalebar_bottom_right(ax, ext, miles, lat, right_x, color="white"):
+    """5 mi bar at the bottom of the map, right-aligned just left of right_x."""
+    L = miles_to_merc(miles, lat)
+    pad_x = miles_to_merc(0.35, lat)
+    pad_y = (ext[3] - ext[1]) * 0.035
+    x1 = right_x - pad_x
+    x0 = x1 - L
+    y0 = ext[1] + pad_y
+    ax.plot([x0, x1], [y0, y0], color=color, lw=3, zorder=14, solid_capstyle="butt")
+    ax.text(
+        x0 + L / 2, y0 + (ext[3] - ext[1]) * 0.010, f"{miles} mi",
+        ha="center", va="bottom", fontsize=8.5, color=color, zorder=14,
+        bbox=dict(fc="black", ec="none", alpha=0.45, pad=1.2),
+    )
+
+
+def serpentine_path(x0, y_lo, total_merc, max_width_merc, max_height_merc, lat):
+    width = min(max_width_merc, total_merc * 0.5)
+    remain = total_merc - width
+    n = max(2, math.ceil(remain / max_height_merc - 1e-12))
+    H = remain / n
+    if H > max_height_merc:
+        n += 1
+        H = remain / n
+    pitch = width / (n - 1)
+    y_hi = y_lo + H
+    xs, ys = [x0], [y_hi]
+    going_down = True
+    x = x0
+    for i in range(n):
+        ys.append(y_lo if going_down else y_hi)
+        xs.append(x)
+        if i < n - 1:
+            x = x + pitch
+            xs.append(x)
+            ys.append(y_lo if going_down else y_hi)
+            going_down = not going_down
+    length = sum(math.hypot(xs[i + 1] - xs[i], ys[i + 1] - ys[i]) for i in range(len(xs) - 1))
+    return np.array(xs), np.array(ys), length, n, merc_to_miles(H, lat), merc_to_miles(pitch, lat)
+
+
+def plot_heat_roads(ax, segs):
+    """Colour on the log scale; width linear in share. Thin first, thick red on top."""
+    g = segs.explode(index_parts=False, ignore_index=True)
+    widths = heat_width(g.pct.values)
+    order = np.argsort(widths, kind="mergesort")
+    lines, lws, colors = [], [], []
+    for i in order:
+        geom = g.geometry.iloc[i]
+        if geom is None or geom.is_empty or geom.geom_type != "LineString":
+            continue
+        xy = np.asarray(geom.coords)
+        if len(xy) < 2:
+            continue
+        lines.append(xy)
+        lws.append(float(widths[i]))
+        colors.append(hex_color(g.pct.iloc[i]))
+    ax.add_collection(LineCollection(
+        lines, colors=colors, linewidths=lws,
+        capstyle="round", joinstyle="round", zorder=5,
+    ))
+    return len(lines), float(min(lws)), float(max(lws))
+
+
+def fillet_polyline(xs, ys, radius, n_arc=14):
+    """Replace every sharp corner with a short circular arc of uniform radius."""
+    xs = np.asarray(xs, dtype=float)
+    ys = np.asarray(ys, dtype=float)
+    if len(xs) < 3 or radius <= 0:
+        return xs, ys
+    out_x, out_y = [xs[0]], [ys[0]]
+    for i in range(1, len(xs) - 1):
+        p0 = np.array([xs[i - 1], ys[i - 1]])
+        p1 = np.array([xs[i], ys[i]])
+        p2 = np.array([xs[i + 1], ys[i + 1]])
+        u, v = p1 - p0, p2 - p1
+        lu, lv = float(np.hypot(*u)), float(np.hypot(*v))
+        if lu < 1e-9 or lv < 1e-9:
+            continue
+        u /= lu
+        v /= lv
+        det = u[0] * v[1] - u[1] * v[0]
+        turn = math.atan2(det, float(np.clip(np.dot(u, v), -1.0, 1.0)))
+        if abs(turn) < 1e-6:
+            out_x.append(p1[0])
+            out_y.append(p1[1])
+            continue
+        half = abs(turn) / 2.0
+        offset = radius / math.tan(half)
+        offset = min(offset, lu * 0.49, lv * 0.49)
+        r = offset * math.tan(half)
+        start = p1 - u * offset
+        end = p1 + v * offset
+        n_in = np.array([-u[1], u[0]])
+        sign = 1.0 if turn > 0 else -1.0
+        center = start + n_in * sign * r
+        a0 = math.atan2(start[1] - center[1], start[0] - center[0])
+        a1 = math.atan2(end[1] - center[1], end[0] - center[0])
+        if sign > 0 and a1 <= a0:
+            a1 += 2 * math.pi
+        if sign < 0 and a1 >= a0:
+            a1 -= 2 * math.pi
+        for ang in np.linspace(a0, a1, n_arc + 1)[:-1]:
+            out_x.append(center[0] + r * math.cos(ang))
+            out_y.append(center[1] + r * math.sin(ang))
+        out_x.append(end[0])
+        out_y.append(end[1])
+    out_x.append(xs[-1])
+    out_y.append(ys[-1])
+    return np.asarray(out_x), np.asarray(out_y)
+
+
+def densify_path(xs, ys, spacing):
+    """Even samples along a polyline, about `spacing` apart in map units."""
+    xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+    dist = np.hypot(np.diff(xs), np.diff(ys))
+    s = np.concatenate([[0.0], np.cumsum(dist)])
+    if s[-1] <= 0:
+        return xs, ys
+    n = max(int(math.ceil(s[-1] / spacing)) + 1, 2)
+    t = np.linspace(0.0, s[-1], n)
+    return np.interp(t, s, xs), np.interp(t, s, ys)
+
+
+def path_normals(xs, ys):
+    """Unit left-normals of a dense polyline (average of adjacent segment normals)."""
+    pts = np.column_stack([xs, ys])
+    d = np.diff(pts, axis=0)
+    ln = np.hypot(d[:, 0], d[:, 1])
+    ln = np.maximum(ln, 1e-12)
+    T = d / ln[:, None]
+    Nseg = np.column_stack([-T[:, 1], T[:, 0]])
+    N = np.empty_like(pts)
+    N[0] = Nseg[0]
+    N[-1] = Nseg[-1]
+    N[1:-1] = Nseg[:-1] + Nseg[1:]
+    nn = np.hypot(N[:, 0], N[:, 1])
+    nn = np.maximum(nn, 1e-12)
+    return N / nn[:, None]
+
+
+def metal_rgb(intensity):
+    """Map 0–1 lighting intensity to polished-gold RGB in 0–1 floats."""
+    stops_x, stops_c = zip(*METAL_INTENSITY_STOPS)
+    rgb = np.column_stack([np.interp(intensity, stops_x, ch) for ch in zip(*stops_c)])
+    return np.clip(rgb / 255.0, 0.0, 1.0)
+
+
+def metal_sheen_rgb(s, normals):
+    """Cylinder sheen at signed width coordinate s in [-1, 1], lit from upper left.
+
+    The light is fixed in map space, so parallel stretches share the same highlight
+    side (left on verticals, top on horizontals) and corners blend uniformly.
+    """
+    Lx, Ly, Lz = METAL_LIGHT
+    nrm = math.hypot(Lx, Ly, Lz) or 1.0
+    Lx, Ly, Lz = Lx / nrm, Ly / nrm, Lz / nrm
+    # s = -1 is the +N (left-of-path) edge; 3D normal leans that way.
+    nz = np.sqrt(np.clip(1.0 - s**2, 0.0, 1.0))
+    nx = -s * normals[:, 0]
+    ny = -s * normals[:, 1]
+    ndotl = np.clip(nx * Lx + ny * Ly + nz * Lz, 0.0, 1.0)
+    spec = ndotl ** 10
+    intensity = np.clip(0.12 + 0.70 * ndotl + 0.28 * spec, 0.0, 1.0)
+    return metal_rgb(intensity)
+
+
+def draw_gold_range_line(ax, xs, ys, width_merc, outline_merc, radius_merc, spacing_merc):
+    """One continuous bent metal bar: uniform width, filleted corners, one sheen."""
+    xs, ys = fillet_polyline(xs, ys, radius_merc, n_arc=16)
+    xs, ys = densify_path(xs, ys, spacing_merc)
+    N = path_normals(xs, ys)
+    hw = width_merc / 2.0
+    pad = outline_merc
+
+    # Single dark under-stroke, same rounded path, slightly wider.
+    # Build the outline as a closed ribbon around the path (no segment caps).
+    n_across = 25
+    s = np.linspace(-1.0, 1.0, n_across)
+    X = xs[:, None] + N[:, 0, None] * (s[None, :] * hw)
+    Y = ys[:, None] + N[:, 1, None] * (s[None, :] * hw)
+    # Outline polygon: left edge + reversed right edge, plus square-ish ends.
+    ox = np.concatenate([
+        xs + N[:, 0] * (hw + pad),
+        (xs - N[:, 0] * (hw + pad))[::-1],
+    ])
+    oy = np.concatenate([
+        ys + N[:, 1] * (hw + pad),
+        (ys - N[:, 1] * (hw + pad))[::-1],
+    ])
+    ax.fill(ox, oy, facecolor="#1a1208", edgecolor="none", zorder=15, linewidth=0, joinstyle="round")
+
+    # Intensity at every vertex, then a Gouraud mesh so the sheen is continuous
+    # around the fillets and identical on every straight.
+    C = np.empty((len(xs), n_across))
+    Lx, Ly, Lz = METAL_LIGHT
+    nrm = math.hypot(Lx, Ly, Lz) or 1.0
+    Lx, Ly, Lz = Lx / nrm, Ly / nrm, Lz / nrm
+    for j, sj in enumerate(s):
+        nz = math.sqrt(max(0.0, 1.0 - sj * sj))
+        nx = -sj * N[:, 0]
+        ny = -sj * N[:, 1]
+        ndotl = np.clip(nx * Lx + ny * Ly + nz * Lz, 0.0, 1.0)
+        C[:, j] = np.clip(0.12 + 0.70 * ndotl + 0.28 * ndotl ** 10, 0.0, 1.0)
+    cmap = LinearSegmentedColormap.from_list(
+        "metal_gold",
+        [(a, (r / 255, g / 255, b / 255)) for a, (r, g, b) in METAL_INTENSITY_STOPS],
+        N=256,
+    )
+    ax.pcolormesh(
+        X, Y, C, cmap=cmap, shading="gouraud", vmin=0.0, vmax=1.0,
+        zorder=16, rasterized=True,
+    )
+
+
+def draw_serpentine(ax, fence_bounds, lat, ext, fence_geom, cutout, px_w, roads_geom=None):
+    total = miles_to_merc(CYBERCAB_RANGE_MI, lat)
+    gap = miles_to_merc(GAP_MI, lat)
+    x0 = fence_bounds[2] + gap
+    right_limit = ext[2] - miles_to_merc(0.50, lat)
+    max_width = max(right_limit - x0, miles_to_merc(4.0, lat))
+    m_per_px = (ext[2] - ext[0]) / px_w
+    _, cab_h = cab_size(cutout, m_per_px)
+    title_w, title_h = measure_title_merc(ax, m_per_px)
+    # Room above the bars for the car + title with 15 px gaps (car cannot fit in the 1.38 mi gap).
+    label_room = CAB_CLEAR_PX * m_per_px + max(cab_h, title_h) + CAB_CLEAR_PX * m_per_px
+    y_lo = ext[1] + miles_to_merc(1.35, lat)
+    max_height = (ext[3] - label_room) - y_lo
+    xs, ys, length, n, H_mi, pitch_mi = serpentine_path(
+        x0, y_lo, total, max_width, max_height, lat
+    )
+    draw_gold_range_line(
+        ax, xs, ys,
+        BAR_WIDTH_PX * m_per_px, 0.8 * m_per_px,
+        CORNER_RADIUS_PX * m_per_px, 1.2 * m_per_px,
+    )
+
+    cab = place_cab_and_title(
+        ax, cutout, xs, ys, ext, px_w, fence_geom, lat,
+        BAR_WIDTH_PX * m_per_px, roads_geom=roads_geom,
+    )
+    return dict(
+        n=n, H_mi=H_mi, pitch_mi=pitch_mi,
+        length_mi=merc_to_miles(length, lat), length_merc=length,
+        gap_mi=GAP_MI, x0=x0, fence_right=fence_bounds[2],
+        xs=xs, ys=ys, cab=cab,
+    )
+
+
+def draw_card(fig, rect, row):
+    ax = fig.add_axes(rect, facecolor="#1a1a1a")
+    for sp in ax.spines.values():
+        sp.set_color("#555555")
+        sp.set_linewidth(0.8)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    x, xr = 0.09, 0.91
+    mid = 0.52
+    ax.text(x, 0.955, "% of US annual VMT", fontsize=16, color="#d8d8d8", va="top", ha="left")
+    ax.text(x, 0.905, f"{row.vmt_pct_us:.3f}%", fontsize=52, fontweight="bold", color="white", va="top", ha="left")
+    ax.text(
+        x, 0.770,
+        f"{row.vmt_annual / 1e9:.2f} B annual VMT in geofence",
+        fontsize=13.5, color="#e8e8e8", va="top", ha="left",
+    )
+    # Rank is 1.6× (23.2 pt) and does not fit on the same baseline as 0.241%,
+    # so it sits directly under the population figure in the same block.
+    ax.text(x, 0.650, "Population, % of US", fontsize=14.5, color="#d8d8d8", va="top", ha="left")
+    ax.text(x, 0.600, f"{row.pop_pct_us:.3f}%", fontsize=26, fontweight="bold", color="white", va="top", ha="left")
+    # Two major-city ranks: more than 10% of each city's population is inside the geofence.
+    ax.text(x, 0.525, "#9 Dallas", fontsize=RANK_PT, color="#e8e8e8", va="top", ha="left")
+    ax.text(x, 0.455, "#260 Richardson", fontsize=RANK_PT, color="#e8e8e8", va="top", ha="left")
+    ax.text(x, 0.350, "Robotaxis in geofence", fontsize=14, color="#d8d8d8", va="top", ha="left")
+    ax.text(x, 0.300, "252 (est.)", fontsize=20, fontweight="bold", color="white", va="top", ha="left")
+    rt_vmt = 252 * AVG_ANNUAL_MI_PER_ROBOTAXI
+    rt_pct = rt_vmt / US_VMT * 100.0
+    ax.text(0.48, 0.307, f"{rt_pct:.5f}% of US VMT (est.)", fontsize=10.5, color="#e8e8e8", va="top", ha="left")
+    ax.text(x, 0.248, "Robotaxi Tracker, 28 Nov 2026.  VMT est.: Tesla, week to 18 Oct 2026.", fontsize=7, color="#a8a8a8", va="top", ha="left")
+    # Area % and road miles % share one row.
+    ax.text(x, 0.165, "Area, % of US land", fontsize=12.5, color="#d8d8d8", va="top", ha="left")
+    ax.text(x, 0.120, f"{row.area_pct_us_land:.4f}%", fontsize=18, fontweight="bold", color="white", va="top", ha="left")
+    ax.text(x, 0.078, f"{row.area_sq_mi:,.0f} sq mi", fontsize=11, color="#c0c0c0", va="top", ha="left")
+    ax.text(mid, 0.165, "Road miles, % of US", fontsize=12.5, color="#d8d8d8", va="top", ha="left")
+    ax.text(mid, 0.120, f"{row.road_pct_us:.3f}%", fontsize=18, fontweight="bold", color="white", va="top", ha="left")
+    ax.text(mid, 0.078, f"{row.road_mi_hpms:,.0f} mi", fontsize=11, color="#c0c0c0", va="top", ha="left")
+
+
+def render():
+    cutout = np.array(Image.open(CUTOUT).convert("RGBA"))
+    card = pd.read_csv(CARD_CSV).iloc[0]
+    feat = json.loads(GEOJSON.read_text())["features"][0]
+    fence = gpd.GeoSeries([shape(feat["geometry"])], crs=4326).to_crs(3857)
+    fence_geom = fence.iloc[0]
+    segs = gpd.read_file(SEGS)
+    segs = segs[segs.has_aadt & segs.vmt_annual.notna() & (segs.vmt_annual > 0)].copy()
+    total = float(segs.vmt_annual.sum())
+    segs["pct"] = segs.vmt_annual / total * 100.0
+    segs = segs.to_crs(3857)
+
+    # v4.3 canvas: room under the map for a uniform horizontal legend.
+    fig_w, fig_h = 18.0, 13.0
+    fig = plt.figure(figsize=(fig_w, fig_h), dpi=100, facecolor="#111111")
+
+    MARGIN = 0.0133
+    GUTTER = 0.0133
+    CARD_W = 0.230
+    MAP_W = 0.730
+    CONTENT_Y = 210 / (fig_h * 100)
+    CONTENT_H = 978 / (fig_h * 100)
+    card_x = MARGIN
+    map_x = MARGIN + CARD_W + GUTTER
+
+    ax = fig.add_axes([map_x, CONTENT_Y, MAP_W, CONTENT_H], facecolor="#111111")
+    fig.canvas.draw()
+    fb = tuple(fence.total_bounds)
+    lat = fence.to_crs(4326).iloc[0].centroid.y
+    ext = fit_extent(ax, fb, pad=0.08)
+    ext = shift_extent_left(ext, fb, lat, left_pad_mi=1.24)  # 1.7 − 0.46 so the wider gap still fits at the same scale
+    ax.set_xlim(ext[0], ext[2])
+    ax.set_ylim(ext[1], ext[3])
+    ax.set_aspect("equal")
+    ax.set_axis_off()
+    px_w = ax.get_position().width * fig.get_figwidth() * fig.dpi
+    px_h = ax.get_position().height * fig.get_figheight() * fig.dpi
+    osm_basemap(ax, ext, px_w)
+
+    n_lines, wmin, wmax = plot_heat_roads(ax, segs)
+    fence.plot(ax=ax, facecolor="none", edgecolor="#d0d0d0", linewidth=1.6, zorder=12)
+    roads_union = segs.geometry.unary_union if len(segs) else None
+    info = draw_serpentine(ax, fb, lat, ext, fence_geom, cutout, px_w, roads_geom=roads_union)
+    # 5 mi bar at the bottom-right of the map, just left of the range line
+    # (where the vertical legend column used to end).
+    scalebar_bottom_right(ax, ext, 5, lat, right_x=info["x0"])
+
+    m_per_px_true = ((ext[2] - ext[0]) / px_w) * math.cos(math.radians(lat))
+    mi_per_px = m_per_px_true / 1609.344
+    print(f"scale {m_per_px_true:.3f} true m/px ({mi_per_px:.5f} mi/px); axes {px_w:.0f}x{px_h:.0f}")
+    print(f"roads {n_lines}; width {wmin:.2f}–{wmax:.2f} pt (scale {LW_MIN}–{LW_MAX} at 0–{VMAX}% share, linear)")
+    print(
+        f"serpentine {info['n']} legs, H={info['H_mi']:.2f} mi, pitch={info['pitch_mi']:.3f} mi, "
+        f"length={info['length_mi']:.3f} mi, gap {info['gap_mi']:.2f} mi"
+    )
+    cab = info["cab"]
+    print(f"cab box mi: w={cab['w_mi']:.2f} h={cab['h_mi']:.2f}; notes={cab['notes']}; ok={cab['ok']}")
+    print("cab clearances px:", {k: round(v, 1) for k, v in cab["clears_px"].items()})
+
+    draw_card(fig, [card_x, CONTENT_Y, CARD_W, CONTENT_H], card)
+
+    title_y = CONTENT_Y + CONTENT_H + (1.0 - (CONTENT_Y + CONTENT_H)) * 0.48
+    fig.text(0.5, title_y, "Dallas / Richardson", fontsize=48, fontweight="bold", color="white", ha="center", va="center")
+
+    # Horizontal, uniform-width legend under the map, same placement as v4.3.
+    cbar_inset = 0.10
+    cax = fig.add_axes([
+        map_x + MAP_W * cbar_inset,
+        150 / (fig_h * 100),
+        MAP_W * (1.0 - 2 * cbar_inset),
+        16 / (fig_h * 100),
+    ])
+    sm = plt.cm.ScalarMappable(norm=NORM, cmap=CMAP)
+    cb = fig.colorbar(sm, cax=cax, orientation="horizontal")
+    ticks = [0.001, 0.003, 0.01, 0.03, 0.1, 0.3]
+    cb.set_ticks(ticks)
+    cb.set_ticklabels(["0.001%", "0.003%", "0.01%", "0.03%", "0.1%", "0.3%"])
+    cb.ax.tick_params(labelsize=9.5 * 1.5, colors="white", pad=2)
+    cb.ax.xaxis.set_label_position("top")
+    cb.set_label(
+        "Share of geofence VMT",
+        fontsize=9.5 * 1.5, color="white", labelpad=6,
+    )
+    cb.outline.set_edgecolor("#aaaaaa")
+    cb.outline.set_linewidth(0.6)
+    cb.ax.xaxis.set_tick_params(color="white")
+    for sp in cb.ax.spines.values():
+        sp.set_edgecolor("#aaaaaa")
+
+    foot = (
+        "Sources: Tesla; FHWA (VM-2, HM-20, HPMS 2024); Census 2020 & Vintage 2025.  "
+        "Geofence © EwoutH/robotaxi_stats, CC BY 4.0 (25 Nov 2026).  Basemap © OpenStreetMap contributors.  "
+        "Heat is ordinary traffic, not Tesla miles.  Range line: 279 mi at true scale, Tesla “279 mi (EPA est.).”  "
+        "Robotaxi count: 252 (est.), Robotaxi Tracker, 28 Nov 2026.  Robotaxi VMT est. from Tesla Safety Report week to 18 Oct 2026, annualized.  Method in the README."
+    )
+    fig.text(
+        MARGIN, 100 / (fig_h * 100),
+        "\n".join(textwrap.wrap(foot, 155)),
+        fontsize=7.6, color="#c8c8c8", va="top", linespacing=1.35,
+    )
+
+    path = OUT / "dallas-geofence-v4.9.png"
+    fig.savefig(path, dpi=100, facecolor=fig.get_facecolor())
+    plt.close(fig)
+    print("wrote", path, path.stat().st_size)
+    for prev in (
+        "austin-geofence-v4.7.png", "austin-geofence-v4.8.png", "dallas-geofence-v4.8.png",
+    ):
+        q = OUT / prev
+        print(prev, "present", q.exists(), q.stat().st_size if q.exists() else 0)
+
+
+if __name__ == "__main__":
+    render()
