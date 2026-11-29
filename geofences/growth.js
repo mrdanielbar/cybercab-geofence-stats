@@ -2472,8 +2472,8 @@ async function initGrowth() {
   const section = qs("#growth");
   if (!section) return;
   const [cards, history] = await Promise.all([
-    fetch((window.withAssetVersion ? window.withAssetVersion("data/cards.json") : "data/cards.json?v=1.004")).then((r) => r.json()),
-    fetch((window.withAssetVersion ? window.withAssetVersion("data/city_history.json") : "data/city_history.json?v=1.004")).then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/cards.json") : "data/cards.json?v=1.005")).then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/city_history.json") : "data/city_history.json?v=1.005")).then((r) => r.json()),
   ]);
   mergeData(cards, history);
   model.ready = true;

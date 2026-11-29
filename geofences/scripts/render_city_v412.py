@@ -16,7 +16,7 @@ are major cities (Vintage 2025 pop ≥ 50,000) with more than 10% of the city's
 population inside the geofence. Ranks: #9 Dallas, #260 Richardson (Vintage 2025).
 Robotaxi count is 252 (est.), Robotaxi Tracker, 28 Nov 2026.
 
-Writes geofences/<slug>-geofence-v4.13.png. Does not overwrite v4.12 or earlier files.
+Writes geofences/<slug>-geofence-v4.14.png. Does not overwrite v4.12 or earlier files.
 """
 from __future__ import annotations
 
@@ -369,7 +369,7 @@ def osm_basemap(ax, ext, px_w):
                 img, e = ctx.bounds2img(
                     ext[0], ext[1], ext[2], ext[3],
                     zoom=z, source=src, ll=False,
-                    max_retries=4, wait=1.5, timeout=(12, 45),
+                    max_retries=4, wait=1.5, timeout=(30, 90),
                 )
                 last_err = None
                 break
@@ -1078,23 +1078,34 @@ def tight_serpentine(x0, y_lo, y_hi, total, pitch):
 
 
 def place_cab_range_caption(ax, cutout, xs, ys, ext, px_w, n_runs, y_mid):
-    """One line under the coil: [icon] Cybercab range (est.) · ×N runs."""
+    """Two lines under the coil: [icon] Cybercab range (est.)
+                                        ×N runs
+    Icon top/bottom align with line-1 top and line-2 bottom. The block is
+    centered under the zigzag and drawn unclipped.
+    """
     m_per_px = (ext[2] - ext[0]) / px_w
-    icon_w = CAB_LINE_ICON_PX * m_per_px
-    icon_h = icon_w * (cutout.shape[0] / cutout.shape[1])
-    label = f"{CYBERCAB_LABEL}  ·  {fmt_run_count(n_runs)}"
-    tmp = ax.text(
-        0, 0, label, fontsize=CYBERCAB_LABEL_PT, color="white",
-        fontweight="normal", va="center", ha="left",
-        bbox=dict(fc="black", ec="none", alpha=0.55, pad=2.0),
+    line1 = CYBERCAB_LABEL
+    line2 = fmt_run_count(n_runs)
+    label = f"{line1}\n{line2}"
+    mid = (float(np.min(xs)) + float(np.max(xs))) / 2.0
+
+    probe = ax.text(
+        mid, y_mid, label, ha="left", va="center",
+        fontsize=CYBERCAB_LABEL_PT, color="white",
+        fontweight="normal", linespacing=1.2, clip_on=False,
     )
     ax.figure.canvas.draw()
-    r = tmp.get_window_extent(renderer=ax.figure.canvas.get_renderer())
-    tmp.remove()
-    text_w = r.width * m_per_px
+    r = probe.get_window_extent(renderer=ax.figure.canvas.get_renderer())
+    inv = ax.transData.inverted()
+    p0 = inv.transform((r.x0, r.y0))
+    p1 = inv.transform((r.x1, r.y1))
+    probe.remove()
+    text_w = abs(p1[0] - p0[0])
+    text_h = abs(p1[1] - p0[1])
+    icon_h = text_h
+    icon_w = icon_h * (cutout.shape[1] / max(cutout.shape[0], 1))
     gap = 8 * m_per_px
     group_w = icon_w + gap + text_w
-    mid = (float(np.min(xs)) + float(np.max(xs))) / 2.0
     x_left = mid - group_w / 2.0
     min_x = ext[0] + 6 * m_per_px
     max_x = ext[2] - 6 * m_per_px
@@ -1103,19 +1114,30 @@ def place_cab_range_caption(ax, cutout, xs, ys, ext, px_w, n_runs, y_mid):
     if x_left + group_w > max_x:
         x_left = max_x - group_w
     x0, x1 = x_left, x_left + icon_w
-    y0, y1 = y_mid - icon_h / 2.0, y_mid + icon_h / 2.0
+    y_top = y_mid + text_h / 2.0
+    y_bot = y_mid - text_h / 2.0
+    min_y = ext[1] + 6 * m_per_px
+    max_y = ext[1] + (BOT_BAND_PX - 8) * m_per_px
+    if y_bot < min_y:
+        shift = min_y - y_bot
+        y_bot += shift
+        y_top += shift
+    if y_top > max_y:
+        shift = y_top - max_y
+        y_bot -= shift
+        y_top -= shift
     ax.imshow(
-        cutout, extent=(x0, x1, y0, y1),
+        cutout, extent=(x0, x1, y_bot, y_top),
         origin="upper", interpolation="lanczos", zorder=20,
-        aspect="auto", clip_on=True,
+        aspect="auto", clip_on=False,
     )
     ax.text(
-        x1 + gap, y_mid, label, ha="left", va="center",
+        x1 + gap, (y_top + y_bot) / 2.0, label, ha="left", va="center",
         fontsize=CYBERCAB_LABEL_PT, color="white", zorder=18, fontweight="normal",
+        linespacing=1.2, clip_on=False,
         bbox=dict(fc="black", ec="none", alpha=0.55, pad=2.0),
     )
-    return {"ok": True, "notes": ["cab + range caption under the serpentine"], "clears_px": {}}
-
+    return {"ok": True, "notes": ["two-line cab caption under the serpentine"], "clears_px": {}}
 
 
 def pack_map_extent(fb, lat, px_w, px_h, label_above_px, quiet=False):
@@ -1248,39 +1270,45 @@ def render():
     # Default card map is 16:9 (1880×1058). For tall fences that cannot
     # reach 61% width uncropped in that frame, narrow the map toward 1:1
     # so the same uncropped fence fills a larger share of the width.
-    MAP_PX_W_MAX, MAP_PX_H = 1880, 1058
-    MAP_PX_W_MIN = MAP_PX_H  # do not go taller than square
+    MAP_PX_W_MAX, MAP_PX_H_BASE = 1880, 1058
+    MAP_PX_W_MIN = 1058
+    # Compact card at 1280 is taller than 16:9 / 1.2 (pane ~0.71 w/h).
+    # Render a taller map (more N/S basemap) so the pane can be filled
+    # without letterboxing or cropping the fence/zigzag.
+    TARGET_MAP_ASPECT = 0.64  # width/height
     PAD_PX, CARD_PX, GUTTER_PX = 24, 414, 24
     # Pre-pack at 16:9 to size the frame, then build the figure once.
     cab_h_px = CAB_WIDTH_PX * (cutout.shape[0] / cutout.shape[1])
     LABEL_ABOVE_PX = FENCE_MARGIN_PX
     fb0 = tuple(fence.total_bounds)
     lat0 = fence.to_crs(4326).geometry.iloc[0].centroid.y
-    mpp16, ext16 = pack_map_extent(fb0, lat0, MAP_PX_W_MAX, MAP_PX_H, LABEL_ABOVE_PX, quiet=True)
+    mpp16, ext16 = pack_map_extent(fb0, lat0, MAP_PX_W_MAX, MAP_PX_H_BASE, LABEL_ABOVE_PX, quiet=True)
     frac16 = (fb0[2] - fb0[0]) / (ext16[2] - ext16[0])
     MAP_PX_W = MAP_PX_W_MAX
     if frac16 + 1e-6 < FENCE_MIN_WIDTH_FRAC:
         fw_px = (fb0[2] - fb0[0]) / mpp16
         trial_w = int(round(max(MAP_PX_W_MIN, min(MAP_PX_W_MAX, fw_px / FENCE_MIN_WIDTH_FRAC))))
         if trial_w < MAP_PX_W_MAX:
-            mpp_t, ext_t = pack_map_extent(fb0, lat0, trial_w, MAP_PX_H, LABEL_ABOVE_PX, quiet=True)
+            mpp_t, ext_t = pack_map_extent(fb0, lat0, trial_w, MAP_PX_H_BASE, LABEL_ABOVE_PX, quiet=True)
             frac_t = (fb0[2] - fb0[0]) / (ext_t[2] - ext_t[0])
             if frac_t > frac16 + 0.002:
                 MAP_PX_W = trial_w
                 print(
                     f"aspect {SLUG}: 16:9 fence was {frac16 * 100:.1f}%; "
-                    f"narrowing map to {MAP_PX_W}×{MAP_PX_H} (aspect {MAP_PX_W / MAP_PX_H:.3f}) "
+                    f"narrowing map to {MAP_PX_W}×{MAP_PX_H_BASE} (aspect {MAP_PX_W / MAP_PX_H_BASE:.3f}) "
                     f"gives {frac_t * 100:.1f}% without cropping",
                     flush=True,
                 )
             else:
                 print(
-                    f"aspect {SLUG}: trial {trial_w}×{MAP_PX_H} was {frac_t * 100:.1f}%, "
+                    f"aspect {SLUG}: trial {trial_w}×{MAP_PX_H_BASE} was {frac_t * 100:.1f}%, "
                     f"not better than 16:9 {frac16 * 100:.1f}%; keeping 16:9",
                     flush=True,
                 )
+    MAP_PX_H = max(MAP_PX_H_BASE, int(round(MAP_PX_W / TARGET_MAP_ASPECT)))
+    MAP_TOP_PX, MAP_BOT_PX = 112, 130
     FIG_PX_W = PAD_PX + CARD_PX + GUTTER_PX + MAP_PX_W + PAD_PX
-    FIG_PX_H = 1300
+    FIG_PX_H = MAP_TOP_PX + MAP_PX_H + MAP_BOT_PX
     if __import__("os").environ.get("PACK_ONLY"):
         print(
             f"PACK_ONLY {SLUG}: map={MAP_PX_W}x{MAP_PX_H} fig={FIG_PX_W}x{FIG_PX_H} "
@@ -1296,7 +1324,7 @@ def render():
     CARD_W = CARD_PX / FIG_PX_W
     MAP_W = MAP_PX_W / FIG_PX_W
     # Legend removed: drop the color bar and give its band to the map and card.
-    CONTENT_Y = 130 / FIG_PX_H
+    CONTENT_Y = MAP_BOT_PX / FIG_PX_H
     CONTENT_H = MAP_PX_H / FIG_PX_H
     card_x = MARGIN
     map_x = MARGIN + CARD_W + GUTTER
@@ -1311,6 +1339,21 @@ def render():
     fw_px = (fb[2] - fb[0]) / mpp
     fh_px = (fb[3] - fb[1]) / mpp
     print(f"zoom pack mpp={mpp:.3f} fence_px={fw_px:.0f}x{fh_px:.0f}", flush=True)
+    if __import__("os").environ.get("METADATA_ONLY"):
+        info = CURRENT_PACK or {}
+        _write_map_view(SLUG, ext, info, crop={
+            "map_w": int(round(MAP_PX_W)),
+            "map_h": int(round(MAP_PX_H)),
+            "fig_w": int(round(FIG_PX_W)),
+            "fig_h": int(round(FIG_PX_H)),
+            "map_x": int(round(PAD_PX + CARD_PX + GUTTER_PX)),
+            "map_y": int(round(MAP_TOP_PX)),
+            "aspect": round(MAP_PX_W / MAP_PX_H, 4),
+            "fence_frac": round(float((fb[2] - fb[0]) / (ext[2] - ext[0])), 4),
+        })
+        plt.close(fig)
+        print(f"METADATA_ONLY wrote map_view {SLUG} {MAP_PX_W}x{MAP_PX_H}", flush=True)
+        return
     ax.set_xlim(ext[0], ext[2])
     ax.set_ylim(ext[1], ext[3])
     ax.set_aspect("equal")
@@ -1331,7 +1374,7 @@ def render():
     # Do not bake municipality names into the PNG; the page draws them in HTML
     # so they are not duplicated (#57). Record the map extent for placement.
     map_x_px = PAD_PX + CARD_PX + GUTTER_PX
-    map_y_px = FIG_PX_H - 130 - MAP_PX_H  # 112 at the standard 1300-tall figure
+    map_y_px = MAP_TOP_PX
     _write_map_view(SLUG, ext, info, crop={
         "map_w": int(round(MAP_PX_W)),
         "map_h": int(round(MAP_PX_H)),
@@ -1394,7 +1437,7 @@ def render():
         fontsize=7.6, color="#c8c8c8", va="top", linespacing=1.35,
     )
 
-    path = OUT / f"{SLUG}-geofence-v4.13.png"
+    path = OUT / f"{SLUG}-geofence-v4.14.png"
     fig.savefig(path, dpi=100, facecolor=fig.get_facecolor())
     plt.close(fig)
     print("wrote", path, path.stat().st_size)

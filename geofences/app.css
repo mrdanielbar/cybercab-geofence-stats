@@ -361,9 +361,9 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 .stage > .panel { grid-column: 1; grid-row: 1; min-width: 0; }
 .stage > .card-pane { grid-column: 2; grid-row: 1; min-width: 0; }
-/* v4.12 canvas is 1800×1300; map axes sit at (462, 112) and are 1314×1058.
-   Crop to the map + range line so the left-hand stats column is not shown
-   beside the HTML panel (those figures live in the panel only). */
+/* v4.14 map-only crop: the delivered PNG is the map axes (no baked stats
+   panel, no credit strip). Defaults match Austin 1272×1988; JS writes the
+   city's map_view.json values onto --fig-* / --map-*. */
 .card-pane {
   min-width: 0;
   display: flex;
@@ -400,12 +400,12 @@ button:disabled { opacity: 0.55; cursor: default; }
   width: min(320px, calc(100% - 16px));
 }
 .card-crop {
-  --fig-w: 2366;
-  --fig-h: 1300;
-  --map-x: 462;
-  --map-y: 112;
-  --map-w: 1880;
-  --map-h: 1058;
+  --fig-w: 1272;
+  --fig-h: 1988;
+  --map-x: 0;
+  --map-y: 0;
+  --map-w: 1272;
+  --map-h: 1988;
   position: relative;
   overflow: hidden;
   width: 100%;
@@ -432,7 +432,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .card-map-inner {
   position: relative;
   overflow: hidden;
-  aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
+  aspect-ratio: var(--map-w, 1272) / var(--map-h, 1988);
   width: 100%;
   height: auto;
   max-width: 100%;
@@ -447,7 +447,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .card-crop img {
   position: absolute;
   display: block;
-  width: calc(var(--fig-w, 2366) / var(--map-w) * 100%);
+  width: calc(var(--fig-w, 1272) / var(--map-w) * 100%);
   height: auto;
   max-width: none;
   left: calc(-1 * var(--map-x) / var(--map-w) * 100%);
@@ -501,7 +501,7 @@ button:disabled { opacity: 0.55; cursor: default; }
     width: 100%;
     height: auto;
     max-width: 100%;
-    aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
+    aspect-ratio: var(--map-w, 1272) / var(--map-h, 1988);
   }
 }
 
@@ -1103,13 +1103,15 @@ footer.fine {
 }
 .growth-stat .stat-head { margin-bottom: 2px; }
 .panel-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px 18px;
-  align-items: baseline;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 8px;
+  align-items: start;
   margin: 0 0 32px;
   font-size: 0.92rem;
   color: var(--ink);
+  width: 100%;
 }
 .panel-metrics .metric {
   position: relative;
@@ -1117,6 +1119,8 @@ footer.fine {
   align-items: baseline;
   gap: 4px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 .metric-taxi-row {
   display: flex;
@@ -1124,8 +1128,13 @@ footer.fine {
   justify-content: flex-start;
   align-items: flex-start;
   gap: 4px;
-  width: 100%;
-  flex-basis: 100%;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.metric-taxi-row .taxi-count {
+  display: block;
+  line-height: 1.3;
 }
 .metric-vmt {
   color: var(--muted);
@@ -1133,13 +1142,14 @@ footer.fine {
   text-align: left;
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   padding-right: 0;
   max-width: 100%;
   box-sizing: border-box;
-  white-space: nowrap;
+  white-space: normal;
 }
-.metric-vmt .vmt-text { white-space: nowrap; }
+.metric-vmt .vmt-text { white-space: normal; }
 .metric-vmt .sat-info-pop { white-space: normal; }
 .panel-metrics .metric-muted,
 .panel-metrics .metric-muted #stat-vmt { color: var(--muted); }
@@ -1155,7 +1165,7 @@ footer.fine {
 #douma-info-pop { min-width: 16rem; max-width: 320px; }
 #douma-info-pop .sat-detail { border-top: 0; margin-top: 8px; padding-top: 8px; }
 
-.metric-per100k { align-items: flex-start; width: 100%; }
+.metric-per100k { align-items: flex-start; width: auto; min-width: 0; max-width: 100%; }
 .metric-per100k > .label-with-info {
   display: flex;
   flex-wrap: wrap;
@@ -1189,7 +1199,7 @@ footer.fine {
   color: var(--muted);
   margin: 2px 0 0;
   line-height: 1.25;
-  white-space: nowrap;
+  white-space: normal;
 }
 .per100k-num {
   font-size: 1.885rem; /* 1.3× the previous 1.45rem */
@@ -1202,6 +1212,13 @@ footer.fine {
   color: var(--muted);
   font-size: 1rem;
   font-weight: 500;
+}
+/* Slash in "13/400" must match the goal number size, not the smaller unit type. */
+.per100k-nums .per100k-den {
+  font-size: 1.885rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 .per100k-goal {
   color: var(--muted);
@@ -1354,7 +1371,7 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   width: 100%;
   max-width: 100%;
   height: auto;
-  aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
+  aspect-ratio: var(--map-w, 1272) / var(--map-h, 1988);
 }
 .full-card-view .panel { height: auto; }
 .full-card-view .stage-line a {
@@ -1886,6 +1903,37 @@ html[data-theme="light"] .map-expand-btn {
   outline-offset: 1px;
 }
 
+/* Map (i) sits beside Expand, inside the frame — not a floating orphan under the crop. */
+.card-map-inner > .map-info-btn-inframe {
+  position: absolute;
+  top: 10px;
+  left: calc(10px + 2.4rem + 8px);
+  z-index: 21;
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(12, 14, 17, 0.88);
+  color: #f3f4f6;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
+  background: rgba(255, 255, 255, 0.92);
+  color: #14161a;
+  border-color: rgba(20, 22, 26, 0.25);
+}
+.card-map-inner > .sat-info-pop {
+  position: absolute;
+  top: calc(10px + 2.4rem + 8px);
+  left: 10px;
+  right: auto;
+  transform: none;
+  width: min(320px, calc(100% - 20px));
+  max-height: calc(100% - 4.2rem);
+  overflow: auto;
+  z-index: 30;
+}
+
 .map-expand-view { margin: 4px 0 24px; }
 .map-expand-frame {
   width: 100%;
@@ -1927,11 +1975,20 @@ html[data-theme="light"] .map-expand-btn {
 .card-sec .data-confidence-flag { margin: 0 0 8px; }
 .card-sec .sat-spark-wrap { margin: 0 0 6px; }
 .card-sec .goal-50 { margin: 0; }
-.card-sec .panel-metrics { margin: 0; gap: 6px; }
+.card-sec .panel-metrics { margin: 0; column-gap: 14px; row-gap: 6px; }
+@media (max-width: 320px) {
+  .panel-metrics { grid-template-columns: 1fr; }
+}
 .card-sec .other-fleets { margin: 0; }
 
 /* Compact card: deflate the stats pane so it can match the map height. */
-.stage:not(.full-stage) > .panel { padding: 12px 14px 12px; }
+.stage:not(.full-stage) > .panel {
+  padding: 12px 14px 12px;
+  align-self: stretch;
+  height: auto;
+  min-height: 100%;
+  box-sizing: border-box;
+}
 .stage:not(.full-stage) .card-sec + .card-sec { margin-top: 14px; }
 .stage:not(.full-stage) .card-sec .stat-trio { margin: 0 0 4px; }
 .stage:not(.full-stage) .card-sec .data-confidence-flag { margin: 0 0 4px; }
@@ -1946,6 +2003,7 @@ html[data-theme="light"] .map-expand-btn {
   .stage:not(.full-stage) > .card-pane { grid-column: 1; grid-row: 2; }
   .expand-card-btn, .map-expand-btn, .full-back { min-height: 44px; }
   .map-expand-btn { width: 44px; height: 44px; }
+  .card-map-inner > .map-info-btn-inframe { width: 44px; height: 44px; left: calc(10px + 44px + 8px); }
 }
 
 .taxi-history {
@@ -2032,10 +2090,11 @@ html[data-theme="light"] .map-expand-btn {
   }
   .stage:not(.full-stage) > .card-pane {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
     align-self: stretch;
-    /* Don't let the map's aspect-ratio set the grid row; match the stats column. */
-    height: 0;
+    /* Map aspect may be taller than the stats column; grow the row and
+       stretch the stats pane rather than letterboxing or clipping. */
+    height: auto;
     min-height: 100%;
     min-width: 0;
   }
@@ -2044,37 +2103,33 @@ html[data-theme="light"] .map-expand-btn {
     min-height: 0;
     min-width: 0;
     width: 100%;
-    height: 100%;
+    height: auto;
+    align-self: start;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    justify-content: stretch;
+    justify-content: flex-start;
   }
   .stage:not(.full-stage) .card-map {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
     min-width: 0;
     width: 100%;
-    height: 100%;
+    height: auto;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
   }
   .stage:not(.full-stage) .card-map-inner {
-    /* Fill the pane: JS sets --map-h/--map-y to a pane-aspect window of
-       the taller source so this ratio matches the pane. */
+    /* Full map-only image; aspect sizes the column. */
     width: 100%;
-    height: 100%;
+    height: auto;
     max-width: 100%;
-    max-height: 100%;
-    aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
-  }
-  .stage:not(.full-stage) .map-info-row {
-    grid-row: 2;
-    margin-top: 8px;
+    max-height: none;
+    aspect-ratio: var(--map-w, 1272) / var(--map-h, 1988);
   }
   .stage:not(.full-stage) .card-caption {
-    grid-row: 3;
+    grid-row: 2;
     margin-top: 0;
   }
 }

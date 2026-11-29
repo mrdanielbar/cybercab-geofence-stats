@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.004";
+const APP_VERSION = "v1.005";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -27,7 +27,7 @@ function withAssetVersion(path) {
 }
 window.withAssetVersion = withAssetVersion;
 
-const CARD_VERSION_OVERRIDE = null; // e.g. "-geofence-v4.13.png"
+const CARD_VERSION_OVERRIDE = null; // e.g. "-geofence-v4.14.png"
 
 const state = {
   data: null,
@@ -100,7 +100,7 @@ function cardSrc(city) {
   const suffix =
     CARD_VERSION_OVERRIDE ||
     (state.data && state.data.card_image_suffix) ||
-    "-geofence-v4.13.png";
+    "-geofence-v4.14.png";
   return `${city.card_stem}${suffix}`;
 }
 
@@ -1667,7 +1667,7 @@ function setupExplainerLink() {
 
 
 
-const MAP_AXES = { w: 1880, h: 1058 };
+const MAP_AXES = { w: 1272, h: 1988 };
 const MAP_RANGE_MI = 279;
 const MAP_GAP_MI = 1.38;
 
@@ -1745,17 +1745,13 @@ function mapExtentForFence(geom, lat) {
 function syncCompactMapHeight() {
   const stage = document.getElementById("compact-card");
   const pane = stage && stage.querySelector(":scope > .card-pane");
-  const panel = stage && stage.querySelector(":scope > .panel");
+  const inner = stage && stage.querySelector(".card-map-inner");
   if (!pane) return;
   pane.style.height = "";
-  const inner = stage.querySelector(".card-map-inner");
-  if (inner && (!panel || window.innerWidth <= 800)) {
+  if (inner && window.innerWidth <= 800) {
     inner.style.width = "";
     inner.style.height = "";
   }
-  if (!panel || window.innerWidth <= 800) return;
-  const h = panel.getBoundingClientRect().height;
-  if (h > 0) pane.style.height = `${Math.round(h)}px`;
   sizeCompactMapInner();
 }
 
@@ -1772,35 +1768,28 @@ function sizeCompactMapInner() {
   const slug = window.state && state.selected;
   const view = (state.mapView || {})[slug] || {};
   const mapW = Number(view.map_w) || Number(getComputedStyle(inner).getPropertyValue("--map-w")) || 1272;
-  const mapH = Number(view.map_h) || Number(getComputedStyle(inner).getPropertyValue("--map-h")) || 1058;
-  const mapY0 = view.map_y == null ? 112 : Number(view.map_y);
-  const mapX = view.map_x == null ? 462 : Number(view.map_x);
-  const figW = Number(view.fig_w) || 2366;
-  const figH = Number(view.fig_h) || 1300;
-  /* Fill the pane: crop a vertical window of the (taller) source so the
-     visible aspect matches the pane. Extra N/S basemap is clipped, never
-     the left/right (fence + zigzag). */
-  const paneAspect = pw / ph;
-  let visH = mapW / paneAspect;
-  let visY = mapY0;
-  if (visH <= mapH) {
-    visY = mapY0 + (mapH - visH) / 2;
-  } else {
-    visH = mapH;
-  }
+  const mapH = Number(view.map_h) || Number(getComputedStyle(inner).getPropertyValue("--map-h")) || 1988;
+  const mapY0 = view.map_y == null ? 0 : Number(view.map_y);
+  const mapX = view.map_x == null ? 0 : Number(view.map_x);
+  const figW = Number(view.fig_w) || mapW;
+  const figH = Number(view.fig_h) || mapH;
+  /* Map-only source (no baked stats panel, no credit strip). Show the
+     full image so the zigzag, scale bar, and two-line Cybercab caption
+     stay unclipped. The map aspect sizes the column; the stats pane
+     stretches to the same height. */
   for (const el of [inner, crop].filter(Boolean)) {
     el.style.setProperty("--fig-w", figW);
     el.style.setProperty("--fig-h", figH);
     el.style.setProperty("--map-x", mapX);
-    el.style.setProperty("--map-y", visY);
+    el.style.setProperty("--map-y", mapY0);
     el.style.setProperty("--map-w", mapW);
-    el.style.setProperty("--map-h", visH);
+    el.style.setProperty("--map-h", mapH);
   }
   inner.style.width = "100%";
-  inner.style.height = "100%";
+  inner.style.height = "auto";
   inner.style.maxWidth = "100%";
-  inner.style.maxHeight = "100%";
-  inner.style.aspectRatio = `${mapW} / ${visH}`;
+  inner.style.maxHeight = "none";
+  inner.style.aspectRatio = `${mapW} / ${mapH}`;
 }
 
 function bindCompactMapHeight() {
@@ -1816,10 +1805,10 @@ function applyCardCrop(city) {
   const view = (state.mapView || {})[city && city.slug] || {};
   const mapW = Number(view.map_w) || MAP_AXES.w;
   const mapH = Number(view.map_h) || MAP_AXES.h;
-  const figW = Number(view.fig_w) || 2366;
-  const figH = Number(view.fig_h) || 1300;
-  const mapX = Number(view.map_x) || 462;
-  const mapY = view.map_y == null ? 112 : Number(view.map_y);
+  const figW = Number(view.fig_w) || mapW;
+  const figH = Number(view.fig_h) || mapH;
+  const mapX = view.map_x == null ? 0 : Number(view.map_x);
+  const mapY = view.map_y == null ? 0 : Number(view.map_y);
   document.querySelectorAll(".card-crop, .card-map-inner").forEach((el) => {
     el.style.setProperty("--fig-w", figW);
     el.style.setProperty("--fig-h", figH);

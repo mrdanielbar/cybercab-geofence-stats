@@ -5,8 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tesla Robotaxi: Crossing the Chasm</title>
   <meta name="description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
-  <link rel="stylesheet" href="app.css?v=1.004">
-  <link rel="stylesheet" href="growth.css?v=1.004">
+  <link rel="canonical" href="https://mrdanielbar.github.io/tesla-robotaxi-crossing-the-chasm/geofences/">
+  <meta property="og:title" content="Tesla Robotaxi: Crossing the Chasm">
+  <meta property="og:url" content="https://mrdanielbar.github.io/tesla-robotaxi-crossing-the-chasm/geofences/">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
+  <link rel="stylesheet" href="app.css?v=1.005">
+  <link rel="stylesheet" href="growth.css?v=1.005">
   <script>
     (function () {
       var pref = "dark";
@@ -67,15 +74,13 @@
               <img id="card-image" alt="Geofence map, road traffic of all vehicles (not Tesla miles)">
               <div id="map-place-labels" class="map-place-labels" aria-hidden="true"></div>
               <button type="button" class="map-expand-btn" id="btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
+              <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="btn-map-info" aria-expanded="false" aria-controls="map-info-pop" aria-label="About the map heat">i</button>
+              <div class="sat-info-pop" id="map-info-pop" hidden>
+                <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
+                <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="map-info-row">
-            <button type="button" class="sat-info-btn map-info-btn" id="btn-map-info" aria-expanded="false" aria-controls="map-info-pop" aria-label="About the map heat">i</button>
-            <div class="sat-info-pop" id="map-info-pop" hidden>
-              <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
-              <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
-            </div>
         </div>
         <p class="card-caption">
           <button type="button" class="expand-card-btn" id="btn-expand-card">Expand card</button>
@@ -157,16 +162,6 @@
 
         <div class="card-sec card-sec-fleet">
           <div class="panel-metrics">
-            <div class="metric metric-taxi-row">
-              <span class="taxi-count"><span id="stat-robotaxis">—</span> robotaxis <span id="stat-robotaxis-date" class="count-date"></span></span>
-              <span class="metric-vmt label-with-info">
-                <span class="vmt-text"><span id="stat-vmt">—</span> of geofence VMT</span>
-                <button type="button" class="sat-info-btn" id="btn-vmt-info" aria-expanded="false" aria-controls="vmt-info-pop" aria-label="About VMT">i</button>
-                <div class="sat-info-pop" id="vmt-info-pop" hidden>
-                  <p>VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
-                </div>
-              </span>
-            </div>
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
                 <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
@@ -182,6 +177,16 @@
                     <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
                     <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
                   </ul>
+                </div>
+              </span>
+            </div>
+            <div class="metric metric-taxi-row">
+              <span class="taxi-count"><span id="stat-robotaxis">—</span> robotaxis <span id="stat-robotaxis-date" class="count-date"></span></span>
+              <span class="metric-vmt label-with-info">
+                <span class="vmt-text"><span id="stat-vmt">—</span> of geofence VMT</span>
+                <button type="button" class="sat-info-btn" id="btn-vmt-info" aria-expanded="false" aria-controls="vmt-info-pop" aria-label="About VMT">i</button>
+                <div class="sat-info-pop" id="vmt-info-pop" hidden>
+                  <p>VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
                 </div>
               </span>
             </div>
@@ -213,15 +218,13 @@
                 <img id="full-card-image" alt="Geofence map, road traffic of all vehicles (not Tesla miles)">
                 <div id="full-map-place-labels" class="map-place-labels" aria-hidden="true"></div>
                 <button type="button" class="map-expand-btn" id="full-btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
+                <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="full-btn-map-info" aria-expanded="false" aria-controls="full-map-info-pop" aria-label="About the map heat">i</button>
+                <div class="sat-info-pop" id="full-map-info-pop" hidden>
+                  <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
+                  <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="map-info-row">
-              <button type="button" class="sat-info-btn map-info-btn" id="full-btn-map-info" aria-expanded="false" aria-controls="full-map-info-pop" aria-label="About the map heat">i</button>
-              <div class="sat-info-pop" id="full-map-info-pop" hidden>
-                <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
-                <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
-              </div>
           </div>
         </div>
         <aside class="panel" aria-label="Full geofence card">
@@ -301,16 +304,6 @@
 
           <div class="card-sec card-sec-fleet">
           <div class="panel-metrics">
-            <div class="metric metric-taxi-row">
-              <span class="taxi-count"><span id="full-stat-robotaxis">—</span> robotaxis <span id="full-stat-robotaxis-date" class="count-date"></span></span>
-              <span class="metric-vmt label-with-info">
-                <span class="vmt-text"><span id="full-stat-vmt">—</span> of geofence VMT</span>
-                <button type="button" class="sat-info-btn" id="full-btn-vmt-info" aria-expanded="false" aria-controls="full-vmt-info-pop" aria-label="About VMT">i</button>
-                <div class="sat-info-pop" id="full-vmt-info-pop" hidden>
-                  <p>VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
-                </div>
-              </span>
-            </div>
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
                 <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
@@ -327,6 +320,16 @@
                     <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
               </ul>
 
+                </div>
+              </span>
+            </div>
+            <div class="metric metric-taxi-row">
+              <span class="taxi-count"><span id="full-stat-robotaxis">—</span> robotaxis <span id="full-stat-robotaxis-date" class="count-date"></span></span>
+              <span class="metric-vmt label-with-info">
+                <span class="vmt-text"><span id="full-stat-vmt">—</span> of geofence VMT</span>
+                <button type="button" class="sat-info-btn" id="full-btn-vmt-info" aria-expanded="false" aria-controls="full-vmt-info-pop" aria-label="About VMT">i</button>
+                <div class="sat-info-pop" id="full-vmt-info-pop" hidden>
+                  <p>VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
                 </div>
               </span>
             </div>
@@ -450,14 +453,12 @@
             <div class="card-map-inner">
               <img id="map-expand-image" alt="Geofence map, road traffic of all vehicles (not Tesla miles)">
               <div id="map-expand-place-labels" class="map-place-labels" aria-hidden="true"></div>
+              <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="map-expand-btn-info" aria-expanded="false" aria-controls="map-expand-info-pop" aria-label="About the map heat">i</button>
+              <div class="sat-info-pop" id="map-expand-info-pop" hidden>
+                <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
+                <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+              </div>
             </div>
-          </div>
-        </div>
-        <div class="map-info-row">
-          <button type="button" class="sat-info-btn map-info-btn" id="map-expand-btn-info" aria-expanded="false" aria-controls="map-expand-info-pop" aria-label="About the map heat">i</button>
-          <div class="sat-info-pop" id="map-expand-info-pop" hidden>
-            <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
-            <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
           </div>
         </div>
       </div>
@@ -569,7 +570,7 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.004"></script>
-  <script src="growth.js?v=1.004"></script>
+  <script src="app.js?v=1.005"></script>
+  <script src="growth.js?v=1.005"></script>
 </body>
 </html>
