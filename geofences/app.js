@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.014";
+const APP_VERSION = "v1.015";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -823,11 +823,11 @@ function pendingOr(value, formatted) {
 
 
 const STAGE_BANDS = [
-  { key: "innovators", from: 0, to: 0.025, title: "Innovators", color: "var(--stage-innovators)" },
-  { key: "early-adopters", from: 0.025, to: 0.16, title: "Early adopters", color: "var(--stage-early-adopters)" },
-  { key: "early-majority", from: 0.16, to: 0.50, title: "Early majority", color: "var(--stage-early-majority)" },
-  { key: "late-majority", from: 0.50, to: 0.84, title: "Late majority", color: "var(--stage-late-majority)" },
-  { key: "laggards", from: 0.84, to: 1, title: "Laggards", color: "var(--stage-laggards)" },
+  { key: "innovators", from: 0, to: 0.025, title: "Innovators stage", color: "var(--stage-innovators)" },
+  { key: "early-adopters", from: 0.025, to: 0.16, title: "Early adopters stage", color: "var(--stage-early-adopters)" },
+  { key: "early-majority", from: 0.16, to: 0.50, title: "Early majority stage", color: "var(--stage-early-majority)" },
+  { key: "late-majority", from: 0.50, to: 0.84, title: "Late majority stage", color: "var(--stage-late-majority)" },
+  { key: "laggards", from: 0.84, to: 1, title: "Laggards stage", color: "var(--stage-laggards)" },
 ];
 
 const COUNT_MARKS = [
@@ -2474,20 +2474,10 @@ function setProdWeeksLine(el, city) {
 }
 
 function fitProdWeeksLine() {
-  /* At 1280 the weeks line must stay on one row (2-line cap with the 50%
-     date). Shrink only as far as needed; narrower widths wrap at 11.52px. */
-  const tight = window.matchMedia("(min-width: 1280px)").matches;
-  document.querySelectorAll(".stage:not(.full-stage) .prod-weeks").forEach((el) => {
+  /* v1.015: size comes from CSS (match the 50% adoption line). Wrapping is
+     allowed at every breakpoint; do not shrink the type to force one row. */
+  document.querySelectorAll(".prod-weeks").forEach((el) => {
     el.style.fontSize = "";
-    if (!tight) return;
-    let size = 0.72;
-    el.style.fontSize = `${size}rem`;
-    for (let i = 0; i < 16; i++) {
-      if (el.scrollWidth <= el.clientWidth + 1) break;
-      size = Math.round((size - 0.01) * 100) / 100;
-      if (size < 0.62) break;
-      el.style.fontSize = `${size}rem`;
-    }
   });
 }
 

@@ -2230,13 +2230,23 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 .card-sec .prod-weeks { margin: 6px 0 0; }
 .prod-weeks {
   color: var(--ink);
-  font-size: 0.98rem;
+  font-size: 1.35rem; /* match .goal-50 */
   font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
   margin: 0 0 16px;
+  max-width: 100%;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
-.prod-weeks.na { color: var(--dim); font-weight: 550; }
+.prod-weeks.na { color: var(--dim); font-weight: 600; }
+.prod-weeks-lead,
+.prod-weeks-n {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.prod-weeks-units { font-weight: 650; }
 .prod-weeks .label-with-info { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .prod-weeks .sat-info-btn { flex: 0 0 auto; }
 .prod-weeks-keep { white-space: normal; display: inline; }
@@ -2244,13 +2254,15 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 .prod-weeks-text { white-space: normal; }
 .prod-weeks-units { white-space: normal; }
 .stage:not(.full-stage) .prod-weeks {
-  font-size: 0.72rem; /* match 11.52px compact labels */
+  font-size: 0.945rem; /* match compact .goal-50 (1.35rem × 0.7) */
   letter-spacing: -0.02em;
-  margin: 4px 0 0;
-  line-height: 1.35;
+  margin: 8px 0 0;
+  line-height: 1.3;
   max-width: 100%;
-  overflow-wrap: break-word;
+  overflow: visible;
+  overflow-wrap: anywhere;
   word-break: normal;
+  white-space: normal;
 }
 .stage:not(.full-stage) .prod-weeks .sat-info-btn { flex: 0 0 auto; }
 .goal-50-note {
@@ -2265,16 +2277,18 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 }
 .stage:not(.full-stage) .goal-50-note { font-size: 0.72rem; }
 @media (min-width: 1280px) {
-  /* Keep the 50% + weeks block to two lines: weeks stays on one line. */
+  /* 50% date can stay on one row; weeks may wrap and must not clip. */
+  .stage:not(.full-stage) .goal-50 { white-space: nowrap; }
   .stage:not(.full-stage) .prod-weeks,
   .stage:not(.full-stage) .prod-weeks .label-with-info,
   .stage:not(.full-stage) .prod-weeks-keep,
-  .stage:not(.full-stage) .prod-weeks-units {
-    flex-wrap: nowrap;
-    white-space: nowrap;
-    overflow-wrap: normal;
+  .stage:not(.full-stage) .prod-weeks-units,
+  .stage:not(.full-stage) .prod-weeks-lead {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
   }
-  .stage:not(.full-stage) .goal-50 { white-space: nowrap; }
 }
 .card-sec .panel-metrics { margin: 0; column-gap: 14px; row-gap: 6px; }
 @media (max-width: 320px) {

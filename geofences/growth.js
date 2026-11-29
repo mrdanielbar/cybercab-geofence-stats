@@ -2083,7 +2083,7 @@ function renderYScrubber(el, opts) {
   const W = 44;
   const H = Math.max(120, cssH);
   const plotH = (opts && opts.plotH) || H;
-  const plotM = (opts && opts.m) || { t: 22, b: 116 };
+  const plotM = (opts && opts.m) || { t: 22, b: 54 };
   const scale = H / plotH;
   const pad = { l: 8, r: 8, t: Math.max(8, plotM.t * scale), b: Math.max(8, plotM.b * scale) };
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
@@ -2283,13 +2283,18 @@ function renderChart() {
   const compact = pageNarrow;
   const W = cssW > 0 ? Math.max(compact ? 320 : cssW, cssW) : (expanded ? (compact ? 400 : 1400) : (compact ? 400 : 1040));
   const H = expanded ? (compact ? Math.max(400, Math.round(W * 0.92)) : 760) : (compact ? Math.max(360, Math.round(W * 0.88)) : 460);
-  const m = compact ? { l: 56, r: 96, t: 28, b: 128 } : { l: 66, r: 112, t: 22, b: 116 };
   const tickFont = compact ? 14 : 11;
+  /* Tight bottom band: year ticks, then 50% week labels, then a hover row.
+     No leftover gap above the Time scrubber. */
+  const axisLabelY0 = 13;
+  const fiftyGap = Math.ceil(tickFont * 0.95) + 5;
+  const hoverGap = 13;
+  const mB = axisLabelY0 + fiftyGap + hoverGap + 8;
+  const m = compact ? { l: 56, r: 96, t: 28, b: mB } : { l: 66, r: 112, t: 22, b: mB };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const yAxis = m.t + ih;
-  const axisLabelY = yAxis + 16;
-  /* Date labels sit on a second row, clear of the year-tick glyphs. */
-  let fiftyLabelTop = axisLabelY + Math.ceil(tickFont * 0.85) + 16;
+  const axisLabelY = yAxis + axisLabelY0;
+  let fiftyLabelTop = axisLabelY + fiftyGap;
   const calEnd = new Date(2033, 0, 1);
   const origin = selectedOrigin();
   const relative = model.timeline === "relative";
@@ -2417,8 +2422,8 @@ function renderChart() {
       class: "year-tick",
     }).textContent = tickLabel;
   });
-  fiftyLabelTop = axisLabelY + Math.ceil(axisFont * 0.85) + 16;
-  const hoverLabelTop = fiftyLabelTop + 16;
+  fiftyLabelTop = axisLabelY + Math.ceil(axisFont * 0.95) + 5;
+  const hoverLabelTop = fiftyLabelTop + 13;
   svg.dataset.dateLabelMinX = String(m.l + 4);
   svg.dataset.dateLabelMaxX = String(m.l + iw + m.r - 4);
   const dateLayer = add("g", { class: "date-label-layer" });

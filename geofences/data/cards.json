@@ -1,6 +1,6 @@
 {
-  "card_version": "v4.18",
-  "card_image_suffix": "-geofence-v4.18.png",
+  "card_version": "v4.19",
+  "card_image_suffix": "-geofence-v4.19.png",
   "douma_ratio": 250,
   "douma_block_title": "Fleet build via James Douma's Chicago model",
   "douma_explainer": "James Douma's Chicago model: 1 robotaxi per ~250 people = saturation/equilibrium",
@@ -204,8 +204,7 @@
       "projected_90pct_date": "Dec 2029",
       "lon": -80.26917,
       "lat": 25.77845,
-      "in_picker": true,
-      "card_image_suffix": "-geofence-v4.19.png"
+      "in_picker": true
     },
     {
       "slug": "bay-area",

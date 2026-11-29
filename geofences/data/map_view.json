@@ -1,13 +1,13 @@
 {
   "orlando": {
     "extent": [
-      -9054407.54240573,
-      3314535.8062731326,
-      -9026696.915409956,
-      3334088.828356645
+      -9054603.773451729,
+      3303757.1152464505,
+      -9028252.747274665,
+      3318586.5757226916
     ],
-    "serpentine_left": -9039778.517926473,
-    "serpentine_left_frac": 0.5279,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "Orlando",
@@ -15,14 +15,17 @@
         "lat": 28.4850445
       }
     ],
-    "map_w": 1977,
-    "map_h": 1395,
-    "fig_w": 1977,
-    "fig_h": 1395,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
-    "aspect": 1.4172,
-    "fence_frac": 0.4025
+    "aspect": 1.4173,
+    "layout": "vertical",
+    "n_runs": 36.5,
+    "scale_vs_v415": 0.918,
+    "source": "orlando-geofence-v4.15.png"
   },
   "miami": {
     "extent": [
@@ -53,19 +56,19 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "horizontal",
-    "n_runs": 15.22,
-    "scale_vs_v415": 0.6957,
+    "n_runs": 20.94,
+    "scale_vs_v415": 0.652,
     "source": "miami-geofence-v4.15.png"
   },
   "dallas": {
     "extent": [
-      -10795626.333278442,
-      3854859.816652124,
-      -10742975.521469327,
-      3892008.848459735
+      -10791241.642721223,
+      3855722.944714568,
+      -10750432.947928846,
+      3892250.5243172194
     ],
-    "serpentine_left": -10762941.399808874,
-    "serpentine_left_frac": 0.6208,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "Dallas",
@@ -78,24 +81,27 @@
         "lat": 32.93914822152548
       }
     ],
-    "map_w": 1525,
-    "map_h": 1076,
-    "fig_w": 1525,
-    "fig_h": 1076,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
     "aspect": 1.4173,
-    "fence_frac": 0.5391
+    "layout": "vertical",
+    "n_runs": 16.86,
+    "scale_vs_v415": 0.9978,
+    "source": "dallas-geofence-v4.15.png"
   },
   "fort-worth": {
     "extent": [
-      -10855676.466123344,
-      3845287.598457292,
-      -10806524.245859858,
-      3879973.8284535646
+      -10853844.107356163,
+      3846091.2645832486,
+      -10811281.949325519,
+      3880102.4150337176
     ],
-    "serpentine_left": -10823571.611723641,
-    "serpentine_left_frac": 0.6532,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "Fort Worth",
@@ -103,24 +109,27 @@
         "lat": 32.76666528942987
       }
     ],
-    "map_w": 1529,
-    "map_h": 1079,
-    "fig_w": 1529,
-    "fig_h": 1079,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
-    "aspect": 1.4171,
-    "fence_frac": 0.5655
+    "aspect": 1.4173,
+    "layout": "vertical",
+    "n_runs": 18.0,
+    "scale_vs_v415": 0.9978,
+    "source": "fort-worth-geofence-v4.15.png"
   },
   "houston": {
     "extent": [
-      -10661648.723255714,
-      3443903.467429591,
-      -10571648.300226556,
-      3507398.5302734585
+      -10654403.924805067,
+      3445375.987439885,
+      -10588435.028343907,
+      3507693.0342755173
     ],
-    "serpentine_left": -10600350.660267204,
-    "serpentine_left_frac": 0.6811,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "Houston",
@@ -128,24 +137,27 @@
         "lat": 29.780983993686597
       }
     ],
-    "map_w": 1528,
-    "map_h": 1078,
-    "fig_w": 1528,
-    "fig_h": 1078,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
-    "aspect": 1.4174,
-    "fence_frac": 0.5274
+    "aspect": 1.4173,
+    "layout": "vertical",
+    "n_runs": 9.57,
+    "scale_vs_v415": 0.9978,
+    "source": "houston-geofence-v4.15.png"
   },
   "austin": {
     "extent": [
-      -10910645.517059661,
-      3501088.5887776767,
-      -10820693.049572732,
-      3564549.819112042
+      -10914354.29026102,
+      3502560.324175041,
+      -10830641.980858916,
+      3564844.166191515
     ],
-    "serpentine_left": -10842551.26369439,
-    "serpentine_left_frac": 0.757,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "Austin",
@@ -153,24 +165,27 @@
         "lat": 30.2796875
       }
     ],
-    "map_w": 1528,
-    "map_h": 1078,
-    "fig_w": 1528,
-    "fig_h": 1078,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
-    "aspect": 1.4174,
-    "fence_frac": 0.5266
+    "aspect": 1.4173,
+    "layout": "vertical",
+    "n_runs": 9.62,
+    "scale_vs_v415": 0.9978,
+    "source": "austin-2026-11-09-geofence-v4.15.png"
   },
   "austin-2026-11-09": {
     "extent": [
-      -10910645.517059661,
-      3501088.5887776767,
-      -10820693.049572732,
-      3564549.819112042
+      -10914354.29026102,
+      3502560.324175041,
+      -10830641.980858916,
+      3564844.166191515
     ],
-    "serpentine_left": -10842551.26369439,
-    "serpentine_left_frac": 0.757,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "Austin",
@@ -178,24 +193,27 @@
         "lat": 30.2796875
       }
     ],
-    "map_w": 1528,
-    "map_h": 1078,
-    "fig_w": 1528,
-    "fig_h": 1078,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
-    "aspect": 1.4174,
-    "fence_frac": 0.5266
+    "aspect": 1.4173,
+    "layout": "vertical",
+    "n_runs": 9.62,
+    "scale_vs_v415": 0.9978,
+    "source": "austin-2026-11-09-geofence-v4.15.png"
   },
   "tampa": {
     "extent": [
-      -9187938.50486739,
-      3237174.981469013,
-      -9164401.037914868,
-      3253786.0044020265
+      -9187565.223453164,
+      3237693.4278776585,
+      -9166702.939969255,
+      3253267.557993381
     ],
-    "serpentine_left": -9175558.004628927,
-    "serpentine_left_frac": 0.526,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "Tampa",
@@ -203,24 +221,27 @@
         "lat": 27.977153778076172
       }
     ],
-    "map_w": 1135,
-    "map_h": 801,
-    "fig_w": 1135,
-    "fig_h": 801,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
-    "aspect": 1.417,
-    "fence_frac": 0.4432
+    "aspect": 1.4173,
+    "layout": "vertical",
+    "n_runs": 33.22,
+    "scale_vs_v415": 1.242,
+    "source": "tampa-geofence-v4.15.png"
   },
   "san-antonio": {
     "extent": [
-      -10989526.983326232,
-      3413429.4864927307,
-      -10927658.074587299,
-      3457077.8396475557
+      -10991430.019131685,
+      3414441.739580737,
+      -10932719.340027329,
+      3457280.290265157
     ],
-    "serpentine_left": -10944959.504367499,
-    "serpentine_left_frac": 0.7204,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "San Antonio",
@@ -228,24 +249,27 @@
         "lat": 29.484583999999998
       }
     ],
-    "map_w": 1528,
-    "map_h": 1078,
-    "fig_w": 1528,
-    "fig_h": 1078,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
-    "aspect": 1.4174,
-    "fence_frac": 0.5481
+    "aspect": 1.4173,
+    "layout": "vertical",
+    "n_runs": 13.88,
+    "scale_vs_v415": 0.9978,
+    "source": "san-antonio-geofence-v4.15.png"
   },
   "bay-area": {
     "extent": [
-      -13670113.273292763,
-      4446343.804550775,
-      -13490154.138811728,
-      4573304.502829936
+      -13677179.731453015,
+      4449288.162117546,
+      -13515240.065280616,
+      4573893.374343291
     ],
-    "serpentine_left": -13529643.86249726,
-    "serpentine_left_frac": 0.7806,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "San Francisco",
@@ -268,13 +292,16 @@
         "lat": 37.409569
       }
     ],
-    "map_w": 1528,
-    "map_h": 1078,
-    "fig_w": 1528,
-    "fig_h": 1078,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
-    "aspect": 1.4174,
-    "fence_frac": 0.5098
+    "aspect": 1.4173,
+    "layout": "vertical",
+    "n_runs": 5.24,
+    "scale_vs_v415": 0.9978,
+    "source": "bay-area-geofence-v4.15.png"
   }
 }

@@ -438,21 +438,40 @@ html[data-theme="light"] .tag.fitted { color: #1a6b3c; border-color: rgba(26, 10
   background: var(--bg-3, var(--bg));
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 6px 12px;
+  padding: 0 12px;
   cursor: pointer;
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 .growth-chart-toolbar {
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
-  justify-content: flex-start;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
   margin: 0;
   flex: 0 0 auto;
+  min-height: 32px;
 }
 .growth-chart-camera-home,
-.growth-chart-frame-camera { flex: 0 0 auto; }
+.growth-chart-frame-camera {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+}
+.growth-chart-toolbar > #btn-chart-info,
+.growth-chart-toolbar > .sat-info-btn {
+  margin-left: 0;
+  align-self: center;
+  flex: 0 0 auto;
+}
 .growth-chart-frame-camera { margin-left: auto; }
 .growth-chart-camera {
   position: relative;
@@ -566,10 +585,13 @@ body.growth-chart-expanded { overflow: hidden; }
 .growth-chart-frame-plot .growth-chart-stack {
   height: 100%;
   min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-items: stretch;
 }
 .growth-chart-frame-plot .growth-chart-plot {
   flex: 1 1 auto;
   min-height: 0;
+  height: 100%;
 }
 .growth-chart-frame-plot .growth-chart-plot svg {
   width: 100%;
@@ -582,8 +604,9 @@ body.growth-chart-expanded { overflow: hidden; }
   display: block;
 }
 @media (max-width: 800px) {
-  .growth-expand, .growth-chart-back, .growth-chart-camera { min-height: 44px; }
+  .growth-expand, .growth-chart-back, .growth-chart-camera { min-height: 44px; height: 44px; }
   .growth-chart-camera { width: 44px; height: 44px; }
+  .growth-chart-camera-home, .growth-chart-frame-camera { height: 44px; }
   .growth-chart-frame-picker .growth-chip,
   .growth-chart-frame-picker .growth-select-all { min-height: 44px; }
 }
@@ -617,8 +640,10 @@ body.growth-chart-expanded { overflow: hidden; }
   min-width: 0;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  align-items: stretch;
+  /* auto plot row so the Time scrubber sits just under the week labels;
+     expanded view overrides this to fill the frame. */
+  grid-template-rows: auto auto auto;
+  align-items: start;
   column-gap: 0;
   row-gap: 0;
 }
@@ -713,10 +738,11 @@ body.growth-chart-expanded { overflow: hidden; }
   grid-row: 2;
   width: 44px;
   min-width: 44px;
-  min-height: 44px;
+  min-height: 0;
   user-select: none;
   touch-action: none;
-  align-self: stretch;
+  align-self: stretch; /* same height as the plot cell, not below it */
+  justify-self: stretch;
 }
 .growth-chart-y-scrubber svg {
   width: 44px;
@@ -728,8 +754,8 @@ body.growth-chart-expanded { overflow: hidden; }
   grid-column: 2;
   grid-row: 3;
   width: 100%;
-  margin: 4px 0 0;
-  min-height: 44px;
+  margin: 2px 0 0;
+  min-height: 36px;
   user-select: none;
   touch-action: none;
 }

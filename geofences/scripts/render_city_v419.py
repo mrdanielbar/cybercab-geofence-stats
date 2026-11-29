@@ -90,6 +90,24 @@ def gold_mask(arr):
     return (r > 110) & (g > 70) & (b < 170) & (r > g + 15) & (r > b + 20) & ((r.astype(int) + g + b) > 260)
 
 
+def wipe_leftover_gold(arr, bg, radius=4):
+    """Erase leftover v4.15 car/coil gold from a fence crop (dilated)."""
+    mask = gold_mask(arr)
+    if not mask.any():
+        return arr
+    h, w = mask.shape
+    padded = np.pad(mask, radius, constant_values=False)
+    dil = np.zeros_like(mask)
+    r2 = radius * radius
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            if dy * dy + dx * dx <= r2:
+                dil |= padded[radius + dy:radius + dy + h, radius + dx:radius + dx + w]
+    out = arr.copy()
+    out[dil] = bg
+    return out
+
+
 def coil_cut_x(arr, frac):
     """Cut just left of the v4.15 coil. Trust map_view frac; only nudge if a
     *tall* gold stack sits right next to that guess (never chase red roads)."""
@@ -279,14 +297,14 @@ def draw_caption(canvas, box, n_runs, mid_align="h"):
     group_h = max(cab.size[1], text_h + 8)
     if gy + group_h > canvas.size[1] - 6:
         gy = canvas.size[1] - 6 - group_h
+    # Clamp the text only if it would clip the canvas; never shift it
+    # sideways to make room for the car (car is excluded from centering).
+    tx = max(6, min(tx, canvas.size[0] - 6 - text_w))
     gx = tx - gap - cab.size[0]
     if gx < 6:
         gx = 6
-        # keep text centered even if the car has to tuck tighter
-    tx = int(round(mid_x - text_w / 2.0))
-    tx = max(gx + cab.size[0] + gap, tx)
-    if tx + text_w > canvas.size[0] - 6:
-        tx = canvas.size[0] - 6 - text_w
+    if gx + cab.size[0] + 2 > tx:
+        gx = max(6, tx - cab.size[0] - 2)
     ty = gy + (group_h - text_h) // 2
     plate = Image.new("RGBA", (text_w + 14, text_h + 10), (0, 0, 0, 140))
     canvas.paste(plate, (tx - 7, ty - 5), plate)
@@ -384,11 +402,12 @@ def render_one(slug, stem, views, force=False):
     # Drop the v4.15 bottom annotation band so we can redraw a classic scale.
     old_band = 128
     fence_body = fence[:max(40, sh - old_band), :]
+    fence_body = wipe_leftover_gold(fence_body, bg, radius=5)
     cx0, cy0, cx1, cy1 = content_bbox(fence_body, bg)
     pad = 16
     cx0, cy0 = max(0, cx0 - pad), max(0, cy0 - pad)
     cx1, cy1 = min(cut, cx1 + pad), min(fence_body.shape[0], cy1 + pad)
-    fence_c = fence[cy0:cy1, cx0:cx1]
+    fence_c = wipe_leftover_gold(fence_body[cy0:cy1, cx0:cx1], bg, radius=4)
     fw, fh = fence_c.shape[1], fence_c.shape[0]
 
     layout = "horizontal" if (slug in HORIZONTAL_SLUGS) else "vertical"
@@ -400,11 +419,13 @@ def render_one(slug, stem, views, force=False):
     half = BAR_PX / 2 + 0.8
 
     if layout == "horizontal":
-        # Leave a strip tall enough for rounded U-turns at >=10 px screen pitch.
-        cap_w = 310
-        min_strip = int((8 * pitch) + BAR_PX + 2 * TINY_AIR + 20)
-        # Try to keep the fence as large as possible
-        max_fence_h = H - min_strip - 56
+        # Leave a strip tall enough for rounded U-turns at >=10 px screen pitch
+        # plus a caption band under the last run.
+        CAPTION_ROOM = 90
+        SCALE_GAP = 52
+        SIDE_AIR = 28
+        min_strip = int((8 * pitch) + BAR_PX + 2 * TINY_AIR + 20) + SCALE_GAP + CAPTION_ROOM
+        max_fence_h = H - min_strip - 16
         max_fence_w = W - 24
         s = min(max_fence_w / fw, max_fence_h / fh)
         nw, nh = int(fw * s), int(fh * s)
@@ -414,27 +435,27 @@ def render_one(slug, stem, views, force=False):
         canvas.paste(fence_im, (fx, fy))
         scale_px = (5.0 / CYBERCAB_RANGE_MI) * total0 * s
         draw_scale_bar(canvas, fx + nw / 2, fy + nh + 6, scale_px, "5 mi")
-        # scale path length into the new pixel size
         total = total0 * s
-        # horizontal runs under the fence, caption to the right
-        strip_top = fy + nh + 52
+        strip_top = fy + nh + SCALE_GAP
         y0 = strip_top + half + TINY_AIR
-        # stack downward; available height
-        avail_h = H - 16 - (y0)
-        # fit: x-run length, y-stack
-        x_lo = 16 + half
-        x_hi = W - cap_w - half - 8
-        if x_hi - x_lo < 200:
-            x_hi = W - 24 - half
-        # tight_serpentine uses y as the long run; we pass x range as y_lo/y_hi, x0 as the top of the strip
+
+        def run_span(fx_, nw_):
+            # Same thin air both sides; serpent block centered under the fence.
+            left = max(SIDE_AIR, fx_)
+            right = min(W - SIDE_AIR, fx_ + nw_)
+            if right - left < 200:
+                left, right = SIDE_AIR, W - SIDE_AIR
+            return left + half, right - half
+
+        x_lo, x_hi = run_span(fx, nw)
         fitted_v = tight_serpentine(y0, x_lo, x_hi, total, pitch)
         if not fitted_v:
             raise RuntimeError(f"horizontal pack failed for {slug}")
         fitted = flip_horizontal(fitted_v)
-        # If the stack exceeds the canvas, shrink fence and retry once
+        # If the stack plus caption would clip, shrink the fence and retry.
         y_max = float(fitted["ys"].max()) + half + TINY_AIR
-        if y_max > H - 8:
-            overflow = y_max - (H - 8)
+        if y_max > H - CAPTION_ROOM:
+            overflow = y_max - (H - CAPTION_ROOM)
             s2 = s * max(0.6, (nh - overflow) / max(nh, 1))
             nw, nh = int(fw * s2), int(fh * s2)
             canvas = Image.new("RGB", (W, H), bg)
@@ -446,8 +467,9 @@ def render_one(slug, stem, views, force=False):
             s = s2
             scale_px = (5.0 / CYBERCAB_RANGE_MI) * total0 * s
             draw_scale_bar(canvas, fx + nw / 2, fy + nh + 6, scale_px, "5 mi")
-            strip_top = fy + nh + 52
+            strip_top = fy + nh + SCALE_GAP
             y0 = strip_top + half + TINY_AIR
+            x_lo, x_hi = run_span(fx, nw)
             fitted_v = tight_serpentine(y0, x_lo, x_hi, total, pitch)
             if not fitted_v:
                 raise RuntimeError(f"horizontal pack retry failed for {slug}")
@@ -456,9 +478,10 @@ def render_one(slug, stem, views, force=False):
         canvas = canvas.convert("RGBA")
         canvas.alpha_composite(overlay)
         canvas = canvas.convert("RGB")
-        xs, ys = fitted["xs"], fitted["ys"]
-        box = (float(xs.min()) - half, float(ys.min()) - half,
-               float(xs.max()) + half, float(ys.max()) + half)
+        # Caption mid is the full-run span (y_lo/y_hi before the flip), not
+        # the leftover short stub, so the label sits under the serpent center.
+        box = (float(fitted_v["y_lo"]) - half, float(fitted["ys"].min()) - half,
+               float(fitted_v["y_hi"]) + half, float(fitted["ys"].max()) + half)
         draw_caption(canvas, box, fitted["n_runs"], mid_align="h")
         used_s = s
     else:
