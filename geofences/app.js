@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.007";
+const APP_VERSION = "v1.008";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -1034,6 +1034,11 @@ function bindInfoPopovers() {
 
 function clearInfoPopoverClamp(pop) {
   if (!pop) return;
+  if (pop._noconcealHome) {
+    restoreNoconcealPop(pop);
+    requestAnimationFrame(syncCompactMapHeight);
+    return;
+  }
   pop.style.position = "";
   pop.style.left = "";
   pop.style.right = "";
@@ -1074,8 +1079,57 @@ function infoPopoverEdges(btn) {
   return { minL, minT, maxR, maxB };
 }
 
+function restoreNoconcealPop(pop) {
+  if (!pop || !pop._noconcealHome) return;
+  const home = pop._noconcealHome;
+  if (home.next && home.next.parentNode === home.parent) {
+    home.parent.insertBefore(pop, home.next);
+  } else if (home.parent) {
+    home.parent.appendChild(pop);
+  }
+  pop._noconcealHome = null;
+  pop.style.position = "";
+  pop.style.left = "";
+  pop.style.right = "";
+  pop.style.top = "";
+  pop.style.width = "";
+  pop.style.maxWidth = "";
+  pop.style.maxHeight = "";
+  pop.style.margin = "";
+  pop.style.zIndex = "";
+  pop.style.boxShadow = "";
+}
+
+function showNoconcealPop(btn, pop) {
+  const panel = btn.closest(".panel");
+  if (panel && pop.parentElement !== panel) {
+    if (!pop._noconcealHome) {
+      pop._noconcealHome = { parent: pop.parentElement, next: pop.nextSibling };
+    }
+    panel.appendChild(pop);
+  }
+  pop.style.position = "static";
+  pop.style.left = "auto";
+  pop.style.right = "auto";
+  pop.style.top = "auto";
+  pop.style.bottom = "auto";
+  pop.style.transform = "none";
+  pop.style.width = "100%";
+  pop.style.maxWidth = "100%";
+  pop.style.maxHeight = "none";
+  pop.style.overflowY = "";
+  pop.style.margin = "10px 0 0";
+  pop.style.zIndex = "1";
+  pop.style.boxShadow = "none";
+  requestAnimationFrame(syncCompactMapHeight);
+}
+
 function clampInfoPopover(btn, pop) {
   if (!btn || !pop || pop.hidden) return;
+  if (pop.getAttribute("data-noconceal") === "1") {
+    showNoconcealPop(btn, pop);
+    return;
+  }
   pop.style.position = "fixed";
   pop.style.right = "auto";
   pop.style.bottom = "auto";
@@ -1526,12 +1580,19 @@ function clearCompactMapSizing(stage) {
   if (!stage) return;
   stage.style.width = "";
   stage.style.gridTemplateColumns = "";
+  stage.style.gridTemplateRows = "";
   const pane = stage.querySelector(":scope > .card-pane");
   const crop = stage.querySelector(".card-crop");
   const host = stage.querySelector(".card-map");
   const inner = stage.querySelector(".card-map-inner");
-  if (inner) inner.classList.remove("map-fill-frame");
+  const panel = stage.querySelector(":scope > .panel");
+  if (inner) {
+    inner.classList.remove("map-fill-frame");
+    inner.classList.remove("map-contain-frame");
+  }
+  if (host) host.classList.remove("map-contain-host");
   if (pane) pane.style.height = "";
+  if (panel) { panel.style.height = ""; panel.style.minHeight = ""; }
   for (const el of [crop, host, inner]) {
     if (!el) continue;
     el.style.width = "";
@@ -1543,22 +1604,53 @@ function clearCompactMapSizing(stage) {
     el.style.left = "";
     el.style.right = "";
     el.style.top = "";
+    el.style.bottom = "";
+    el.style.transform = "";
+    el.style.padding = "";
   }
 }
 
 function syncCompactMapHeight() {
   const stage = document.getElementById("compact-card");
   if (!stage) return;
-  if (window.innerWidth <= 800) {
-    clearCompactMapSizing(stage);
-    return;
-  }
   sizeCompactMapInner();
+}
+
+/* Locked compact-card size so every city uses the same box.
+   Values are the max natural stats/map needs across the 9 cities,
+   filled in after typography (17:34) and tightened after verify. */
+const COMPACT_LOCK = {
+  desktopH: 570,
+  mobilePanelH: 526,
+  mobileMapH: 240,
+};
+/* 8% size reduction (~5–10%) so the baked-in serpentine is not cramped. */
+const SERPENTINE_LOOSEN = 0.92;
+const MAP_PAD = { top: 14, right: 28, bottom: 14, left: 16 };
+
+function fitContainedMap(inner, host, mapW, mapH, availW, availH) {
+  const loosen = SERPENTINE_LOOSEN;
+  const boxW = Math.max(40, availW * loosen);
+  const boxH = Math.max(40, availH * loosen);
+  const ar = (mapW > 0 && mapH > 0) ? (mapW / mapH) : 1.2;
+  let w = boxW, h = w / ar;
+  if (h > boxH) { h = boxH; w = h * ar; }
+  inner.style.width = `${Math.round(w)}px`;
+  inner.style.height = `${Math.round(h)}px`;
+  inner.style.maxWidth = "none";
+  inner.style.maxHeight = "none";
+  inner.style.aspectRatio = `${mapW} / ${mapH}`;
+  inner.style.position = "relative";
+  inner.style.left = "auto";
+  inner.style.right = "auto";
+  inner.style.top = "auto";
+  inner.classList.add("map-contain-frame");
+  host.classList.add("map-contain-host");
 }
 
 function sizeCompactMapInner() {
   const stage = document.getElementById("compact-card");
-  if (!stage || window.innerWidth <= 800) return;
+  if (!stage) return;
   const inner = stage.querySelector(".card-map-inner");
   const crop = stage.querySelector(".card-crop");
   const host = stage.querySelector(".card-map") || (inner && inner.parentElement);
@@ -1582,49 +1674,62 @@ function sizeCompactMapInner() {
     el.style.setProperty("--map-h", mapH);
   }
 
-  /* Reset JS sizing, then fit the crop to the stats pane height inside
-     a constant desktop stage width so switching cities does not jump
-     the layout. */
+  /* Reset JS sizing, then size every city into the same wrap-width box. */
   clearCompactMapSizing(stage);
   if (stage.hidden) return;
 
-  const maxStage = Math.min(1180, Math.max(320, window.innerWidth - 48));
+  const desktop = window.innerWidth > 800;
+  const pad = MAP_PAD;
+
+  if (!desktop) {
+    stage.style.width = "100%";
+    panel.style.height = "auto";
+    void panel.offsetHeight;
+    const naturalH = Math.round(panel.getBoundingClientRect().height);
+    const panelH = Math.max(naturalH, COMPACT_LOCK.mobilePanelH);
+    const mapBoxH = COMPACT_LOCK.mobileMapH;
+    panel.style.height = `${panelH}px`;
+    crop.style.width = "100%";
+    crop.style.height = `${mapBoxH}px`;
+    host.style.width = "100%";
+    host.style.height = "100%";
+    host.style.position = "relative";
+    host.style.overflow = "hidden";
+    host.style.padding = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
+    const availW = Math.max(40, crop.getBoundingClientRect().width - pad.left - pad.right);
+    const availH = Math.max(40, mapBoxH - pad.top - pad.bottom);
+    fitContainedMap(inner, host, mapW, mapH, availW, availH);
+    return;
+  }
+
+  stage.style.width = "100%";
+  void stage.offsetWidth;
+  const rowW = Math.round(stage.getBoundingClientRect().width);
+  if (rowW < 200) return;
   const gap = 20;
-  const minStats = 264;
-  const maxStats = 352;
-  const aspect = (mapW > 0 && mapH > 0) ? (mapW / mapH) : 1.2;
-
-  const statsW = Math.min(maxStats, Math.max(minStats, Math.round(maxStage * 0.30)));
-  stage.style.width = `${maxStage}px`;
-  stage.style.gridTemplateColumns = `${statsW}px minmax(0, 1fr)`;
-  void panel.offsetHeight;
-  let statsH = Math.round(panel.getBoundingClientRect().height);
-  if (statsH < 120) return;
-
-  const cropW = maxStage - gap - statsW;
-  let cropH = statsH;
+  /* Stats pane at most 30% of the row; map gets the rest. */
+  const statsW = Math.round(rowW * 0.30);
+  const cropW = rowW - gap - statsW;
   stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
-  void panel.offsetHeight;
-  const statsH2 = Math.round(panel.getBoundingClientRect().height);
-  if (Math.abs(statsH2 - cropH) > 2) cropH = statsH2;
 
+  panel.style.height = "auto";
+  void panel.offsetHeight;
+  const naturalH = Math.round(panel.getBoundingClientRect().height);
+  const cropH = Math.max(naturalH, COMPACT_LOCK.desktopH);
+
+  panel.style.height = `${cropH}px`;
+  pane.style.height = "auto";
   crop.style.width = `${cropW}px`;
   crop.style.height = `${cropH}px`;
   host.style.width = "100%";
   host.style.height = "100%";
   host.style.position = "relative";
   host.style.overflow = "hidden";
+  host.style.padding = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
 
-  inner.style.aspectRatio = `${mapW} / ${mapH}`;
-  inner.classList.add("map-fill-frame");
-  inner.style.position = "absolute";
-  inner.style.top = "3px";
-  inner.style.right = "3px";
-  inner.style.left = "auto";
-  inner.style.height = "calc(100% - 6px)";
-  inner.style.width = "auto";
-  inner.style.maxWidth = "none";
-  inner.style.maxHeight = "none";
+  const availW = Math.max(40, cropW - pad.left - pad.right);
+  const availH = Math.max(40, cropH - pad.top - pad.bottom);
+  fitContainedMap(inner, host, mapW, mapH, availW, availH);
 }
 
 function bindCompactMapHeight() {
