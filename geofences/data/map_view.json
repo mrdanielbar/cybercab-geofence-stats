@@ -22,9 +22,11 @@
     "map_x": 0,
     "map_y": 0,
     "aspect": 1.4173,
-    "layout": "vertical",
-    "n_runs": 36.5,
-    "scale_vs_v415": 0.918,
+    "layout": "horizontal",
+    "n_runs": 12.99,
+    "n_strokes": 13,
+    "scale_mi": 2,
+    "scale_vs_v415": 0.4978,
     "source": "orlando-geofence-v4.15.png"
   },
   "miami": {
@@ -56,8 +58,10 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "horizontal",
-    "n_runs": 20.94,
-    "scale_vs_v415": 0.652,
+    "n_runs": 13.22,
+    "n_strokes": 14,
+    "scale_mi": 2,
+    "scale_vs_v415": 0.7149,
     "source": "miami-geofence-v4.15.png"
   },
   "dallas": {
@@ -89,8 +93,10 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "vertical",
-    "n_runs": 16.86,
-    "scale_vs_v415": 0.9978,
+    "n_runs": 16.56,
+    "n_strokes": 17,
+    "scale_mi": 2,
+    "scale_vs_v415": 0.9591,
     "source": "dallas-geofence-v4.15.png"
   },
   "fort-worth": {
@@ -117,8 +123,10 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "vertical",
-    "n_runs": 18.0,
-    "scale_vs_v415": 0.9978,
+    "n_runs": 17.78,
+    "n_strokes": 18,
+    "scale_mi": 2,
+    "scale_vs_v415": 0.9591,
     "source": "fort-worth-geofence-v4.15.png"
   },
   "houston": {
@@ -145,8 +153,10 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "vertical",
-    "n_runs": 9.57,
-    "scale_vs_v415": 0.9978,
+    "n_runs": 9.4,
+    "n_strokes": 10,
+    "scale_mi": 5,
+    "scale_vs_v415": 0.9591,
     "source": "houston-geofence-v4.15.png"
   },
   "austin": {
@@ -173,8 +183,10 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "vertical",
-    "n_runs": 9.62,
-    "scale_vs_v415": 0.9978,
+    "n_runs": 9.45,
+    "n_strokes": 10,
+    "scale_mi": 5,
+    "scale_vs_v415": 0.9591,
     "source": "austin-2026-11-09-geofence-v4.15.png"
   },
   "austin-2026-11-09": {
@@ -201,8 +213,10 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "vertical",
-    "n_runs": 9.62,
-    "scale_vs_v415": 0.9978,
+    "n_runs": 9.45,
+    "n_strokes": 10,
+    "scale_mi": 5,
+    "scale_vs_v415": 0.9591,
     "source": "austin-2026-11-09-geofence-v4.15.png"
   },
   "tampa": {
@@ -229,8 +243,10 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "vertical",
-    "n_runs": 33.22,
-    "scale_vs_v415": 1.242,
+    "n_runs": 29.91,
+    "n_strokes": 30,
+    "scale_mi": 2,
+    "scale_vs_v415": 1.0935,
     "source": "tampa-geofence-v4.15.png"
   },
   "san-antonio": {
@@ -257,8 +273,10 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "vertical",
-    "n_runs": 13.88,
-    "scale_vs_v415": 0.9978,
+    "n_runs": 13.64,
+    "n_strokes": 14,
+    "scale_mi": 5,
+    "scale_vs_v415": 0.9591,
     "source": "san-antonio-geofence-v4.15.png"
   },
   "bay-area": {
@@ -300,8 +318,10 @@
     "map_y": 0,
     "aspect": 1.4173,
     "layout": "vertical",
-    "n_runs": 5.24,
-    "scale_vs_v415": 0.9978,
+    "n_runs": 5.22,
+    "n_strokes": 6,
+    "scale_mi": 5,
+    "scale_vs_v415": 0.9591,
     "source": "bay-area-geofence-v4.15.png"
   }
 }

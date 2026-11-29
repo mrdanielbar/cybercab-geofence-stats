@@ -1343,6 +1343,21 @@ function chartExportBackground() {
   return themeColor("--bg", "#0c0e11");
 }
 
+
+function chartLegendEntries() {
+  const cities = [];
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (!c || c.N0 == null || !c.K) continue;
+    const na = rFor(c) == null;
+    cities.push({
+      name: na ? `${c.short_name} (n/a)` : c.short_name,
+      color: cityColor(slug),
+    });
+  }
+  return cities;
+}
+
 function downloadChartPng() {
   const expanded = chartExpanded();
   const host = expanded ? qs("#growth-chart-frame-plot") : qs("#growth-chart");
@@ -1374,45 +1389,128 @@ function downloadChartPng() {
       const canvas = document.createElement("canvas");
       const title = "Adoption analysis & forecasts";
       const fleetLine = fleetFiftyLineText();
+      const legendItems = chartLegendEntries();
       const padX = Math.round(16 * scale);
       const titleSize = Math.round(18 * scale);
-      const titleBand = Math.round(16 * scale) + titleSize + Math.round(12 * scale);
+      const titleBand = Math.round(16 * scale) + titleSize + Math.round(8 * scale);
       const footSize = Math.round(15 * scale);
       const footLead = Math.round(footSize * 1.35);
+      const legendSize = Math.round(13 * scale);
+      const legendKeySize = Math.round(12 * scale);
+      const swW = Math.round(14 * scale);
+      const swH = Math.max(2, Math.round(3 * scale));
+      const keySwW = Math.round(16 * scale);
+      const itemGap = Math.round(14 * scale);
+      const labelGap = Math.round(6 * scale);
+      const ink = themeColor("--ink", "#f2f4f7");
+      const muted = themeColor("--muted", "#9aa3ad");
       const ctxProbe = document.createElement("canvas").getContext("2d");
-      ctxProbe.font = `650 ${footSize}px Inter, "Segoe UI", system-ui, sans-serif`;
-      const maxFoot = Math.round(W * scale) - padX * 2;
-      const footLines = [];
-      {
-        const words = fleetLine.split(" ");
+      const maxBand = Math.round(W * scale) - padX * 2;
+      const wrapWords = (text, font, maxW) => {
+        ctxProbe.font = font;
+        const words = text.split(" ");
+        const lines = [];
         let line = "";
         for (const word of words) {
           const trial = line ? `${line} ${word}` : word;
-          if (ctxProbe.measureText(trial).width <= maxFoot) line = trial;
+          if (ctxProbe.measureText(trial).width <= maxW) line = trial;
           else {
-            if (line) footLines.push(line);
+            if (line) lines.push(line);
             line = word;
           }
         }
-        if (line) footLines.push(line);
-      }
+        if (line) lines.push(line);
+        return lines;
+      };
+      const footLines = wrapWords(fleetLine, `650 ${footSize}px Inter, "Segoe UI", system-ui, sans-serif`, maxBand);
       const footBand = Math.round(14 * scale) + footLines.length * footLead + Math.round(14 * scale);
+      const rowH = legendSize + Math.round(8 * scale);
+      const layoutLegend = (ctx) => {
+        const rows = [];
+        let row = [];
+        let x = 0;
+        const push = (w, draw) => {
+          if (row.length && x + w > maxBand) {
+            rows.push(row);
+            row = [];
+            x = 0;
+          }
+          row.push({ x, w, draw });
+          x += w + itemGap;
+        };
+        ctx.font = `650 ${legendSize}px Inter, "Segoe UI", system-ui, sans-serif`;
+        for (const item of legendItems) {
+          const tw = ctx.measureText(item.name).width;
+          const w = swW + labelGap + tw;
+          const color = item.color;
+          const name = item.name;
+          push(w, (c, bx, by) => {
+            c.fillStyle = color;
+            c.fillRect(bx, by - swH / 2, swW, swH);
+            c.font = `650 ${legendSize}px Inter, "Segoe UI", system-ui, sans-serif`;
+            c.fillStyle = color;
+            c.textAlign = "left";
+            c.textBaseline = "middle";
+            c.fillText(name, bx + swW + labelGap, by);
+          });
+        }
+        ctx.font = `550 ${legendKeySize}px Inter, "Segoe UI", system-ui, sans-serif`;
+        const k1 = "published counts";
+        const k2 = "est.";
+        const k1w = ctx.measureText(k1).width;
+        const k2w = ctx.measureText(k2).width;
+        const keyW = keySwW + labelGap + k1w + itemGap + keySwW + labelGap + k2w;
+        const lw = Math.max(2, Math.round(2.2 * scale));
+        push(keyW, (c, bx, by) => {
+          c.strokeStyle = ink;
+          c.lineWidth = lw;
+          c.lineCap = "butt";
+          c.setLineDash([]);
+          c.beginPath();
+          c.moveTo(bx, by);
+          c.lineTo(bx + keySwW, by);
+          c.stroke();
+          c.font = `550 ${legendKeySize}px Inter, "Segoe UI", system-ui, sans-serif`;
+          c.fillStyle = muted;
+          c.textAlign = "left";
+          c.textBaseline = "middle";
+          c.fillText(k1, bx + keySwW + labelGap, by);
+          const x2 = bx + keySwW + labelGap + k1w + itemGap;
+          c.setLineDash([Math.round(3.5 * scale), Math.round(2.8 * scale)]);
+          c.beginPath();
+          c.moveTo(x2, by);
+          c.lineTo(x2 + keySwW, by);
+          c.stroke();
+          c.setLineDash([]);
+          c.fillText(k2, x2 + keySwW + labelGap, by);
+        });
+        if (row.length) rows.push(row);
+        return rows;
+      };
+      const legendRows = layoutLegend(ctxProbe);
+      const legendBand = Math.round(6 * scale) + legendRows.length * rowH + Math.round(8 * scale);
       canvas.width = Math.round(W * scale);
-      canvas.height = Math.round(H * scale) + titleBand + footBand;
+      canvas.height = Math.round(H * scale) + titleBand + legendBand + footBand;
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = themeColor("--ink", "#f2f4f7");
+      ctx.fillStyle = ink;
       ctx.font = `650 ${titleSize}px Inter, "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
       ctx.fillText(title, padX, Math.round(16 * scale));
-      ctx.drawImage(img, 0, titleBand, Math.round(W * scale), Math.round(H * scale));
-      ctx.fillStyle = themeColor("--ink", "#f2f4f7");
+      const legendY0 = titleBand + Math.round(6 * scale);
+      legendRows.forEach((row, ri) => {
+        const mid = legendY0 + ri * rowH + rowH / 2;
+        row.forEach((it) => it.draw(ctx, padX + it.x, mid));
+      });
+      const plotY = titleBand + legendBand;
+      ctx.drawImage(img, 0, plotY, Math.round(W * scale), Math.round(H * scale));
+      ctx.fillStyle = ink;
       ctx.font = `650 ${footSize}px Inter, "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      const footY0 = titleBand + Math.round(H * scale) + Math.round(14 * scale);
+      const footY0 = plotY + Math.round(H * scale) + Math.round(14 * scale);
       footLines.forEach((ln, i) => ctx.fillText(ln, padX, footY0 + i * footLead));
       URL.revokeObjectURL(url);
       canvas.toBlob((out) => {
