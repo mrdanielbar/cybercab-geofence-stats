@@ -1791,23 +1791,33 @@ function renderChart() {
   const clip = add("clipPath", { id: "plot-clip" });
   add("rect", { x: m.l, y: m.t, width: iw, height: ih }, clip);
 
-  const week0 = 0;
-  const week1 = Math.floor(weekMax / 26) * 26;
-  let tickIndex = 0;
-  let lastTickRight = -1e9;
-  for (let w = week0; w <= week1; w += 26, tickIndex++) {
-    const x = xOfWeek(w);
-    if (x < m.l - 2 || x > m.l + iw + 2) continue;
-    /* No vertical grid lines. Show every other date/week label (50% fewer). */
-    if (tickIndex % 2 !== 0) continue;
-    let tickLabel;
-    if (relative) {
-      tickLabel = w === 0 ? "week 0" : `week ${w}`;
-    } else {
-      const d = new Date(origin.getTime() + w * WEEK_MS);
-      tickLabel = fmtMonthYear(d);
-      if (tickLabel === "n/a") tickLabel = "";
+  /* Yearly axis ticks: every year at desktop, every two years on a narrow page.
+     Relative mode uses 52-week / 104-week steps to match. */
+  const yearStep = compact ? 2 : 1;
+  const ticks = [];
+  if (relative) {
+    const step = yearStep * 52;
+    for (let w = 0; w <= weekMax + 1e-6; w += step) {
+      ticks.push({ w, label: w === 0 ? "week 0" : `week ${Math.round(w)}` });
     }
+  } else {
+    const startY = origin.getFullYear();
+    const endDate = new Date(origin.getTime() + weekMax * WEEK_MS);
+    const endY = endDate.getFullYear();
+    for (let year = startY; year <= endY; year += yearStep) {
+      const jan = new Date(year, 0, 1);
+      const d = jan < origin ? origin : jan;
+      if (d > endDate) continue;
+      const w = weeksBetween(origin, d);
+      if (w == null) continue;
+      ticks.push({ w, label: String(year) });
+    }
+  }
+  let lastTickRight = -1e9;
+  for (const tick of ticks) {
+    const x = xOfWeek(tick.w);
+    if (x < m.l - 2 || x > m.l + iw + 2) continue;
+    const tickLabel = tick.label;
     if (!tickLabel) continue;
     const first = lastTickRight < 0 && x <= m.l + 8;
     const estW = tickLabel.length * tickFont * 0.62;
