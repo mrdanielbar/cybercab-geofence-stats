@@ -1671,6 +1671,26 @@ function mapExtentForFence(geom, lat) {
   return e;
 }
 
+function syncCompactMapHeight() {
+  const stage = document.getElementById("compact-card");
+  const pane = stage && stage.querySelector(":scope > .card-pane");
+  const panel = stage && stage.querySelector(":scope > .panel");
+  if (!pane) return;
+  pane.style.height = "";
+  if (!panel || window.innerWidth <= 800) return;
+  const h = panel.getBoundingClientRect().height;
+  if (h > 0) pane.style.height = `${Math.round(h)}px`;
+}
+
+function bindCompactMapHeight() {
+  if (bindCompactMapHeight.bound) return;
+  bindCompactMapHeight.bound = true;
+  window.addEventListener("resize", () => {
+    clearTimeout(bindCompactMapHeight.tid);
+    bindCompactMapHeight.tid = setTimeout(syncCompactMapHeight, 50);
+  });
+}
+
 function applyCardCrop(city) {
   const view = (state.mapView || {})[city && city.slug] || {};
   const mapW = Number(view.map_w) || MAP_AXES.w;
@@ -1690,6 +1710,9 @@ function applyCardCrop(city) {
   document.querySelectorAll(".card-map-inner").forEach((el) => {
     el.style.aspectRatio = `${mapW} / ${mapH}`;
   });
+  bindCompactMapHeight();
+  syncCompactMapHeight();
+  requestAnimationFrame(syncCompactMapHeight);
 }
 
 function renderPlaceLabels(city, hostId) {
