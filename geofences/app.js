@@ -69,17 +69,6 @@ function setupTheme() {
   window.addEventListener("themechange", () => {
     const city = state.cities && state.cities.find((c) => c.slug === state.selected);
     if (city) renderSatSpark(city);
-    const tiles = document.getElementById("city-tiles");
-    const exp = document.querySelector("#tile-expand .exp-spark");
-    const expCitySlug = tiles && tiles.dataset.expanded;
-    if (exp && expCitySlug) {
-      const c = state.cities.find((x) => x.slug === expCitySlug);
-      if (c) {
-        drawSCurve(exp, c, { mini: false });
-        const mini = document.querySelector("#tile-expand .exp-sat-spark");
-        if (mini) drawSCurve(mini, c, { mini: true });
-      }
-    }
   });
 }
 
@@ -447,7 +436,13 @@ function buildMiniMap() {
     satEl.textContent = satPct ? `sat ${satPct}` : "sat n/a";
     label.appendChild(nameEl);
     label.appendChild(satEl);
-    const activate = () => selectCity(city.slug, { fromPicker: true });
+    const hit = document.createElementNS(svgNS, "circle");
+    hit.setAttribute("class", "pin-hit");
+    hit.setAttribute("cx", x.toFixed(1));
+    hit.setAttribute("cy", y.toFixed(1));
+    hit.setAttribute("r", "16");
+    hit.setAttribute("fill", "transparent");
+    const activate = () => selectCity(city.slug, { fromPicker: true, scrollToCard: true });
     g.addEventListener("click", activate);
     g.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); }
@@ -459,6 +454,7 @@ function buildMiniMap() {
     g.setAttribute("tabindex", "0");
     g.setAttribute("role", "button");
     g.setAttribute("aria-label", city.name);
+    g.appendChild(hit);
     g.appendChild(circ);
     g.appendChild(label);
     svg.appendChild(g);
@@ -505,11 +501,11 @@ function pendingOr(value, formatted) {
 
 
 const STAGE_BANDS = [
-  { key: "innovators", from: 0, to: 0.025, title: "innovators", color: "#FF5AD9" },
-  { key: "early-adopters", from: 0.025, to: 0.16, title: "early adopters", color: "#00E0C0" },
-  { key: "early-majority", from: 0.16, to: 0.50, title: "early majority", color: "#4D9FFF" },
-  { key: "late-majority", from: 0.50, to: 0.84, title: "late majority", color: "#FFB020" },
-  { key: "laggards", from: 0.84, to: 1, title: "laggards", color: "#C5CDD6" },
+  { key: "innovators", from: 0, to: 0.025, title: "Innovators", color: "#FF5AD9" },
+  { key: "early-adopters", from: 0.025, to: 0.16, title: "Early adopters", color: "#00E0C0" },
+  { key: "early-majority", from: 0.16, to: 0.50, title: "Early majority", color: "#4D9FFF" },
+  { key: "late-majority", from: 0.50, to: 0.84, title: "Late majority", color: "#FFB020" },
+  { key: "laggards", from: 0.84, to: 1, title: "Laggards", color: "#C5CDD6" },
 ];
 
 const SPARK_Y_MARKS = [
@@ -531,8 +527,8 @@ const COUNT_MARKS = [
   { p: 0.99,  title: "laggards (99%)" },
 ];
 
-const RANK_SOURCE =
-  "Census Vintage 2025 incorporated-place estimates, 1 July 2025 (Census press release CB26-80, 14 May 2026, Table 5). Not the geofence population.";
+const RANK_SOURCE = "Source: Census Vintage 2025, 1 July 2025";
+const PLACE_POP = {"Alameda": 76876, "Albany": 19195, "Austin": 1002632, "Belmont": 28752, "Benbrook": 24279, "Berkeley": 121911, "Burlingame": 31929, "Campbell": 42490, "Carrollton": 134562, "Coral Gables": 49578, "Cupertino": 58333, "Dallas": 1329491, "Daly City": 101261, "Doral": 81634, "East Palo Alto": 28872, "El Cerrito": 26121, "Farmers Branch": 38320, "Fort Worth": 1028117, "Foster City": 32411, "Fremont": 226442, "Haltom City": 45542, "Hayward": 157113, "Hialeah": 230968, "Houston": 2397315, "Irving": 257076, "Los Altos": 30965, "Los Gatos": 32576, "Manor": 23070, "Menlo Park": 32713, "Miami": 489812, "Millbrae": 22869, "Milpitas": 78596, "Mountain View": 85438, "Newark": 47895, "North Richland Hills": 70843, "Oakland": 440838, "Orlando": 333888, "Pacifica": 36890, "Palo Alto": 67609, "Pflugerville": 68316, "Redwood City": 82178, "Richardson": 118542, "Richmond": 114861, "Saginaw": 26706, "San Antonio": 1548422, "San Bruno": 42305, "San Carlos": 29261, "San Francisco": 826079, "San Jose": 989814, "San Leandro": 85353, "San Mateo": 103337, "Santa Clara": 133446, "Saratoga": 30418, "South San Francisco": 64941, "Sunnyvale": 156577, "Sweetwater": 20828, "Tampa": 413554, "Union City": 65282, "University Park": 25323, "Watauga": 22981};
 
 const SPARK_T0 = new Date(2026, 10, 29);
 
@@ -781,10 +777,10 @@ function renderSatSpark(city) {
   if (stageEl) {
     if (!st) {
       stageEl.textContent = "stage n/a";
-      stageEl.className = "sat-spark-stage na";
+      stageEl.className = "sat-stage-label na";
     } else {
       stageEl.textContent = st.title;
-      stageEl.className = "sat-spark-stage";
+      stageEl.className = "sat-stage-label";
       stageEl.style.color = st.color;
     }
   }
@@ -833,35 +829,44 @@ function renderRankLine(city) {
     line.removeAttribute("title");
     line.setAttribute("aria-label", "City rank n/a");
     const empty = document.getElementById("rank-info-text");
-    if (empty) empty.textContent = "City rank n/a.";
+    if (empty) empty.textContent = RANK_SOURCE;
     return;
   }
   const primary = parsed.parts[0];
-  const others = parsed.parts.slice(1);
-  ordEl.textContent = ordinal(primary.rank);
-  const primaryIsPanelCity = !primary.name
-    || primary.name === city.short_name
-    || primary.name === city.name
-    || (city.short_name && primary.name.startsWith(city.short_name));
+  ordEl.textContent = `#${primary.rank}`;
   if (city.slug === "bay-area" && primary.name) {
-    expEl.textContent = `largest city in the U.S. (${primary.name})`;
+    expEl.textContent = `largest US city (${primary.name})`;
   } else {
-    expEl.textContent = "largest city in the U.S.";
+    expEl.textContent = "largest US city";
   }
-  const bits = parsed.parts.map((p) => {
-    const who = p.name || city.short_name || "city";
-    return `${who} is ${ordinal(p.rank)}`;
-  });
-  if (parsed.extra) bits.push(`and ${parsed.extra} other incorporated places in the geofence`);
-  const tip = bits.join("; ") + ". " + RANK_SOURCE;
-  line.setAttribute("title", tip);
   const info = document.getElementById("rank-info-text");
+  const size = rankSizeLine(city, parsed);
+  const tip = `${size} ${RANK_SOURCE}`.trim();
+  line.setAttribute("title", tip);
   if (info) info.textContent = tip;
-  const aria = city.slug === "bay-area" && primary.name
-    ? `${ordinal(primary.rank)} largest city in the U.S. (${primary.name}). ${tip}`
-    : `${ordinal(primary.rank)} largest city in the U.S. ${tip}`;
-  line.setAttribute("aria-label", aria);
+  const label = city.slug === "bay-area" && primary.name
+    ? `#${primary.rank} largest US city (${primary.name})`
+    : `#${primary.rank} largest US city`;
+  line.setAttribute("aria-label", `${label}. ${tip}`);
 }
+
+function rankSizeLine(city, parsed) {
+  const parts = (parsed && parsed.parts) || [];
+  if (parts.length > 1) {
+    const bits = parts.map((p) => `${p.name || city.short_name} #${p.rank}`);
+    return bits.join(", ") + ".";
+  }
+  const who = (parts[0] && parts[0].name) || city.short_name || city.name;
+  const pop = PLACE_POP[who];
+  if (pop != null) {
+    return `Population ${pop.toLocaleString("en-US")}.`;
+  }
+  if (parts[0]) {
+    return `${who} is the ${ordinal(parts[0].rank)}-largest U.S. incorporated place.`;
+  }
+  return "";
+}
+
 
 
 function setupInfoButton(btnId, popId) {
@@ -944,18 +949,14 @@ function observedWeeklyLabel(city) {
 
 function rankLineText(city) {
   const parsed = parseRankLabel(city && city.rank_label);
-  if (!parsed.parts.length) return { ordinal: "n/a", explainer: "", tip: "City rank n/a" };
+  if (!parsed.parts.length) return { ordinal: "n/a", explainer: "", tip: "City rank n/a", line: "U.S. city rank n/a" };
   const primary = parsed.parts[0];
   const explainer = (city.slug === "bay-area" && primary.name)
-    ? `largest city in the U.S. (${primary.name})`
-    : "largest city in the U.S.";
-  const bits = parsed.parts.map((p) => {
-    const who = p.name || city.short_name || "city";
-    return `${who} is ${ordinal(p.rank)}`;
-  });
-  if (parsed.extra) bits.push(`and ${parsed.extra} other incorporated places in the geofence`);
-  const tip = bits.join("; ") + ". " + RANK_SOURCE;
-  return { ordinal: ordinal(primary.rank), explainer, tip, primary };
+    ? `largest US city (${primary.name})`
+    : "largest US city";
+  const line = `#${primary.rank} ${explainer}`;
+  const tip = `${rankSizeLine(city, parsed)} ${RANK_SOURCE}`.trim();
+  return { ordinal: `#${primary.rank}`, explainer, tip, primary, line };
 }
 
 function tileGrowthLabel(city) {
@@ -963,18 +964,19 @@ function tileGrowthLabel(city) {
     const p = window.growthModel.paramsFor(city.slug);
     if (p && p.source === "none") return { text: "growth n/a", na: true };
     if (p && p.source === "fitted" && p.weekly != null) {
-      return { text: `${(p.weekly * 100).toFixed(1)}%/wk (est.)`, na: false };
+      return { text: `${(p.weekly * 100).toFixed(1)}%/wk`, na: false };
     }
     return { text: "growth n/a", na: true };
   }
   if (city.weekly_fleet_growth == null) return { text: "growth n/a", na: true };
-  return { text: `${fmtPctWhole(city.weekly_fleet_growth * 100) || "n/a"}/wk (est.)`, na: city.weekly_fleet_growth == null };
+  const n = city.weekly_fleet_growth * 100;
+  const text = Math.abs(n - Math.round(n)) < 0.05 ? `${Math.round(n)}%/wk` : `${n.toFixed(1)}%/wk`;
+  return { text, na: false };
 }
 
 function renderCityTiles() {
   const host = document.getElementById("city-tiles");
   if (!host || !state.cities) return;
-  const expanded = host.dataset.expanded || "";
   host.innerHTML = "";
   const cities = state.cities.slice().sort((a, b) => {
     const av = a.pct_of_goal, bv = b.pct_of_goal;
@@ -986,198 +988,40 @@ function renderCityTiles() {
   for (const city of cities) {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "city-tile" + (city.slug === expanded ? " is-expanded" : "");
-    b.setAttribute("aria-expanded", city.slug === expanded ? "true" : "false");
+    b.className = "city-tile" + (city.slug === state.selected ? " is-selected" : "");
+    b.setAttribute("aria-pressed", city.slug === state.selected ? "true" : "false");
+    const left = document.createElement("div");
+    left.className = "t-left";
     const name = document.createElement("div");
     name.className = "t-name";
     name.textContent = city.short_name || city.name;
-    const chev = document.createElement("span");
-    chev.className = "t-chevron";
-    chev.setAttribute("aria-hidden", "true");
-    chev.textContent = "▸";
     const rank = document.createElement("div");
     rank.className = "t-rank";
     const rl = rankLineText(city);
-    rank.textContent = rl.ordinal === "n/a" ? "U.S. city rank n/a" : `${rl.ordinal} ${rl.explainer}`;
+    rank.textContent = rl.line;
     rank.title = rl.tip;
-    const satRow = document.createElement("div");
-    satRow.className = "t-sat-row";
+    left.append(name, rank);
+    const right = document.createElement("div");
+    right.className = "t-right";
     const sat = document.createElement("div");
     sat.className = "t-sat";
-    const pct = fmtPctWhole(city.pct_of_goal);
-    sat.textContent = pct || "n/a";
-    const satLab = document.createElement("span");
-    satLab.className = "t-sat-label";
-    satLab.textContent = "market sat";
-    satRow.append(sat, satLab);
+    sat.textContent = fmtPctWhole(city.pct_of_goal) || "n/a";
     const rate = document.createElement("div");
     const g = tileGrowthLabel(city);
     rate.className = "t-rate" + (g.na ? " na" : "");
     rate.textContent = g.text;
-    b.append(name, chev, rank, satRow, rate);
+    right.append(sat, rate);
+    b.append(left, right);
     b.addEventListener("click", () => {
-      const cur = host.dataset.expanded || "";
-      const next = cur === city.slug ? "" : city.slug;
-      host.dataset.expanded = next;
-      if (next) selectCity(next, { fromPicker: true });
-      renderCityTiles();
-      renderTileExpand(next);
+      selectCity(city.slug, { fromPicker: true, scrollToCard: true });
     });
     host.appendChild(b);
   }
-  if (expanded) renderTileExpand(expanded);
 }
 
-function renderTileExpand(slug) {
-  const host = document.getElementById("tile-expand");
-  if (!host) return;
-  if (!slug) {
-    host.hidden = true;
-    host.innerHTML = "";
-    return;
-  }
-  const city = state.cities.find((c) => c.slug === slug);
-  if (!city) { host.hidden = true; host.innerHTML = ""; return; }
-  host.hidden = false;
-  host.innerHTML = "";
-  const stage = document.createElement("div");
-  stage.className = "stage";
-  const pane = document.createElement("div");
-  pane.className = "card-pane";
-  const crop = document.createElement("div");
-  crop.className = "card-crop";
-  const img = document.createElement("img");
-  img.alt = `${city.title || city.name} geofence map`;
-  img.src = cardSrc(city);
-  crop.appendChild(img);
-  const cap = document.createElement("p");
-  cap.className = "card-caption";
-  const full = document.createElement("a");
-  full.href = cardSrc(city);
-  full.target = "_blank";
-  full.rel = "noopener";
-  full.textContent = "Full card";
-  cap.appendChild(full);
-  pane.append(crop, cap);
-  const aside = document.createElement("aside");
-  aside.className = "panel";
-  const rl = rankLineText(city);
-  const pct = fmtPctWhole(city.pct_of_goal) || "n/a";
-  const obs = observedWeeklyLabel(city);
-  const vmtFrac = city.robotaxi_share_of_local_vmt;
-  const vmt = vmtFrac == null ? "n/a" : (fmtPctWhole(vmtFrac * 100) || "n/a");
-  const wk = weekSinceSpotted(city);
-  const weekLabel = wk == null ? "Week n/a" : `Week ${wk}`;
-  const st = stageAtPct(city.pct_of_goal);
-  const stageName = st ? st.title : "stage n/a";
-  const stageColor = st ? st.color : "";
-  let nTaxi = city.robotaxis;
-  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
-    const p = window.growthModel.paramsFor(city.slug);
-    if (p && p.N0 != null) nTaxi = p.N0;
-  }
-  const taxiText = nTaxi == null || Number.isNaN(Number(nTaxi)) ? "n/a" : fmtInt(nTaxi);
-  const ratio = (state.data && state.data.douma_ratio) || 250;
-  const satPer100k = Math.round(100000 / ratio);
-  const current = city.robotaxis_per_100k;
-  const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
-  const d50 = city.projected_50pct_date ? `50% saturation by ${city.projected_50pct_date} (est.)` : "50% saturation date n/a";
-  const d90 = city.projected_90pct_date ? `${city.projected_90pct_date} (est.)` : "n/a";
-  aside.innerHTML = `
-    <div class="panel-top">
-      <h2></h2>
-      <p class="meta"></p>
-      <p class="week-line${wk == null ? " na" : ""}">${weekLabel}</p>
-      <div class="rank-line">
-        <span class="rank-ordinal"></span>
-        <span class="rank-explainer"></span>
-        <button type="button" class="sat-info-btn" id="exp-btn-rank" aria-expanded="false" aria-controls="exp-rank-pop" aria-label="About the city rank">i</button>
-        <div class="sat-info-pop" id="exp-rank-pop" hidden><p class="exp-rank-text"></p></div>
-      </div>
-    </div>
-    <div class="big-stat sat-stat">
-      <div class="headline-row">
-        <div class="headline-num${pct === "n/a" ? " na" : ""}">${pct}</div>
-        <div class="sat-beside">
-          <span>market saturation</span>
-          <div class="stage-line">
-            <span class="sat-spark-stage${st ? "" : " na"}" style="${stageColor ? `color:${stageColor}` : ""}">${stageName}</span>
-            <button type="button" class="sat-info-btn" id="exp-btn-sat" aria-expanded="false" aria-controls="exp-sat-pop" aria-label="About adoption stages">i</button>
-            <div class="sat-info-pop" id="exp-sat-pop" hidden>
-              <div class="sat-info-spark exp-sat-spark" role="img" aria-label="Mini adoption S-curve"></div>
-              <p class="stage-nonoverlap">The stages don’t overlap: for a given product, each adopter (and each city) is in exactly one stage at a time.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="big-stat growth-stat">
-      <div class="stat-head">
-        <dt>Weekly growth</dt>
-        <button type="button" class="sat-info-btn" id="exp-btn-growth" aria-expanded="false" aria-controls="exp-growth-pop" aria-label="About weekly fleet growth">i</button>
-      </div>
-      <div class="headline-num${obs.text === "n/a" ? " na" : ""}">${obs.text}</div>
-      <div class="sat-info-pop" id="exp-growth-pop" hidden>
-        <p>${obs.observed ? "Observed weekly rate from published in-service counts." : "No published weekly tracker history for this city."}</p>
-      </div>
-    </div>
-    <div class="sat-spark-wrap"><div class="sat-spark exp-spark" role="img" aria-label="Estimated adoption S-curve"></div></div>
-    <div class="panel-metrics">
-      <div class="metric"><span>${taxiText}</span> robotaxis</div>
-      <div class="metric metric-muted">VMT <span>${vmt}</span></div>
-      <div class="metric">
-        <span>per 100k: </span><span>${curText} / ${satPer100k}</span>
-        <button type="button" class="sat-info-btn" id="exp-btn-per100k" aria-expanded="false" aria-controls="exp-per100k-pop" aria-label="About robotaxis per 100,000 residents">i</button>
-        <div class="sat-info-pop" id="exp-per100k-pop" hidden>
-          <p>Reaching ${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) means saturation.</p>
-        </div>
-      </div>
-      <div class="metric">
-        <span>Douma ratio</span>
-        <button type="button" class="sat-info-btn" id="exp-btn-douma" aria-expanded="false" aria-controls="exp-douma-pop" aria-label="About the Douma saturation model">i</button>
-        <div class="sat-info-pop" id="exp-douma-pop" hidden>
-          <p>according to James Douma’s Chicago model (1 robotaxi per ~250 people = saturation/equilibrium)</p>
-          <p class="sat-detail-note">${d50}</p>
-          <dl class="sat-detail-stats">
-            <div class="stat"><dt>Current robotaxis</dt><dd>${taxiText}</dd></div>
-            <div class="stat"><dt>Douma goal (1 per 250 residents)</dt><dd>${city.douma_goal == null ? "n/a" : fmtInt(city.douma_goal)}</dd></div>
-            <div class="stat"><dt>Residents in fence</dt><dd>${city.residents == null ? "n/a" : fmtInt(city.residents)}</dd></div>
-            <div class="stat"><dt>50% saturation</dt><dd>${city.projected_50pct_date ? city.projected_50pct_date + " (est.)" : "n/a"}</dd></div>
-            <div class="stat"><dt>90% saturation</dt><dd>${d90}</dd></div>
-          </dl>
-          <p class="sat-detail-note">${SAT_MEANING_TEXT}</p>
-          <p class="sat-detail-note">${SAT_CAVEAT_TEXT}</p>
-        </div>
-      </div>
-    </div>
-    <p class="panel-links">
-      <a href="#history-table">Historical counts →</a>
-      <a href="#growth-explainers">Full explainer →</a>
-    </p>`;
-  aside.querySelector("h2").textContent = city.title || city.name;
-  aside.querySelector(".meta").textContent = city.fence_date_label || "";
-  aside.querySelector(".rank-ordinal").textContent = rl.ordinal;
-  aside.querySelector(".rank-explainer").textContent = rl.explainer;
-  aside.querySelector(".exp-rank-text").textContent = rl.tip;
-  stage.append(pane, aside);
-  host.appendChild(stage);
-  const sparkHost = host.querySelector(".exp-spark");
-  if (sparkHost) drawSCurve(sparkHost, city, { mini: false });
-  const miniSpark = host.querySelector(".exp-sat-spark");
-  if (miniSpark) drawSCurve(miniSpark, city, { mini: true });
-  ["exp-btn-rank", "exp-btn-sat", "exp-btn-growth", "exp-btn-per100k", "exp-btn-douma"].forEach((id) => {
-    const btn = document.getElementById(id);
-    if (btn) delete btn.dataset.bound;
-  });
-  setupInfoButton("exp-btn-rank", "exp-rank-pop");
-  setupInfoButton("exp-btn-sat", "exp-sat-pop");
-  setupInfoButton("exp-btn-growth", "exp-growth-pop");
-  setupInfoButton("exp-btn-per100k", "exp-per100k-pop");
-  setupInfoButton("exp-btn-douma", "exp-douma-pop");
-  host.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
 
-window.renderCityTiles = renderCityTiles;
+
+
 
 function setupSatInfo() {
   const btn = document.getElementById("btn-sat-info");
@@ -1234,6 +1078,121 @@ function setupExplainerLink() {
 }
 
 
+
+const MAP_AXES = { w: 1314, h: 1058 };
+const MAP_RANGE_MI = 279;
+const MAP_GAP_MI = 1.38;
+
+function lonLatToMerc(lon, lat) {
+  const x = lon * 20037508.342789244 / 180;
+  const s = Math.log(Math.tan((90 + lat) * Math.PI / 360)) / (Math.PI / 180);
+  return [x, s * 20037508.342789244 / 180];
+}
+
+function milesToMerc(miles, lat) {
+  return miles * 1609.344 / Math.cos((lat * Math.PI) / 180);
+}
+
+function fenceBoundsMerc(geom) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const bump = (lon, lat) => {
+    const [x, y] = lonLatToMerc(lon, lat);
+    if (x < minX) minX = x; if (y < minY) minY = y;
+    if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+  };
+  const walkRing = (ring) => { for (const c of ring) bump(c[0], c[1]); };
+  const walk = (g) => {
+    if (!g) return;
+    if (g.type === "Polygon") g.coordinates.forEach(walkRing);
+    else if (g.type === "MultiPolygon") g.coordinates.forEach((p) => p.forEach(walkRing));
+    else if (g.type === "GeometryCollection") (g.geometries || []).forEach(walk);
+    else if (g.type === "Feature") walk(g.geometry);
+    else if (g.type === "FeatureCollection") (g.features || []).forEach(walk);
+  };
+  walk(geom);
+  if (!Number.isFinite(minX)) return null;
+  return [minX, minY, maxX, maxY];
+}
+
+function mapExtentForFence(geom, lat) {
+  const fb = fenceBoundsMerc(geom);
+  if (!fb || lat == null) return null;
+  const pad = 0.08;
+  const dx = (fb[2] - fb[0]) * pad, dy = (fb[3] - fb[1]) * pad;
+  let ext = [fb[0] - dx, fb[1] - dy, fb[2] + dx, fb[3] + dy];
+  const ar = MAP_AXES.w / MAP_AXES.h;
+  let w = ext[2] - ext[0], h = ext[3] - ext[1];
+  const cx = (ext[0] + ext[2]) / 2, cy0 = (ext[1] + ext[3]) / 2;
+  if (w / h < ar) w = h * ar;
+  else h = w / ar;
+  ext = [cx - w / 2, cy0 - h / 2, cx + w / 2, cy0 + h / 2];
+  const left = fb[0] - milesToMerc(1.24, lat);
+  ext = [left, ext[1], left + (ext[2] - ext[0]), ext[3]];
+  const pxW = MAP_AXES.w;
+  const ext0 = ext.slice();
+  const cy = (ext0[1] + ext0[3]) / 2;
+  let z = 1, e = ext0;
+  while (z < 6) {
+    const w0 = (ext0[2] - ext0[0]) * z, h0 = (ext0[3] - ext0[1]) * z;
+    e = [ext0[0], cy - h0 / 2, ext0[0] + w0, cy + h0 / 2];
+    const mpp = (e[2] - e[0]) / pxW;
+    const x0 = fb[2] + milesToMerc(MAP_GAP_MI, lat);
+    const wid = (e[2] - Math.max(milesToMerc(0.50, lat), 22 * mpp)) - x0;
+    const hgt = (e[3] - 106 * mpp) - (e[1] + milesToMerc(1.35, lat));
+    if (wid > 0 && hgt > 0) {
+      const total = milesToMerc(MAP_RANGE_MI, lat);
+      const width = Math.min(wid, total * 0.5);
+      let remain = total - width;
+      let n = Math.max(2, Math.ceil(remain / hgt - 1e-12));
+      let H = remain / n;
+      if (H > hgt) { n += 1; H = remain / n; }
+      const pitch = width / (n - 1);
+      if (pitch / mpp >= 17) break;
+    }
+    z += 0.02;
+  }
+  return e;
+}
+
+function renderPlaceLabels(city) {
+  const host = document.getElementById("map-place-labels");
+  if (!host) return;
+  host.innerHTML = "";
+  const fence = state.fences && state.fences.get(city.slug);
+  if (!fence) return;
+  const lat0 = city.lat;
+  const ext = mapExtentForFence(fence, lat0);
+  if (!ext) return;
+  const labels = [];
+  const seen = new Set();
+  const add = (name, lon, lat) => {
+    if (!name || lon == null || lat == null) return;
+    if (name === "Bay Area") return;
+    const key = name.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    const [x, y] = lonLatToMerc(lon, lat);
+    const left = ((x - ext[0]) / (ext[2] - ext[0])) * 100;
+    const top = ((ext[3] - y) / (ext[3] - ext[1])) * 100;
+    /* Keep labels off the range-bar column, scale bar, and edges. */
+    if (left < 4 || left > 82 || top < 6 || top > 88) return;
+    labels.push({ name, left, top });
+  };
+  add(city.short_name || city.name, city.lon, city.lat);
+  for (const other of state.cities || []) {
+    if (other.slug === city.slug) continue;
+    add(other.short_name || other.name, other.lon, other.lat);
+  }
+  for (const lab of labels) {
+    const el = document.createElement("span");
+    el.className = "map-place-label";
+    el.textContent = lab.name;
+    el.style.left = `${lab.left.toFixed(2)}%`;
+    el.style.top = `${lab.top.toFixed(2)}%`;
+    host.appendChild(el);
+  }
+}
+
 function renderPanel() {
   const city = state.cities.find((c) => c.slug === state.selected);
   if (!city) return;
@@ -1247,7 +1206,6 @@ function renderPanel() {
     full.textContent = "Full card";
   }
   $("#panel-title").textContent = city.title;
-  $("#panel-meta").textContent = city.fence_date_label || "";
   const weekEl = document.getElementById("week-line");
   if (weekEl) {
     const wk = weekSinceSpotted(city);
@@ -1302,21 +1260,17 @@ function renderPanel() {
   setStat("stat-vmt", vmt ?? "n/a", !vmt);
   const ratio = (state.data && state.data.douma_ratio) || 250;
   const satPer100k = Math.round(100000 / ratio);
-  const perEl = document.getElementById("stat-per100k");
-  if (perEl) {
-    perEl.replaceChildren();
-    const current = city.robotaxis_per_100k;
-    const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
-    perEl.append(document.createTextNode(curText));
-    const muted = document.createElement("span");
-    muted.className = "muted-part";
-    muted.textContent = ` / ${satPer100k}`;
-    perEl.append(muted);
-    perEl.className = current == null || Number.isNaN(Number(current)) ? "na" : "";
-    const perInfo = document.getElementById("per100k-info-text");
-    if (perInfo) {
-      perInfo.textContent = `Reaching ${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) means saturation.`;
-    }
+  const curEl = document.getElementById("stat-per100k-current");
+  const denEl = document.getElementById("stat-per100k-den");
+  const perWrap = curEl && curEl.closest(".metric-per100k");
+  const current = city.robotaxis_per_100k;
+  const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
+  if (curEl) curEl.textContent = curText;
+  if (denEl) denEl.textContent = ` / ${satPer100k}`;
+  if (perWrap) perWrap.classList.toggle("na", current == null || Number.isNaN(Number(current)));
+  const perInfo = document.getElementById("per100k-info-text");
+  if (perInfo) {
+    perInfo.textContent = `${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) is saturation.`;
   }
   const growEl = document.getElementById("stat-growth");
   const obs = observedWeeklyLabel(city);
@@ -1336,7 +1290,7 @@ function renderPanel() {
   }
   const sub = $("#douma-explainer");
   if (sub) {
-    sub.textContent = "according to James Douma’s Chicago model (1 robotaxi per ~250 people = saturation/equilibrium)";
+    sub.textContent = "1 robotaxi per ~250 people is saturation.";
   }
 
   const setDetail = (id, text, muted) => {
@@ -1358,6 +1312,8 @@ function renderPanel() {
     city.projected_90pct_date ? `${city.projected_90pct_date} (est.)` : "n/a",
     !city.projected_90pct_date
   );
+
+  renderPlaceLabels(city);
 
   if (window.growthModel && typeof window.growthModel.applyToPanel === "function") {
     window.growthModel.applyToPanel(city);
@@ -1475,6 +1431,10 @@ function selectCity(slug, opts = {}) {
   buildMiniMap();
   renderPanel();
   renderCityTiles();
+  if (opts.scrollToCard) {
+    const el = document.querySelector(".stage");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 async function geocodeAddress(q) {

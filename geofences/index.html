@@ -50,18 +50,22 @@
     <div class="stage">
       <div class="card-pane">
         <div class="card-crop">
-          <img id="card-image" alt="Geofence map">
+          <div class="card-map">
+            <img id="card-image" alt="Geofence map">
+            <div id="map-place-labels" class="map-place-labels" aria-hidden="true"></div>
+          </div>
+          <p class="card-caption"><a id="full-card" href="#" target="_blank" rel="noopener">Full card</a></p>
         </div>
-        <p class="card-caption"><a id="full-card" href="#" target="_blank" rel="noopener">Full card</a></p>
       </div>
       <aside class="panel" aria-label="Fleet statistics">
         <div class="panel-top">
-          <h2 id="panel-title">Austin</h2>
-          <p id="panel-meta" class="meta"></p>
-          <p class="week-line" id="week-line">Week n/a</p>
+          <div class="panel-title-row">
+            <h2 id="panel-title">Austin</h2>
+            <p class="week-line" id="week-line">Week n/a</p>
+          </div>
           <div class="rank-line" id="rank-line">
-            <span class="rank-ordinal" id="stat-rank">12th</span>
-            <span class="rank-explainer" id="rank-explainer">largest city in the U.S.</span>
+            <span class="rank-ordinal" id="stat-rank">#12</span>
+            <span class="rank-explainer" id="rank-explainer">largest US city</span>
             <button type="button" class="sat-info-btn" id="btn-rank-info" aria-expanded="false" aria-controls="rank-info-pop" aria-label="About the city rank">i</button>
             <div class="sat-info-pop" id="rank-info-pop" hidden>
               <p id="rank-info-text"></p>
@@ -72,17 +76,15 @@
         <div class="big-stat sat-stat">
           <div class="headline-row">
             <div id="stat-pct-goal" class="headline-num">—</div>
-            <div class="sat-beside">
-              <span id="stat-market-text">market saturation</span>
-              <div class="stage-line">
-                <span class="sat-spark-stage" id="sat-spark-stage"></span>
-                <button type="button" class="sat-info-btn" id="btn-sat-info" aria-expanded="false" aria-controls="sat-info-pop" aria-label="About adoption stages">i</button>
-                <div class="sat-info-pop" id="sat-info-pop" hidden>
-                  <div id="sat-info-spark" class="sat-info-spark" role="img" aria-label="Mini adoption S-curve"></div>
-                  <p class="stage-nonoverlap">The stages don’t overlap: for a given product, each adopter (and each city) is in exactly one stage at a time.</p>
-                  <ul class="sat-info-counts" id="sat-info-counts"></ul>
-                  <p class="sat-info-note">The laggards mark is at 99% of the ceiling; 100% is asymptotic and is not a reachable crossing.</p>
-                </div>
+            <span id="stat-market-text" class="sat-kicker">market saturation</span>
+            <div class="stage-line">
+              <span class="sat-stage-label" id="sat-spark-stage"></span>
+              <button type="button" class="sat-info-btn" id="btn-sat-info" aria-expanded="false" aria-controls="sat-info-pop" aria-label="About adoption stages">i</button>
+              <div class="sat-info-pop" id="sat-info-pop" hidden>
+                <div id="sat-info-spark" class="sat-info-spark" role="img" aria-label="Mini adoption S-curve"></div>
+                <p class="stage-nonoverlap">The stages don’t overlap: for a given product, each adopter (and each city) is in exactly one stage at a time.</p>
+                <ul class="sat-info-counts" id="sat-info-counts"></ul>
+                <p class="source-line">Source: Geoffrey Moore, 1991</p>
               </div>
             </div>
           </div>
@@ -96,6 +98,22 @@
           <div id="stat-growth" class="headline-num">—</div>
           <div class="sat-info-pop" id="growth-info-pop" hidden>
             <p id="growth-info-text"></p>
+            <p class="source-line" id="growth-info-source">Source: Robotaxi Tracker, 28 Nov 2026</p>
+          </div>
+        </div>
+
+        <div class="panel-metrics">
+          <div class="metric"><span id="stat-robotaxis">—</span> robotaxis</div>
+          <div class="metric metric-muted">VMT <span id="stat-vmt">—</span></div>
+          <div class="metric metric-per100k">
+            <span class="per100k-label">per 100k</span>
+            <span id="stat-per100k-current" class="per100k-num">—</span>
+            <span id="stat-per100k-den" class="per100k-den"> / 400</span>
+            <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About robotaxis per 100,000 residents">i</button>
+            <div class="sat-info-pop" id="per100k-info-pop" hidden>
+              <p id="per100k-info-text"></p>
+              <p class="source-line">Source: James Douma</p>
+            </div>
           </div>
         </div>
 
@@ -103,21 +121,14 @@
           <div id="sat-spark" class="sat-spark" role="img" aria-label="Estimated adoption S-curve"></div>
         </div>
 
-        <div class="panel-metrics">
-          <div class="metric"><span id="stat-robotaxis">—</span> robotaxis</div>
-          <div class="metric metric-muted">VMT <span id="stat-vmt">—</span></div>
-          <div class="metric">
-            <span>per 100k: </span><span id="stat-per100k">—</span>
-            <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About robotaxis per 100,000 residents">i</button>
-            <div class="sat-info-pop" id="per100k-info-pop" hidden>
-              <p id="per100k-info-text"></p>
-            </div>
-          </div>
-          <div class="metric">
-            <span>Douma ratio</span>
+        <div class="panel-links">
+          <a href="#history-table">Historical counts →</a>
+          <a href="#growth-explainers" id="stage-explainer-link">Full explainer →</a>
+          <span class="douma-link">
+            Douma ratio
             <button type="button" class="sat-info-btn" id="btn-douma-info" aria-expanded="false" aria-controls="douma-info-pop" aria-label="About the Douma saturation model">i</button>
             <div class="sat-info-pop" id="douma-info-pop" hidden>
-              <p id="douma-explainer">according to James Douma’s Chicago model (1 robotaxi per ~250 people = saturation/equilibrium)</p>
+              <p id="douma-explainer">1 robotaxi per ~250 people is saturation.</p>
               <p class="sat-detail-note" id="stat-50-date">50% saturation by Jul 2027 (est.)</p>
               <div id="sat-detail" class="sat-detail">
                 <dl class="sat-detail-stats">
@@ -127,24 +138,17 @@
                   <div class="stat"><dt>50% saturation</dt><dd id="detail-50">—</dd></div>
                   <div class="stat"><dt>90% saturation</dt><dd id="detail-90">—</dd></div>
                 </dl>
-                <p class="sat-detail-note" id="sat-meaning">What saturation means (James Douma’s Chicago model): at about 1 robotaxi per 250 residents, a rider waits about 30–60 seconds at any time of the week, including peak hours, with cars available around the clock.</p>
-                <p class="sat-detail-note" id="sat-caveat">These are rough numbers: each city’s layout and geography differ from Chicago’s, so the real saturation point may be higher or lower.</p>
+                <p class="source-line">Source: James Douma</p>
               </div>
             </div>
-          </div>
+          </span>
         </div>
-
-        <p class="panel-links">
-          <a href="#history-table">Historical counts →</a>
-          <a href="#growth-explainers" id="stage-explainer-link">Full explainer →</a>
-        </p>
       </aside>
     </div>
 
     <section class="city-tiles-section" id="city-tiles-section" aria-label="All geofences">
       <h3>All geofences</h3>
       <div class="city-tiles" id="city-tiles"></div>
-      <div class="tile-expand" id="tile-expand" hidden></div>
     </section>
 
     <section class="growth" id="growth" aria-label="Fleet growth S-curve">
@@ -193,10 +197,7 @@
     </section>
 
     <footer class="fine">
-      Geofence polygons from EwoutH/robotaxi_stats (CC BY 4.0, Robotaxi Tracker and AV Map).
-      Robotaxi counts (est.) from Robotaxi Tracker, 28 Nov 2026.
-      The 50% and 90% dates are from the S-curve (est.).
-      Basemap tiles on the cards © OpenStreetMap contributors.
+      Sources: Robotaxi Tracker, 28 Nov 2026; EwoutH/robotaxi_stats (CC BY 4.0); OpenStreetMap contributors.
     </footer>
   </div>
   <script src="app.js"></script>
