@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.011";
+const APP_VERSION = "v1.012";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -515,6 +515,34 @@ function buildMiniMap() {
   }
 
   placeAllPinLabels(pins);
+
+  /* Tight viewBox around land, pins, and labels so the projection fills
+     the frame with thin uniform margins. Never crop labels. */
+  let vx0 = Infinity, vy0 = Infinity, vx1 = -Infinity, vy1 = -Infinity;
+  const bumpV = (x, y) => {
+    if (x < vx0) vx0 = x; if (y < vy0) vy0 = y;
+    if (x > vx1) vx1 = x; if (y > vy1) vy1 = y;
+  };
+  const walkProjected = (geom) => {
+    const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
+    for (const rings of polys) for (const ring of rings) for (const c of ring) {
+      const [x, y] = project(c[0], c[1]);
+      bumpV(x, y);
+    }
+  };
+  walkProjected(state.usOutline.geometry);
+  for (const pin of pins) {
+    bumpV(pin.x - pin.r, pin.y - pin.r);
+    bumpV(pin.x + pin.r, pin.y + pin.r);
+    const b = pin.labelBox;
+    if (b) {
+      bumpV(b.x0, b.y0);
+      bumpV(b.x1, b.y1);
+    }
+  }
+  const vbPad = 12;
+  svg.setAttribute("viewBox", `${vx0 - vbPad} ${vy0 - vbPad} ${vx1 - vx0 + vbPad * 2} ${vy1 - vy0 + vbPad * 2}`);
+
 
   function setPinEmphasis(pin, on) {
     if (pin && pin.group) pin.group.classList.toggle("is-hover", !!on);
@@ -1100,7 +1128,58 @@ function restoreNoconcealPop(pop) {
   pop.style.boxShadow = "";
 }
 
+function closeInfoPop(pop) {
+  const item = (infoPops || []).find((it) => it.pop === pop);
+  if (!item) return;
+  item.pinned = false;
+  if (item.sync) item.sync(false);
+}
+
+function ensureInfoPopClose(pop) {
+  let btn = pop.querySelector(":scope > .sat-info-pop-close");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sat-info-pop-close";
+    btn.setAttribute("aria-label", "Close");
+    btn.textContent = "×";
+    pop.insertBefore(btn, pop.firstChild);
+  }
+  btn.onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeInfoPop(pop);
+  };
+}
+
 function showNoconcealPop(btn, pop) {
+  ensureInfoPopClose(pop);
+  const compact = btn.closest("#compact-card");
+  const pane = compact && compact.querySelector(":scope > .card-pane");
+  const desktop = window.innerWidth > 800;
+  /* Desktop compact card: overlay the map pane, never the stats, Expand,
+     the city tiles, or the S-curve. 390 keeps in-flow growth (panel can
+     stretch while open; closed sizes stay locked and equal). */
+  if (compact && pane && desktop) {
+    if (!pop._noconcealHome) {
+      pop._noconcealHome = { parent: pop.parentElement, next: pop.nextSibling };
+    }
+    if (pop.parentElement !== pane) pane.appendChild(pop);
+    pop.style.position = "absolute";
+    pop.style.left = "12px";
+    pop.style.right = "auto";
+    pop.style.top = "64px"; /* below the map camera buttons */
+    pop.style.bottom = "auto";
+    pop.style.transform = "none";
+    pop.style.width = "min(340px, calc(100% - 24px))";
+    pop.style.maxWidth = "min(340px, calc(100% - 24px))";
+    pop.style.maxHeight = "calc(100% - 76px)";
+    pop.style.overflowY = "auto";
+    pop.style.margin = "0";
+    pop.style.zIndex = "40";
+    pop.style.boxShadow = "0 8px 24px rgba(0,0,0,0.35)";
+    return;
+  }
   const panel = btn.closest(".panel");
   if (panel && pop.parentElement !== panel) {
     if (!pop._noconcealHome) {
@@ -1339,11 +1418,7 @@ function setTrioGrowth(el, text, flag) {
     });
     flagEl.append(mark, info);
     core.appendChild(flagEl);
-    const word = document.createElement("span");
-    word.className = "trio-rate-flag-word";
-    word.textContent = "unsustainable";
-    word.title = why;
-    core.appendChild(word);
+    /* v1.012: "unsustainable" lives in the growth (i) tooltip, not on the card. */
     const measured = (flag && typeof flag === "object") ? Number(flag.measured) : NaN;
     if (!Number.isNaN(measured) && measured > 0) {
       const measEl = document.createElement("span");
@@ -1631,7 +1706,8 @@ function syncCompactMapHeight() {
    and the card height is the same in all nine cities. */
 const FRAME_INNER_ASPECT = 754 / 532;
 const COMPACT_LOCK = {
-  mobilePanelH: 0,
+  /* Tallest compact-stack stats pane at 390 (Bay Area title wrap + n/a). */
+  mobilePanelH: 448,
 };
 /* Thin uniform margin around the contained map. Crop height follows the
    shared frame aspect at every width so the 12px pad is equal on all
@@ -1717,6 +1793,9 @@ function sizeCompactMapInner() {
     stage.style.width = "100%";
     panel.style.height = "auto";
     void panel.offsetHeight;
+    const naturalH = Math.round(panel.getBoundingClientRect().height);
+    const panelH = Math.max(naturalH, COMPACT_LOCK.mobilePanelH);
+    panel.style.height = `${panelH}px`;
     crop.style.width = "100%";
     const cropW = Math.round(crop.getBoundingClientRect().width) || Math.round(stage.getBoundingClientRect().width);
     const mapBoxH = cropHeightForAspect(cropW, FRAME_INNER_ASPECT);
@@ -2035,6 +2114,7 @@ function renderCityCard(city) {
   const lowConf = !!(window.hasLowSampleConfidence && window.hasLowSampleConfidence(city));
   setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, lowConf);
   setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, lowConf);
+  if (typeof window.syncLowConfTips === "function") window.syncLowConfTips(lowConf);
   setProdWeeksLine(document.getElementById("stat-prod-weeks"), city);
   setProdWeeksLine(document.getElementById("full-stat-prod-weeks"), city);
 
@@ -2252,11 +2332,16 @@ function setGoal50Line(el, dateLabel, naReason, lowConf) {
   span.className = "goal-50-when";
   span.textContent = `${dateLabel} (est.)`;
   el.appendChild(span);
-  if (lowConf) {
-    note.textContent = window.LOW_SAMPLE_FLAG || "low confidence (<5 weeks of data)";
-    el.appendChild(note);
-  }
+  /* v1.012: low-confidence copy lives in the (i) tooltips, not on the card. */
 }
+
+function syncLowConfTips(on) {
+  const show = !!on;
+  document.querySelectorAll(".tip-low-conf").forEach((el) => {
+    el.hidden = !show;
+  });
+}
+window.syncLowConfTips = syncLowConfTips;
 
 function fillAdjustedGoal(id, city) {
   const el = document.getElementById(id);

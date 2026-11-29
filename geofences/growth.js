@@ -1718,6 +1718,18 @@ function renderScrubber(el, opts) {
       }
       if (handles[0]) handles[0].setAttribute("x", String(xOfT(lo) - 5));
       if (handles[1]) handles[1].setAttribute("x", String(xOfT(hi) - 5));
+      const moveGripsX = (which, hx) => {
+        const mid = hx + 5;
+        let i = 0;
+        for (const ln of svg.querySelectorAll(`.growth-scrub-grip[data-for="${which}"]`)) {
+          const dx = i === 0 ? -2.5 : 2.5;
+          ln.setAttribute("x1", String(mid + dx));
+          ln.setAttribute("x2", String(mid + dx));
+          i += 1;
+        }
+      };
+      moveGripsX("lo", xOfT(lo) - 5);
+      moveGripsX("hi", xOfT(hi) - 5);
       const dims = svg.querySelectorAll("rect[fill='rgba(0,0,0,0.35)']");
       if (dims[0]) {
         dims[0].setAttribute("x", String(pad.l));
@@ -1788,11 +1800,15 @@ function renderScrubber(el, opts) {
     class: "growth-scrub-brush",
     x: xOfT(lo), y: pad.t, width: Math.max(2, xOfT(hi) - xOfT(lo)), height: ih, rx: 2,
   });
-  const handle = (t, which) => add("rect", {
-    class: "growth-scrub-handle",
-    "data-handle": which,
-    x: xOfT(t) - 5, y: pad.t - 2, width: 10, height: ih + 4, rx: 2,
-  });
+  const handle = (t, which) => {
+    const x = xOfT(t) - 5, y = pad.t - 2, w = 10, h = ih + 4;
+    add("rect", {
+      class: "growth-scrub-handle",
+      "data-handle": which,
+      x, y, width: w, height: h, rx: 2,
+    });
+    addScrubGrips(add, x, y, w, h, "ew", which);
+  };
   handle(lo, "lo");
   handle(hi, "hi");
   const tFromEvent = (ev) => {
@@ -1801,52 +1817,16 @@ function renderScrubber(el, opts) {
     const u = (x / r.width) * W;
     return Math.max(0, Math.min(1, (u - pad.l) / iw));
   };
-  let mode = null, startT = 0, startLo = lo, startHi = hi;
-  const apply = () => { renderChart(); };
-  svg.addEventListener("pointerdown", (ev) => {
-    if (ev.button != null && ev.button !== 0) return;
-    const t = tFromEvent(ev);
-    const target = ev.target;
-    const which = target && target.getAttribute && target.getAttribute("data-handle");
-    ev.preventDefault();
-    model._scrubLive = true;
-    try { svg.setPointerCapture(ev.pointerId); } catch (err) {}
-    if (which === "lo" || which === "hi") {
-      mode = which;
-    } else if (t >= model.zoom.lo && t <= model.zoom.hi) {
-      mode = "pan";
-      startT = t;
-      startLo = model.zoom.lo;
-      startHi = model.zoom.hi;
-    } else {
-      const span = model.zoom.hi - model.zoom.lo;
-      mode = "jump";
-      clampZoom(t - span / 2, t + span / 2);
-      apply();
-      mode = "pan";
-      startT = t;
-      startLo = model.zoom.lo;
-      startHi = model.zoom.hi;
-    }
-  });
-  svg.addEventListener("pointermove", (ev) => {
-    if (!mode) return;
-    const t = tFromEvent(ev);
-    if (mode === "lo") clampZoom(t, model.zoom.hi);
-    else if (mode === "hi") clampZoom(model.zoom.lo, t);
-    else if (mode === "pan") {
-      const dt = t - startT;
-      clampZoom(startLo + dt, startHi + dt);
-    }
-    apply();
-  });
-  const end = () => { mode = null; model._scrubLive = false; };
-  svg.addEventListener("pointerup", end);
-  svg.addEventListener("pointercancel", end);
-  svg.addEventListener("dblclick", (ev) => {
-    ev.preventDefault();
-    clampZoom(0, 1);
-    apply();
+  ensureScrubLabel(el, "Time");
+  bindAxisScrubEvents(svg, {
+    tFromEvent,
+    clamp: clampZoom,
+    getLo: () => model.zoom.lo,
+    getHi: () => model.zoom.hi,
+    apply: () => { renderChart(); },
+    liveKey: "_scrubLive",
+    axis: "x",
+    reset: () => clampZoom(0, 1),
   });
   el.appendChild(svg);
 }
@@ -1867,12 +1847,160 @@ function clampYZoom(lo, hi) {
   model.yZoom.hi = hi;
 }
 
+function ensureScrubLabel(el, text) {
+  let lab = el.querySelector(":scope > .growth-scrub-label");
+  if (!lab) {
+    lab = document.createElement("div");
+    lab.className = "growth-scrub-label";
+    el.insertBefore(lab, el.firstChild);
+  }
+  lab.textContent = text;
+}
+
+function addScrubGrips(add, x, y, w, h, orient, which) {
+  const midX = x + w / 2, midY = y + h / 2;
+  if (orient === "ew") {
+    for (const dx of [-2.5, 2.5]) {
+      add("line", {
+        class: "growth-scrub-grip",
+        "data-for": which,
+        "pointer-events": "none",
+        x1: midX + dx, x2: midX + dx, y1: y + 6, y2: y + h - 6,
+        stroke: "var(--accent)", "stroke-width": 1.2, "stroke-linecap": "round",
+      });
+    }
+  } else {
+    for (const dy of [-2.5, 2.5]) {
+      add("line", {
+        class: "growth-scrub-grip",
+        "data-for": which,
+        "pointer-events": "none",
+        x1: x + 5, x2: x + w - 5, y1: midY + dy, y2: midY + dy,
+        stroke: "var(--accent)", "stroke-width": 1.2, "stroke-linecap": "round",
+      });
+    }
+  }
+}
+
+function bindAxisScrubEvents(svg, opts) {
+  const { tFromEvent, clamp, getLo, getHi, apply, liveKey, axis, reset } = opts;
+  svg.setAttribute("tabindex", "0");
+  svg.setAttribute("role", "slider");
+  const syncAria = () => {
+    const lo = getLo(), hi = getHi();
+    svg.setAttribute("aria-valuemin", "0");
+    svg.setAttribute("aria-valuemax", "1");
+    svg.setAttribute("aria-valuenow", String(((lo + hi) / 2).toFixed(3)));
+    svg.setAttribute("aria-valuetext", axis === "y"
+      ? `${Math.round(lo * 100)}–${Math.round(hi * 100)}% of saturation`
+      : `Time window ${Math.round(lo * 100)}–${Math.round(hi * 100)}%`);
+  };
+  syncAria();
+  let mode = null, startT = 0, startLo = 0, startHi = 0, startX = 0, startY = 0, moved = false, which = null;
+  const THRESH = 6;
+  svg.addEventListener("pointerdown", (ev) => {
+    if (ev.button != null && ev.button !== 0) return;
+    ev.preventDefault();
+    svg.focus({ preventScroll: true });
+    startT = tFromEvent(ev);
+    startLo = getLo();
+    startHi = getHi();
+    startX = ev.clientX;
+    startY = ev.clientY;
+    moved = false;
+    mode = "pending";
+    const target = ev.target;
+    which = target && target.getAttribute && target.getAttribute("data-handle");
+    model[liveKey] = true;
+    try { svg.setPointerCapture(ev.pointerId); } catch (err) {}
+  });
+  svg.addEventListener("pointermove", (ev) => {
+    if (!mode) return;
+    const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+    if (!moved && dist < THRESH) return;
+    if (!moved) {
+      moved = true;
+      mode = (which === "lo" || which === "hi") ? which : "pan";
+    }
+    const t = tFromEvent(ev);
+    if (mode === "lo") clamp(t, getHi());
+    else if (mode === "hi") clamp(getLo(), t);
+    else if (mode === "pan") clamp(startLo + (t - startT), startHi + (t - startT));
+    apply();
+    syncAria();
+  });
+  const end = (ev) => {
+    if (mode === "pending" && !moved) {
+      const t = ev && ev.clientX != null ? tFromEvent(ev) : startT;
+      const lo = getLo(), hi = getHi();
+      const span = hi - lo;
+      if (t < lo || t > hi) clamp(t - span / 2, t + span / 2);
+      apply();
+      syncAria();
+    }
+    mode = null;
+    which = null;
+    moved = false;
+    model[liveKey] = false;
+  };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+  svg.addEventListener("dblclick", (ev) => {
+    ev.preventDefault();
+    reset();
+    apply();
+    syncAria();
+  });
+  svg.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const t = tFromEvent(ev);
+    const lo = getLo(), hi = getHi();
+    const span = Math.max(1e-6, hi - lo);
+    const factor = ev.deltaY > 0 ? 1.12 : 1 / 1.12;
+    const newSpan = Math.min(1, Math.max(0.05, span * factor));
+    const frac = (t - lo) / span;
+    clamp(t - frac * newSpan, t + (1 - frac) * newSpan);
+    apply();
+    syncAria();
+  }, { passive: false });
+  svg.addEventListener("keydown", (ev) => {
+    const lo = getLo(), hi = getHi();
+    const span = hi - lo;
+    const step = ev.shiftKey ? 0.08 : 0.03;
+    const pan = (d) => { ev.preventDefault(); clamp(lo + d, hi + d); apply(); syncAria(); };
+    const zoomAt = (factor) => {
+      ev.preventDefault();
+      const mid = (lo + hi) / 2;
+      const newSpan = Math.min(1, Math.max(0.05, span * factor));
+      clamp(mid - newSpan / 2, mid + newSpan / 2);
+      apply();
+      syncAria();
+    };
+    const goHome = () => { ev.preventDefault(); reset(); apply(); syncAria(); };
+    if (axis === "y") {
+      if (ev.key === "ArrowUp") pan(step);
+      else if (ev.key === "ArrowDown") pan(-step);
+      else if (ev.key === "+" || ev.key === "=") zoomAt(1 / 1.15);
+      else if (ev.key === "-" || ev.key === "_") zoomAt(1.15);
+      else if (ev.key === "Home") goHome();
+    } else if (ev.key === "ArrowRight") pan(step);
+    else if (ev.key === "ArrowLeft") pan(-step);
+    else if (ev.key === "+" || ev.key === "=") zoomAt(1 / 1.15);
+    else if (ev.key === "-" || ev.key === "_") zoomAt(1.15);
+    else if (ev.key === "Home") goHome();
+  });
+}
+
 function renderYScrubber(el, opts) {
   if (!el) return;
-  const cssH = Math.round(el.getBoundingClientRect().height || (opts && opts.H) || 300);
+  const cssH = Math.round((opts && opts.H) || el.getBoundingClientRect().height || 300);
   const W = 44;
   const H = Math.max(120, cssH);
-  const pad = { l: 8, r: 8, t: 10, b: 10 };
+  const plotH = (opts && opts.plotH) || H;
+  const plotM = (opts && opts.m) || { t: 22, b: 116 };
+  const scale = H / plotH;
+  const pad = { l: 8, r: 8, t: Math.max(8, plotM.t * scale), b: Math.max(8, plotM.b * scale) };
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
   const yOfS = (s) => pad.t + (1 - s) * ih;
   if (!model.yZoom) model.yZoom = { lo: DEFAULT_Y_ZOOM.lo, hi: DEFAULT_Y_ZOOM.hi };
@@ -1891,6 +2019,18 @@ function renderYScrubber(el, opts) {
       }
       if (handles[0]) handles[0].setAttribute("y", String(bot - 7));
       if (handles[1]) handles[1].setAttribute("y", String(top - 7));
+      const moveGripsY = (which, hy) => {
+        const mid = hy + 7;
+        let i = 0;
+        for (const ln of svg.querySelectorAll(`.growth-scrub-grip[data-for="${which}"]`)) {
+          const dy = i === 0 ? -2.5 : 2.5;
+          ln.setAttribute("y1", String(mid + dy));
+          ln.setAttribute("y2", String(mid + dy));
+          i += 1;
+        }
+      };
+      moveGripsY("lo", bot - 7);
+      moveGripsY("hi", top - 7);
       const dims = svg.querySelectorAll("rect[fill='rgba(0,0,0,0.35)']");
       if (dims[0]) {
         dims[0].setAttribute("y", String(pad.t));
@@ -1962,11 +2102,15 @@ function renderYScrubber(el, opts) {
     class: "growth-scrub-brush",
     x: pad.l, y: top, width: iw, height: Math.max(2, bot - top), rx: 2,
   });
-  const handle = (s, which) => add("rect", {
-    class: "growth-scrub-handle",
-    "data-handle": which,
-    x: pad.l - 2, y: yOfS(s) - 7, width: iw + 4, height: 14, rx: 2,
-  });
+  const handle = (s, which) => {
+    const x = pad.l - 2, y = yOfS(s) - 7, w = iw + 4, h = 14;
+    add("rect", {
+      class: "growth-scrub-handle",
+      "data-handle": which,
+      x, y, width: w, height: h, rx: 2,
+    });
+    addScrubGrips(add, x, y, w, h, "ns", which);
+  };
   handle(lo, "lo");
   handle(hi, "hi");
   const tFromEvent = (ev) => {
@@ -1975,52 +2119,16 @@ function renderYScrubber(el, opts) {
     const u = (y / r.height) * H;
     return Math.max(0, Math.min(1, 1 - (u - pad.t) / ih));
   };
-  let mode = null, startT = 0, startLo = lo, startHi = hi;
-  const apply = () => { renderChart(); };
-  svg.addEventListener("pointerdown", (ev) => {
-    if (ev.button != null && ev.button !== 0) return;
-    const t = tFromEvent(ev);
-    const target = ev.target;
-    const which = target && target.getAttribute && target.getAttribute("data-handle");
-    ev.preventDefault();
-    model._yScrubLive = true;
-    try { svg.setPointerCapture(ev.pointerId); } catch (err) {}
-    if (which === "lo" || which === "hi") {
-      mode = which;
-    } else if (t >= model.yZoom.lo && t <= model.yZoom.hi) {
-      mode = "pan";
-      startT = t;
-      startLo = model.yZoom.lo;
-      startHi = model.yZoom.hi;
-    } else {
-      const span = model.yZoom.hi - model.yZoom.lo;
-      mode = "jump";
-      clampYZoom(t - span / 2, t + span / 2);
-      apply();
-      mode = "pan";
-      startT = t;
-      startLo = model.yZoom.lo;
-      startHi = model.yZoom.hi;
-    }
-  });
-  svg.addEventListener("pointermove", (ev) => {
-    if (!mode) return;
-    const t = tFromEvent(ev);
-    if (mode === "lo") clampYZoom(t, model.yZoom.hi);
-    else if (mode === "hi") clampYZoom(model.yZoom.lo, t);
-    else if (mode === "pan") {
-      const dt = t - startT;
-      clampYZoom(startLo + dt, startHi + dt);
-    }
-    apply();
-  });
-  const end = () => { mode = null; model._yScrubLive = false; };
-  svg.addEventListener("pointerup", end);
-  svg.addEventListener("pointercancel", end);
-  svg.addEventListener("dblclick", (ev) => {
-    ev.preventDefault();
-    clampYZoom(DEFAULT_Y_ZOOM.lo, DEFAULT_Y_ZOOM.hi);
-    apply();
+  ensureScrubLabel(el, "Share\nzoom");
+  bindAxisScrubEvents(svg, {
+    tFromEvent,
+    clamp: clampYZoom,
+    getLo: () => model.yZoom.lo,
+    getHi: () => model.yZoom.hi,
+    apply: () => { renderChart(); },
+    liveKey: "_yScrubLive",
+    axis: "y",
+    reset: () => clampYZoom(DEFAULT_Y_ZOOM.lo, DEFAULT_Y_ZOOM.hi),
   });
   el.appendChild(svg);
 }
@@ -2238,6 +2346,11 @@ function renderChart() {
     const label = Math.abs(pct - Math.round(pct)) < 1e-9 ? `${Math.round(pct)}%` : `${parseFloat(pct.toFixed(1))}%`;
     const yTickY = p === 0 ? yOf(p) - 2 : yOf(p) + 4;
     add("text", { x: m.l - 8, y: yTickY, fill: th.axis, "font-size": tickFont, "text-anchor": "end" }).textContent = label;
+  }
+  if (!yTicks.some((p) => yInView(p) && Math.abs(p - yHi) < 0.02)) {
+    const pct = yHi * 100;
+    const label = Math.abs(pct - Math.round(pct)) < 1e-9 ? `${Math.round(pct)}%` : `${parseFloat(pct.toFixed(1))}%`;
+    add("text", { class: "y-tick-edge", x: m.l - 8, y: yOf(yHi) + 4, fill: th.axis, "font-size": tickFont, "text-anchor": "end" }).textContent = label;
   }
   add("text", { x: 14, y: m.t + ih / 2, fill: th.axis, "font-size": 11, "text-anchor": "middle", transform: `rotate(-90 14 ${m.t + ih / 2})` }).textContent = "Adoption (% of saturation)";
 
@@ -2579,13 +2692,25 @@ function renderChart() {
          bottom-left legend or a low-confidence flag at the bottom. */
       const nearRight = xToday > m.l + iw - 56;
       const nearLeft = xToday < m.l + 70;
+      /* At 390, clipped curve tops sit at m.t; put "today" left of the
+         line and a bit lower so it does not collide with the cut-off tops. */
+      let todayX, todayY, todayAnchor;
+      if (compact) {
+        todayY = m.t + 28;
+        if (nearLeft) { todayX = xToday + 5; todayAnchor = "start"; }
+        else { todayX = xToday - 6; todayAnchor = "end"; }
+      } else {
+        todayY = m.t + 12;
+        todayX = nearRight ? xToday - 5 : xToday + 5;
+        todayAnchor = nearRight || nearLeft ? (nearRight ? "end" : "start") : "start";
+      }
       const tLab = add("text", {
         class: "today-label",
-        x: String(nearRight ? xToday - 5 : xToday + 5),
-        y: String(m.t + 12),
+        x: String(todayX),
+        y: String(todayY),
         "font-size": compact ? "13" : "10",
         "font-weight": "650",
-        "text-anchor": nearRight || nearLeft ? (nearRight ? "end" : "start") : "start",
+        "text-anchor": todayAnchor,
         "paint-order": "stroke",
         stroke: th.halo,
         "stroke-width": "3.5",
@@ -2606,7 +2731,7 @@ function renderChart() {
   renderChartLegend(parts.legend);
   renderLowConfLine(parts.low);
   renderScrubber(parts.scrub, { weekMax, origin, relative, W });
-  renderYScrubber(parts.yScrub, { weekMax, origin, relative, H: parts.plot.getBoundingClientRect().height || H });
+  renderYScrubber(parts.yScrub, { weekMax, origin, relative, H: parts.plot.getBoundingClientRect().height || H, plotH: H, m });
   syncRightGoalCounts(svg);
   bindChartHover(svg, hoverPts, wrap || host, W, H);
 }
@@ -2721,11 +2846,6 @@ function setTrioGrowth(el, text, flag) {
     });
     flagEl.append(mark, info);
     core.appendChild(flagEl);
-    const word = document.createElement("span");
-    word.className = "trio-rate-flag-word";
-    word.textContent = "unsustainable";
-    word.title = why;
-    core.appendChild(word);
     const measured = (flag && typeof flag === "object") ? Number(flag.measured) : NaN;
     if (!Number.isNaN(measured) && measured > 0) {
       const measEl = document.createElement("span");
@@ -2751,8 +2871,10 @@ function applyToPanel(city) {
     : "50% adoption: n/a";
   if (typeof window.setGoal50Line === "function") {
     const rateFlag = rateFlagInfo(c);
-    window.setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, hasLowSampleConfidence(c));
-    window.setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, hasLowSampleConfidence(c));
+    const lowConf = hasLowSampleConfidence(c);
+    window.setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, lowConf);
+    window.setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, lowConf);
+    if (typeof window.syncLowConfTips === "function") window.syncLowConfTips(lowConf);
     if (typeof window.setProdWeeksLine === "function") {
       const card = c.card || (window.state && (state.cities || []).find((x) => x.slug === c.slug)) || c;
       window.setProdWeeksLine(document.getElementById("stat-prod-weeks"), card);

@@ -12,8 +12,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.011">
-  <link rel="stylesheet" href="growth.css?v=1.011">
+  <link rel="stylesheet" href="app.css?v=1.012">
+  <link rel="stylesheet" href="growth.css?v=1.012">
   <script>
     (function () {
       var pref = "dark";
@@ -100,8 +100,9 @@
           </div>
         </div>
 
-        <div class="card-sec card-sec-adoption">
-          <div class="stat-trio">
+        <div class="panel-body">
+        <div class="card-sec card-sec-trio">
+<div class="stat-trio">
             <div class="trio-col" id="trio-week">
               <div class="trio-label">
                 <span class="label-with-info">Week
@@ -109,6 +110,8 @@
                 <div class="sat-info-pop" id="week-info-pop" hidden>
                   <p>Weeks since the first published in-service count for this geofence.</p>
                   <p class="source-line">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
+                
+                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </div></span>
               </div>
               <div id="stat-week" class="headline-num trio-num">—</div>
@@ -137,12 +140,17 @@
                 <div class="sat-info-pop" id="growth-info-pop" hidden>
                   <p id="growth-info-text"></p>
                   <p class="source-line" id="growth-info-source">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
+                
+                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </div></span>
               </div>
               <div id="stat-growth" class="headline-num trio-num">—</div>
               <p class="data-confidence-flag" id="data-flag" hidden></p>
             </div>
-              <div class="trio-stage trio-stage-row">
+          </div>
+        </div>
+        <div class="card-sec card-sec-adoption">
+            <div class="trio-stage trio-stage-row">
                 <span class="label-with-info"><span class="sat-stage-label" id="sat-spark-stage"></span>
                 <button type="button" class="sat-info-btn" id="btn-sat-info" aria-expanded="false" aria-controls="sat-info-pop" aria-label="About adoption stages">i</button>
                 <div class="sat-info-pop" id="sat-info-pop" hidden>
@@ -150,10 +158,8 @@
                   <a href="#growth-explainers" id="moore-link">Full Moore explainer →</a>
                 </div></span>
               </div>
-          </div>
-          <p class="goal-50" id="stat-50-line">50% adoption: Jul 2027 (est.)</p>
-
-          <div class="prod-weeks" id="stat-prod-weeks">
+            <p class="goal-50" id="stat-50-line">50% adoption: Jul 2027 (est.)</p>
+            <div class="prod-weeks" id="stat-prod-weeks">
             <span class="label-with-info">
               <span class="prod-weeks-keep">
                 <span class="prod-weeks-n">—</span><span class="prod-weeks-units"> weeks of current Cybercab production to fill demand (est.)</span>
@@ -162,14 +168,15 @@
                   <p>50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
                 <p>Rate: 106 Cybercabs/week.</p>
                   <p>Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
+                
+                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </span>
               </span>
             </span>
           </div>
         </div>
-
         <div class="card-sec card-sec-fleet">
-          <div class="panel-metrics">
+<div class="panel-metrics">
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
                 <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
@@ -191,6 +198,9 @@
             <div class="metric metric-taxi-row">
               <span class="taxi-count"><span id="stat-robotaxis">—</span> robotaxis <span id="stat-robotaxis-date" class="count-date"></span></span>
             </div>
+          </div>
+        </div>
+        <div class="card-sec card-sec-other">
             <div class="metric metric-vmt-row">
               <span class="metric-vmt label-with-info">
                 <span class="vmt-text"><span id="stat-vmt">—</span> of geofence <span class="vmt-keep">VMT</span></span>
@@ -200,11 +210,7 @@
                 </div>
               </span>
             </div>
-          </div>
-        </div>
-
-        <div class="card-sec card-sec-other">
-          <div class="other-fleets">
+            <div class="other-fleets">
             <div class="stat-head">
               <dt>Other robotaxi fleets</dt>
               <button type="button" class="sat-info-btn" id="btn-other-info" aria-expanded="false" aria-controls="other-info-pop" aria-label="About other robotaxi fleets">i</button>
@@ -214,6 +220,7 @@
             </div>
             <div id="stat-other" class="other-fleets-value">n/a</div>
           </div>
+        </div>
         </div>
       </aside>
       <p class="card-caption">
@@ -257,8 +264,9 @@
           </div>
 
           </div>
-          <div class="card-sec card-sec-adoption">
-          <div class="stat-trio">
+        <div class="panel-body">
+        <div class="card-sec card-sec-trio">
+<div class="stat-trio">
             <div class="trio-col">
               <div class="trio-label">
               <span class="label-with-info">Week
@@ -266,6 +274,8 @@
                 <div class="sat-info-pop" id="full-week-info-pop" hidden>
                   <p>Weeks since the first published in-service count for this geofence.</p>
                   <p class="source-line">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
+                
+                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </div></span>
             </div>
               <div id="full-stat-week" class="headline-num trio-num">—</div>
@@ -294,12 +304,17 @@
                 <div class="sat-info-pop" id="full-growth-info-pop" hidden>
                   <p id="full-growth-info-text"></p>
                   <p class="source-line">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
+                
+                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </div></span>
             </div>
               <div id="full-stat-growth" class="headline-num trio-num">—</div>
               <p class="data-confidence-flag" id="full-data-flag" hidden></p>
             </div>
-              <div class="trio-stage trio-stage-row">
+          </div>
+        </div>
+        <div class="card-sec card-sec-adoption">
+            <div class="trio-stage trio-stage-row">
               <span class="label-with-info"><span class="sat-stage-label" id="full-sat-stage"></span>
                 <button type="button" class="sat-info-btn" id="full-btn-sat-info" aria-expanded="false" aria-controls="full-sat-info-pop" aria-label="About adoption stages">i</button>
                 <div class="sat-info-pop" id="full-sat-info-pop" hidden>
@@ -307,11 +322,8 @@
               <a href="#growth-explainers" id="full-moore-link">Full Moore explainer →</a>
                 </div></span>
             </div>
-          </div>
-
-          <p class="goal-50" id="full-stat-50-line">50% adoption: Jul 2027 (est.)</p>
-
-          <div class="prod-weeks" id="full-stat-prod-weeks">
+            <p class="goal-50" id="full-stat-50-line">50% adoption: Jul 2027 (est.)</p>
+            <div class="prod-weeks" id="full-stat-prod-weeks">
             <span class="label-with-info">
               <span class="prod-weeks-keep">
                 <span class="prod-weeks-n">—</span><span class="prod-weeks-units"> weeks of current Cybercab production to fill demand (est.)</span>
@@ -320,14 +332,15 @@
                   <p>50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
                 <p>Rate: 106 Cybercabs/week.</p>
                   <p>Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
+                
+                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </span>
               </span>
             </span>
           </div>
-          </div>
-
-          <div class="card-sec card-sec-fleet">
-          <div class="panel-metrics">
+        </div>
+        <div class="card-sec card-sec-fleet">
+<div class="panel-metrics">
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
                 <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
@@ -350,6 +363,9 @@
             <div class="metric metric-taxi-row">
               <span class="taxi-count"><span id="full-stat-robotaxis">—</span> robotaxis <span id="full-stat-robotaxis-date" class="count-date"></span></span>
             </div>
+          </div>
+        </div>
+        <div class="card-sec card-sec-other">
             <div class="metric metric-vmt-row">
               <span class="metric-vmt label-with-info">
                 <span class="vmt-text"><span id="full-stat-vmt">—</span> of geofence <span class="vmt-keep">VMT</span></span>
@@ -359,10 +375,7 @@
                 </div>
               </span>
             </div>
-          </div>
-          </div>
-          <div class="card-sec card-sec-other">
-          <div class="other-fleets" id="full-other-fleets">
+            <div class="other-fleets" id="full-other-fleets">
             <div class="stat-head">
               <dt>Other robotaxi fleets</dt>
               <button type="button" class="sat-info-btn" id="full-btn-other-info" aria-expanded="false" aria-controls="full-other-info-pop" aria-label="About other robotaxi fleets">i</button>
@@ -372,7 +385,8 @@
             </div>
             <div id="full-stat-other" class="other-fleets-value">n/a</div>
           </div>
-          </div>
+        </div>
+        </div>
           <div class="full-sections">
             <details class="full-section" id="full-sec-geofence">
               <summary>Geofence</summary>
@@ -596,7 +610,7 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.011"></script>
-  <script src="growth.js?v=1.011"></script>
+  <script src="app.js?v=1.012"></script>
+  <script src="growth.js?v=1.012"></script>
 </body>
 </html>
