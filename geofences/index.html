@@ -36,8 +36,17 @@
         <p class="card-caption"><a id="full-card" href="#" target="_blank" rel="noopener">Full card</a></p>
       </div>
       <aside class="panel" aria-label="Fleet statistics">
-        <h2 id="panel-title">Austin</h2>
-        <p id="panel-meta" class="meta"></p>
+        <div class="panel-heading">
+          <div class="panel-heading-text">
+            <h2 id="panel-title">Austin</h2>
+            <p id="panel-meta" class="meta"></p>
+          </div>
+          <div class="rank-badge" id="rank-badge">
+            <span class="rank-kicker">rank</span>
+            <span class="rank-num" id="stat-rank">#12</span>
+            <span class="rank-more" id="stat-rank-more" hidden></span>
+          </div>
+        </div>
 
         <div class="headline">
           <div class="headline-row">
@@ -84,7 +93,7 @@
 
         <dl class="stats secondary">
           <div class="stat">
-            <dt>Robotaxis per 100k</dt>
+            <dt>Robotaxis per 100,000 residents</dt>
             <dd id="stat-per100k">—</dd>
           </div>
           <div class="stat">

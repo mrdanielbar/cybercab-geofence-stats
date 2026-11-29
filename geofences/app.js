@@ -334,7 +334,27 @@ function renderPanel() {
     full.textContent = "Full card";
   }
   $("#panel-title").textContent = city.title;
-  $("#panel-meta").textContent = `${city.fence_date_label} · ${city.rank_label}`;
+  $("#panel-meta").textContent = city.fence_date_label || "";
+  const rankNum = $("#stat-rank");
+  const rankMore = $("#stat-rank-more");
+  const rankBadge = $("#rank-badge");
+  const rawRank = (city.rank_label || "").trim();
+  const rankMatch = rawRank.match(/^(#\d+)(?:\s+(.*))?$/);
+  const primaryRank = rankMatch ? rankMatch[1] : (rawRank || "n/a");
+  const extraRank = rankMatch ? (rankMatch[2] || "") : "";
+  if (rankNum) rankNum.textContent = primaryRank;
+  if (rankMore) {
+    if (extraRank) {
+      rankMore.hidden = false;
+      rankMore.textContent = extraRank;
+    } else {
+      rankMore.hidden = true;
+      rankMore.textContent = "";
+    }
+  }
+  if (rankBadge) {
+    rankBadge.setAttribute("aria-label", rawRank ? `rank ${rawRank}` : "rank n/a");
+  }
 
   const pct = city.pct_of_goal;
   const headline = $("#stat-pct-goal");
@@ -380,8 +400,24 @@ function renderPanel() {
   const vmtFrac = city.robotaxi_share_of_local_vmt;
   const vmt = vmtFrac == null ? null : fmtPctWhole(vmtFrac * 100);
   setStat("stat-vmt", vmt ?? "n/a", !vmt);
-  const per = city.robotaxis_per_100k == null ? null : city.robotaxis_per_100k.toFixed(1);
-  setStat("stat-per100k", per ?? "n/a", per == null);
+  const ratio = (state.data && state.data.douma_ratio) || 250;
+  const satPer100k = Math.round(100000 / ratio);
+  const perEl = document.getElementById("stat-per100k");
+  if (perEl) {
+    perEl.replaceChildren();
+    const current = city.robotaxis_per_100k;
+    const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
+    perEl.append(document.createTextNode(curText));
+    const muted = document.createElement("span");
+    muted.className = "muted-part";
+    muted.textContent = ` / ${satPer100k}`;
+    perEl.append(muted);
+    perEl.className = current == null || Number.isNaN(Number(current)) ? "na" : "";
+    const note = document.createElement("span");
+    note.className = "note sat-target";
+    note.textContent = `Reaching ${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) means saturation.`;
+    perEl.append(note);
+  }
   const grow = city.weekly_fleet_growth;
   if (grow == null) {
     setStat("stat-growth", "n/a", true, "no weekly tracker history");
