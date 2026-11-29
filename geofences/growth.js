@@ -421,34 +421,74 @@ function sliderExplainer(city, src) {
 
 function defaultWeekly(city) {
   const meas = measuredWeekly(city);
-  if (meas) {
+  if (meas && !isThinRateData(city)) {
     return meas.weekly > DEFAULT_WEEKLY_CAP ? DEFAULT_WEEKLY_CAP : meas.weekly;
   }
-  return null;
+  return DEFAULT_WEEKLY_CAP;
+}
+
+function publishedSpanDays(city) {
+  const pts = ((city && city.points) || []).filter((p) => p.in_service != null);
+  if (pts.length < 2) return 0;
+  const a = new Date(pts[0].date);
+  const b = new Date(pts[pts.length - 1].date);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.abs(b - a) / 86400000;
+}
+
+function isThinRateData(city) {
+  /* Fewer than two weekly observations, a one-day window, or no fit. */
+  if (!city) return true;
+  if (city.fit && (city.fit.kind === "none" || city.fit.kind === "assumed")) return true;
+  if (publishedInServiceCount(city) < 2) return true;
+  if (publishedSpanDays(city) < 6.5) return true;
+  if (hasLowSampleConfidence(city)) return true;
+  return false;
+}
+
+function unsustainableReason(city) {
+  if (!city) return "Showing the 5%/wk default (est.).";
+  const meas = measuredWeekly(city);
+  if (meas && meas.weekly > DEFAULT_WEEKLY_CAP) {
+    const fence = city.slug === "houston" ? " This window includes a roughly 10× geofence expansion." : "";
+    return `Measured ${fmtRate(meas.weekly)} exceeds the 5%/wk cap, so this pace is flagged as unsustainable.${fence}`;
+  }
+  if (city.fit && city.fit.kind === "none" || publishedInServiceCount(city) === 0) {
+    return "No published in-service count. Showing the 5%/wk default (est.).";
+  }
+  return "Not enough weekly counts to measure a rate. Showing the 5%/wk default (est.).";
+}
+
+function rateFlagInfo(city) {
+  if (!city) return null;
+  if (model.custom[city.slug] != null) return null;
+  const meas = measuredWeekly(city);
+  const thin = isThinRateData(city);
+  const over = !!(meas && meas.weekly > DEFAULT_WEEKLY_CAP);
+  if (!thin && !over) return null;
+  return { label: "unsustainable", reason: unsustainableReason(city), est: thin };
 }
 
 function appliedWeekly(city) {
-  if (!city || (city.fit && city.fit.kind === "none")) return null;
+  if (!city) return null;
   if (model.custom[city.slug] != null) return model.custom[city.slug];
-  // n/a cities: only this city's own slider or typed rate counts. The global
-  // default slider never projects them.
-  if (!hasMeasuredRate(city)) return null;
-  if (model.globalTouched) return model.globalWeekly;
+  if (model.globalTouched && hasMeasuredRate(city) && !isThinRateData(city)) {
+    return model.globalWeekly;
+  }
   return defaultWeekly(city);
 }
 
 function appliedSource(city) {
-  if (!city || (city.fit && city.fit.kind === "none")) return "none";
+  if (!city) return "default";
   if (model.custom[city.slug] != null) {
     const meas = measuredWeekly(city);
     if (meas && ratesClose(model.custom[city.slug], meas.weekly)) return "data";
     return "custom";
   }
-  if (!hasMeasuredRate(city)) return "none";
-  if (model.globalTouched) return "global";
-  if (usingCappedDefault(city)) return "capped";
-  if (city.fit && city.fit.kind === "fitted") return "fitted";
-  return "none";
+  if (model.globalTouched && hasMeasuredRate(city) && !isThinRateData(city)) return "global";
+  if (usingCappedDefault(city) && !isThinRateData(city)) return "capped";
+  if (city.fit && city.fit.kind === "fitted" && !isThinRateData(city)) return "fitted";
+  return "default";
 }
 
 function rFor(city) {
@@ -1071,7 +1111,7 @@ function syncCrossingLabels(svg) {
       && el.getAttribute("data-p") === String(hover.p));
     el.setAttribute("visibility", on ? "visible" : "hidden");
   });
-  nudgeHoverDateLabel(svg);
+  /* Hover dates sit on their own row, centred on the drop line. */
 }
 
 function paramsFor(slug) {
@@ -1113,6 +1153,7 @@ function focusCity(slug, opts) {
 
 function isShareCitySlug(s) {
   const part = (s || "").split("/")[0];
+  if (typeof window.isViewSlug === "function" && window.isViewSlug(part)) return true;
   return !!(part && model.cities && model.cities.some((c) => c.slug === part));
 }
 
@@ -1125,7 +1166,9 @@ function applyExplainerDeepLink() {
   const hash = (location.hash || "").replace(/^#/, "");
   const inboundHash = first ? (snap.hash || "") : "";
   const section = (!isShareCitySlug(hash) && hash) || (!isShareCitySlug(inboundHash) && inboundHash) || "";
-  if (slug) focusCity(slug, section ? { scrollTo: section } : null);
+  if (slug && !(typeof window.isMapOnlySlug === "function" && window.isMapOnlySlug(slug))) {
+    focusCity(slug, section ? { scrollTo: section } : null);
+  }
   else if (section === "growth-explainers") {
     const el = document.getElementById("growth-explainers");
     if (typeof window.revealJumpTarget === "function") window.revealJumpTarget(el);
@@ -1422,7 +1465,11 @@ function bindChartHover(svg, histPts, wrap, W, H) {
     tip.hidden = true;
     wrap.appendChild(tip);
   }
-  const clear = () => {
+  let pinned = false;
+  const isMouse = (ev) => !ev.pointerType || ev.pointerType === "mouse";
+  const clear = (opts) => {
+    if (pinned && !(opts && opts.force)) return;
+    pinned = false;
     svg.classList.remove("is-hovering");
     svg.querySelectorAll(".city-series").forEach((g) => g.classList.remove("is-active"));
     tip.hidden = true;
@@ -1460,12 +1507,11 @@ function bindChartHover(svg, histPts, wrap, W, H) {
     tip.style.left = `${Math.max(4, left)}px`;
     tip.style.top = `${Math.max(4, top)}px`;
   };
-  svg.addEventListener("pointermove", (ev) => {
+  const hitTest = (ev) => {
     const loc = clientToChartSvg(svg, ev, W, H);
-    if (!loc) return;
-    const thresh = 12 * loc.scale;
+    if (!loc) return null;
+    const thresh = 14 * loc.scale;
     let best = null, bestD = thresh;
-    /* Prefer a milestone dot so its drop/label can be revealed. */
     for (const pt of histPts) {
       if (!pt.milestone) continue;
       const d = Math.hypot(pt.x - loc.x, pt.y - loc.y);
@@ -1481,23 +1527,63 @@ function bindChartHover(svg, histPts, wrap, W, H) {
         if (best) break;
       }
     }
+    return best;
+  };
+  const applyHit = (best, ev) => {
     if (best) {
       const mark = (best.milestone && best.p != null && best.p !== 0.50)
         ? { slug: best.slug, p: best.p }
         : null;
       highlight(best.slug, mark);
-      showTip(best, ev);
-      return;
+      if (ev) showTip(best, ev);
+      return true;
     }
+    return false;
+  };
+  svg.addEventListener("pointermove", (ev) => {
+    if (!isMouse(ev)) return;
+    const best = hitTest(ev);
+    if (applyHit(best, ev)) return;
     tip.hidden = true;
     const series = ev.target && ev.target.closest && ev.target.closest(".city-series");
     if (series && series.getAttribute("data-slug")) {
       highlight(series.getAttribute("data-slug"), null);
       return;
     }
-    clear();
+    clear({ force: true });
   });
-  svg.addEventListener("pointerleave", clear);
+  svg.addEventListener("pointerleave", (ev) => {
+    if (!isMouse(ev)) return;
+    clear({ force: true });
+  });
+  svg.addEventListener("pointerdown", (ev) => {
+    if (isMouse(ev)) return;
+    const best = hitTest(ev);
+    if (best && best.milestone && best.p != null && best.p !== 0.50) {
+      pinned = true;
+      applyHit(best, ev);
+    } else {
+      clear({ force: true });
+    }
+  });
+  if (!bindChartHover._docClear) {
+    bindChartHover._docClear = true;
+    document.addEventListener("pointerdown", (ev) => {
+      const host = ev.target && ev.target.closest && ev.target.closest(".growth-plot, .growth-chart-plot, .growth-chart-wrap");
+      if (host) return;
+      const plot = document.querySelector(".growth-plot");
+      if (plot && model.chartHoverMark) {
+        model.chartHoverMark = null;
+        model.chartHoverSlug = null;
+        /* next renderChart/sync will pick this up; also sync current svg */
+        document.querySelectorAll(".growth-plot").forEach((s) => {
+          s.classList.remove("is-hovering");
+          s.querySelectorAll(".city-series").forEach((g) => g.classList.remove("is-active"));
+          syncCrossingLabels(s);
+        });
+      }
+    }, true);
+  }
 }
 
 
@@ -1791,7 +1877,7 @@ function renderChart() {
   const compact = pageNarrow;
   const W = cssW > 0 ? Math.max(compact ? 320 : cssW, cssW) : (expanded ? (compact ? 400 : 1400) : (compact ? 400 : 1040));
   const H = expanded ? (compact ? Math.max(400, Math.round(W * 0.92)) : 760) : (compact ? Math.max(360, Math.round(W * 0.88)) : 460);
-  const m = compact ? { l: 56, r: 132, t: 28, b: 108 } : { l: 66, r: 168, t: 22, b: 94 };
+  const m = compact ? { l: 56, r: 132, t: 28, b: 128 } : { l: 66, r: 168, t: 22, b: 116 };
   const tickFont = compact ? 14 : 11;
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const yAxis = m.t + ih;
@@ -1921,6 +2007,7 @@ function renderChart() {
     }).textContent = tickLabel;
   });
   fiftyLabelTop = axisLabelY + Math.ceil(axisFont * 0.85) + 16;
+  const hoverLabelTop = fiftyLabelTop + 16;
   svg.dataset.dateLabelMinX = String(m.l + 4);
   svg.dataset.dateLabelMaxX = String(m.l + iw + m.r - 4);
   const dateLayer = add("g", { class: "date-label-layer" });
@@ -2106,7 +2193,7 @@ function renderChart() {
   for (const slug of model.selected) {
     const c = rec(slug);
     if (!c || c.N0 == null || !c.K) continue;
-    // #54: n/a cities have no projection, no 50% crossing, and no Moore lines.
+    // Cities without a starting count (no N0) still have no projection.
     if (rFor(c) == null) continue;
     const color = cityColor(slug);
     const series = svg.querySelector(`.city-series[data-slug="${slug}"]`);
@@ -2132,7 +2219,7 @@ function renderChart() {
           visibility: "hidden",
         }, series || svg);
         const lab = add("text", {
-          x: x, y: fiftyLabelTop,
+          x: x, y: hoverLabelTop,
           fill: color,
           "font-size": 10,
           "font-weight": 650,
@@ -2392,7 +2479,7 @@ function isNaGrowthText(text) {
   return !s || s === "n/a" || s.startsWith("growth n/a") || /^n\/a\b/i.test(s);
 }
 
-function setTrioGrowth(el, text) {
+function setTrioGrowth(el, text, flag) {
   if (!el) return;
   const na = isNaGrowthText(text);
   el.className = trioClass(na);
@@ -2406,18 +2493,50 @@ function setTrioGrowth(el, text) {
     el.textContent = text;
     return;
   }
-  el.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
+  const core = document.createElement("span");
+  core.className = "trio-rate-core";
+  core.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
   const unit = document.createElement("span");
   unit.className = "trio-unit";
-  unit.textContent = "/wk";
-  el.appendChild(unit);
   const extra = (m[4] || "").trim();
-  if (extra) {
-    const flag = document.createElement("span");
-    flag.className = "trio-flag";
-    flag.textContent = extra;
-    el.appendChild(flag);
+  const useEst = !!(flag && (flag.est || flag === true)) || /\best\.?\b/i.test(extra);
+  unit.textContent = useEst ? "/wk est." : "/wk";
+  core.appendChild(unit);
+  if (flag) {
+    el.classList.add("has-rate-flag");
+    const why = typeof flag === "string" ? flag : (flag.reason || flag.title || "Unsustainable growth rate (est.)");
+    const flagEl = document.createElement("span");
+    flagEl.className = "trio-rate-flag";
+    flagEl.title = why;
+    const mark = document.createElement("span");
+    mark.className = "trio-rate-flag-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = "▲";
+    const info = document.createElement("button");
+    info.type = "button";
+    info.className = "sat-info-btn trio-rate-info";
+    info.textContent = "i";
+    info.title = why;
+    info.setAttribute("aria-label", why);
+    const isFull = !!(el.id && el.id.startsWith("full-"));
+    const popId = isFull ? "full-growth-info-pop" : "growth-info-pop";
+    const btnId = isFull ? "full-btn-growth-info" : "btn-growth-info";
+    info.setAttribute("aria-controls", popId);
+    info.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const src = document.getElementById(btnId);
+      if (src) src.click();
+    });
+    flagEl.append(mark, info);
+    core.appendChild(flagEl);
+    const word = document.createElement("span");
+    word.className = "trio-rate-flag-word";
+    word.textContent = "unsustainable";
+    word.title = why;
+    core.appendChild(word);
   }
+  el.appendChild(core);
 }
 
 function applyToPanel(city) {
@@ -2433,8 +2552,14 @@ function applyToPanel(city) {
     ? `50% of adoption goal by ${date50} (est.)`
     : (naReason ? `50% of adoption goal: n/a — ${naReason}` : "50% of adoption goal: n/a");
   if (typeof window.setGoal50Line === "function") {
-    window.setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, hasLowSampleConfidence(c));
-    window.setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, hasLowSampleConfidence(c));
+    const rateFlag = rateFlagInfo(c);
+    window.setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, !rateFlag && hasLowSampleConfidence(c));
+    window.setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, !rateFlag && hasLowSampleConfidence(c));
+    if (typeof window.setProdWeeksLine === "function") {
+      const card = c.card || (window.state && (state.cities || []).find((x) => x.slug === c.slug)) || c;
+      window.setProdWeeksLine(document.getElementById("stat-prod-weeks"), card);
+      window.setProdWeeksLine(document.getElementById("full-stat-prod-weeks"), card);
+    }
   }
   if (typeof window.fillDoumaNowCounts === "function") window.fillDoumaNowCounts(c.card || city);
  else {
@@ -2497,21 +2622,22 @@ function applyToPanel(city) {
   }
   const meas = measuredWeekly(c);
   const growText = fmtAppliedRateLabel(c);
-  setTrioGrowth(document.getElementById("stat-growth"), growText);
-  setTrioGrowth(document.getElementById("full-stat-growth"), growText);
-  const low = hasLowSampleConfidence(c);
+  const flag = rateFlagInfo(c);
+  setTrioGrowth(document.getElementById("stat-growth"), growText, flag);
+  setTrioGrowth(document.getElementById("full-stat-growth"), growText, flag);
   for (const id of ["full-data-flag", "data-flag"]) {
-    const flag = document.getElementById(id);
-    if (!flag) continue;
-    flag.hidden = !low;
-    flag.textContent = low ? LOW_SAMPLE_FLAG : "";
+    const el = document.getElementById(id);
+    if (!el) continue;
+    /* The unsustainable ▲+(i) on the rate replaces this separate line. */
+    el.hidden = true;
+    el.textContent = "";
   }
-  const growInfoText = (!meas)
-    ? ((c.fit && c.fit.kind === "none")
-      ? "No published in-service count."
-      : "Not enough history for a measured weekly rate.")
-    : (meas.window + (meas.weekly >= 0.10 ? " — window shown because this rate is double-digit." : "")
-      + (c.slug === "houston" ? " This window includes a roughly 10× geofence expansion." : ""));
+  const growInfoText = flag
+    ? flag.reason
+    : (meas
+      ? (meas.window + (meas.weekly >= 0.10 ? " — window shown because this rate is double-digit." : "")
+        + (c.slug === "houston" ? " This window includes a roughly 10× geofence expansion." : ""))
+      : "Showing the 5%/wk default (est.).");
   for (const id of ["growth-info-text", "full-growth-info-text"]) {
     const growInfo = document.getElementById(id);
     if (growInfo) growInfo.textContent = growInfoText;
@@ -2524,6 +2650,8 @@ window.growthModel = {
   firstSighting,
   growthNaReason,
   growthNaLabel,
+  rateFlagInfo: (slug) => rateFlagInfo(asGrowthCity(slug)),
+  isThinRateData: (slug) => isThinRateData(asGrowthCity(slug)),
   publishedInServiceCount,
   focusCity,
   notePicked,
