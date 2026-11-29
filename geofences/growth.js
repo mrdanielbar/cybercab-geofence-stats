@@ -321,11 +321,15 @@ const GROWTH_AS_OF = new Date(2026, 10, 29);
 const LOW_SAMPLE_FLAG = "low confidence (<5 weeks of data)";
 
 function sampleWeeks(city) {
+  /* Inclusive count of distinct week slots in the span of published
+     in-service counts (first→last). Elapsed weeks of 4.29 is 5 week
+     slots (floor(w)+1), matching the card's "5 wk" for Houston. */
   const first = firstSighting(city);
   const last = lastPublishedDate(city);
   if (!first || !last) return null;
   const w = weeksBetween(first, last);
-  return w == null || Number.isNaN(w) ? null : w;
+  if (w == null || Number.isNaN(w) || w < 0) return null;
+  return Math.floor(w) + 1;
 }
 
 function displayWeekCount(city) {
