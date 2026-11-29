@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.017";
+const APP_VERSION = "v1.017.1";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
