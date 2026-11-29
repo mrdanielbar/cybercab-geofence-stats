@@ -4,11 +4,11 @@
  * Card suffix lives in cards.json (`card_image_suffix`).
  *
  * APP_VERSION is the public footer label (vX.XXX). Bump it on every push.
- * 469aa9f / live was v1.002; this fix is v1.003.
+ * 75695cc / live was v1.003; this release is v1.004.
  */
 "use strict";
 
-const APP_VERSION = "v1.003";
+const APP_VERSION = "v1.004";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -796,6 +796,10 @@ function drawSCurve(host, city, opts) {
     });
     svg.appendChild(rect);
     if (!mini) {
+      if (opts && opts.currentStageOnly) {
+        const st = stageAtPct(city && city.pct_of_goal);
+        if (!st || st.key !== b.key) continue;
+      }
       const fs = bandH >= 22 ? 10 : (bandH >= 12 ? 8 : 7);
       const lab = svgEl("text", {
         x: m.l + iw / 2,
@@ -816,12 +820,14 @@ function drawSCurve(host, city, opts) {
   }
 
   const yFont = mini ? 8 : 9;
+  /* Place labels in share order (high share = smaller y). Do not apply
+     per-mark dy before packing — it inverted 13.5% above 16%. */
   const yLabItems = SPARK_Y_MARKS.map((mk) => ({
     mk,
-    y: yOf(mk.p) + 3 + (mk.dy || 0),
+    y: yOf(mk.p) + 3,
   }));
   yLabItems.sort((a, b) => a.y - b.y);
-  const yGap = yFont + 6;
+  const yGap = yFont + 3;
   const yTop = yFont + 1;
   const yBot = H - 3;
   let prevY = -Infinity;
@@ -1055,7 +1061,7 @@ function renderSatSpark(city) {
   const mini = document.getElementById("sat-info-spark");
   const fullSpark = document.getElementById("full-sat-spark");
   const spark = document.getElementById("sat-spark");
-  if (host) drawSCurve(host, city, { mini: false });
+  if (host) drawSCurve(host, city, { mini: false, currentStageOnly: true });
   if (mini) drawSCurve(mini, city, { mini: true });
   if (fullSpark) drawSCurve(fullSpark, city, { mini: false });
   renderStageCounts(city);
@@ -1187,7 +1193,17 @@ function bindInfoPopovers() {
   if (bindInfoPopovers.bound) return;
   bindInfoPopovers.bound = true;
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeAllInfoPops();
+    if (e.key !== "Escape") return;
+    const popOpen = typeof infoPops !== "undefined" && infoPops.some((item) => item.btn && item.btn.getAttribute("aria-expanded") === "true");
+    if (popOpen) {
+      closeAllInfoPops();
+      e.preventDefault();
+      return;
+    }
+    if (document.body.classList.contains("map-expand-open")) {
+      closeMapExpand();
+      e.preventDefault();
+    }
   });
   document.addEventListener("pointerdown", (e) => {
     const hit = infoPops.some((item) => item.btn.contains(e.target) || item.pop.contains(e.target));
@@ -1815,7 +1831,7 @@ function renderCityCard(city) {
   for (const id of ["stat-per100k-current", "full-stat-per100k-current"]) setCardText(id, curText);
   for (const id of ["stat-per100k-goal", "full-stat-per100k-goal"]) setCardText(id, String(satPer100k));
   const denEl = document.getElementById("full-stat-per100k-den");
-  if (denEl) denEl.textContent = ` / ${satPer100k} per 100k people`;
+  if (denEl) denEl.textContent = ` / ${satPer100k} robotaxis per 100k ppl`;
 
   setOtherFleets("stat-other", "other-info-text", city.slug);
   setOtherFleets("full-stat-other", "full-other-info-text", city.slug);
@@ -1945,7 +1961,7 @@ function extrasFor(slug) {
 
 /* When true, each card’s per-100k goal and sat % use the density-adjusted
  * Douma cap (adjusted goal ÷ pop × 100k). Default stays on the standard
- * 1-per-250 / 400 per 100k people figures. */
+ * 1-per-250 / 400 robotaxis per 100k ppl figures. */
 const USE_ADJUSTED_GOAL = false;
 
 function standardSatPer100k() {
@@ -1985,6 +2001,15 @@ function setGoal50Line(el, dateLabel, naReason, lowConf) {
   span.className = "goal-50-when";
   span.textContent = `${dateLabel} (est.)`;
   el.appendChild(span);
+  if (window.fmtDoublingForSlug) {
+    const dbl = window.fmtDoublingForSlug(state.selected);
+    if (dbl) {
+      const dline = document.createElement("span");
+      dline.className = "goal-50-doubling";
+      dline.textContent = dbl;
+      el.appendChild(dline);
+    }
+  }
   if (lowConf) {
     const flag = document.createElement("span");
     flag.className = "data-confidence-flag";
@@ -2573,6 +2598,7 @@ function openMapExpand(opts) {
 
 function closeMapExpand(opts) {
   opts = opts || {};
+  if (typeof closeAllInfoPops === "function") closeAllInfoPops();
   const view = document.getElementById("map-expand-view");
   if (view) view.hidden = true;
   document.body.classList.remove("map-expand-open");
@@ -2640,6 +2666,7 @@ function setupFullCard() {
     ["btn-other-info", "other-info-pop"],
     ["btn-map-info", "map-info-pop"],
     ["btn-vmt-info", "vmt-info-pop"],
+    ["map-expand-btn-info", "map-expand-info-pop"],
   ].forEach(([b, pop]) => setupInfoButton(b, pop));
 }
 

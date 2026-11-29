@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tesla Robotaxi: Crossing the Chasm</title>
   <meta name="description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
-  <link rel="stylesheet" href="app.css?v=1.003">
-  <link rel="stylesheet" href="growth.css?v=1.003">
+  <link rel="stylesheet" href="app.css?v=1.004">
+  <link rel="stylesheet" href="growth.css?v=1.004">
   <script>
     (function () {
       var pref = "dark";
@@ -170,9 +170,9 @@
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
                 <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
-                <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button></span>
+                <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About the Douma sat index (robotaxis per 100k ppl)">i</button></span>
                 <span class="per100k-nums"><span id="stat-per100k-current" class="per100k-num">—</span><span class="per100k-den"> / </span><span id="stat-per100k-goal" class="per100k-num per100k-goal">400</span></span>
-                <span class="per100k-den per100k-unit">per 100k people</span>
+                <span class="per100k-den per100k-unit">robotaxis per 100k ppl</span>
                 <div class="sat-info-pop" id="per100k-info-pop" hidden>
                   <p class="douma-pop-heading">Douma Sat index</p>
                   <ul class="douma-points">
@@ -314,9 +314,9 @@
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
                 <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
-                <button type="button" class="sat-info-btn" id="full-btn-per100k-info" aria-expanded="false" aria-controls="full-per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button></span>
+                <button type="button" class="sat-info-btn" id="full-btn-per100k-info" aria-expanded="false" aria-controls="full-per100k-info-pop" aria-label="About the Douma sat index (robotaxis per 100k ppl)">i</button></span>
                 <span class="per100k-nums"><span id="full-stat-per100k-current" class="per100k-num">—</span><span class="per100k-den"> / </span><span id="full-stat-per100k-goal" class="per100k-num per100k-goal">400</span></span>
-                <span class="per100k-den per100k-unit">per 100k people</span>
+                <span class="per100k-den per100k-unit">robotaxis per 100k ppl</span>
                 <div class="sat-info-pop" id="full-per100k-info-pop" hidden>
                 <p class="douma-pop-heading">Douma Sat index</p>
               <ul class="douma-points">
@@ -453,6 +453,13 @@
             </div>
           </div>
         </div>
+        <div class="map-info-row">
+          <button type="button" class="sat-info-btn map-info-btn" id="map-expand-btn-info" aria-expanded="false" aria-controls="map-expand-info-pop" aria-label="About the map heat">i</button>
+          <div class="sat-info-pop" id="map-expand-info-pop" hidden>
+            <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
+            <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -469,19 +476,20 @@
         <summary>S-curve chart</summary>
         <div class="section-body">
       <div class="growth-chart-wrap">
-        <div class="growth-chart-toolbar">
-          <div id="growth-chart-camera-home" class="growth-chart-camera-home">
-            <button type="button" class="growth-chart-camera" id="growth-chart-camera" aria-label="Save chart as image" data-tip="Save chart as image" title="Save chart as image">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-                <path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M8.2 7.2h1.15l.7-1.4h4l.7 1.4H15.8A2.2 2.2 0 0 1 18 9.4v6.4A2.2 2.2 0 0 1 15.8 18H8.2A2.2 2.2 0 0 1 6 15.8V9.4a2.2 2.2 0 0 1 2.2-2.2z"/>
-                <circle fill="none" stroke="currentColor" stroke-width="1.7" cx="12" cy="12.6" r="2.7"/>
-              </svg>
-            </button>
-          </div>
-          <button type="button" class="growth-expand" id="growth-chart-expand">Expand</button>
-        </div>
         <div class="growth-chart-layout">
           <div id="growth-chart"></div>
+          <div class="growth-chart-side" id="growth-chart-side">
+          <div class="growth-chart-toolbar">
+            <div id="growth-chart-camera-home" class="growth-chart-camera-home">
+              <button type="button" class="growth-chart-camera" id="growth-chart-camera" aria-label="Save chart as image" data-tip="Save chart as image" title="Save chart as image">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                  <path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M8.2 7.2h1.15l.7-1.4h4l.7 1.4H15.8A2.2 2.2 0 0 1 18 9.4v6.4A2.2 2.2 0 0 1 15.8 18H8.2A2.2 2.2 0 0 1 6 15.8V9.4a2.2 2.2 0 0 1 2.2-2.2z"/>
+                  <circle fill="none" stroke="currentColor" stroke-width="1.7" cx="12" cy="12.6" r="2.7"/>
+                </svg>
+              </button>
+            </div>
+            <button type="button" class="growth-expand" id="growth-chart-expand">Expand</button>
+          </div>
           <div class="growth-toggles-home" id="growth-toggles-home">
           <div class="growth-toggles" id="growth-toggles">
             <div class="toggle-row" role="group" aria-label="Scale">
@@ -495,6 +503,7 @@
               <button type="button" class="toggle-btn" data-timeline="relative" aria-pressed="false">Relative</button>
             </div>
             <p class="toggle-note">Absolute is calendar time, shared by every city. Relative starts each geofence at week 0, its first sighting.</p>
+          </div>
           </div>
           </div>
         </div>
@@ -530,7 +539,7 @@
         <details class="full-section" id="adoption-stages-section" open>
           <summary>Adoption stages</summary>
           <div class="section-body">
-        <p>Moore’s adoption stages are borrowed loosely; here they track fleet cars per 100k people, not individual adopters. Each city is in exactly one stage. Innovators try it first; early adopters prove it; the chasm (16%) is the hard jump to the mainstream; majorities make it normal; laggards finish last. The curve below is illustrative (Moore / Rogers), not a forecast.</p>
+        <p>Moore’s adoption stages are borrowed loosely; here they track robotaxis per 100k ppl, not individual adopters. Each city is in exactly one stage. Innovators try it first; early adopters prove it; the chasm (16%) is the hard jump to the mainstream; majorities make it normal; laggards finish last. The curve below is illustrative (Moore / Rogers), not a forecast.</p>
         <div id="stage-curve" class="stage-curve" role="img" aria-label="Overall adoption S-curve, segmented by stage"></div>
           </div>
         </details>
@@ -560,7 +569,7 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.003"></script>
-  <script src="growth.js?v=1.003"></script>
+  <script src="app.js?v=1.004"></script>
+  <script src="growth.js?v=1.004"></script>
 </body>
 </html>

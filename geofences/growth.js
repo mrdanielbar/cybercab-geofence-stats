@@ -31,13 +31,32 @@ function cityColor(slug) {
   return table[slug] || COLORS[slug] || "#888";
 }
 
+function parseHexColor(hex) {
+  const s = String(hex || "").trim();
+  const m = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  return { r: parseInt(h.slice(0,2), 16), g: parseInt(h.slice(2,4), 16), b: parseInt(h.slice(4,6), 16) };
+}
+
+function fillForWhiteText(hex) {
+  const rgb = parseHexColor(hex);
+  if (!rgb) return hex;
+  const lum = (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
+  if (lum <= 0.54) return hex;
+  const t = 0.54 / lum;
+  const d = (x) => Math.max(0, Math.min(255, Math.round(x * t)));
+  return `rgb(${d(rgb.r)}, ${d(rgb.g)}, ${d(rgb.b)})`;
+}
+
 const T0 = new Date(2026, 10, 29); // 29 Nov 2026
 const WEEK = 7 / 365.25;
 const SLIDER_MIN = 0.5;
 const SLIDER_MAX = 40;
-/* Default applied weekly rate is capped here when the measured rate is higher.
- * The user can still drag or type above the cap; Reset to data returns to it. */
-const DEFAULT_WEEKLY_CAP = 0.12;
+/* Default applied weekly rate is min(measured, this cap).
+ * The user can still drag or type above the cap; Reset to data uses the uncapped measured rate. */
+const DEFAULT_WEEKLY_CAP = 0.035;
 const DEFAULT_SELECTED = ["austin", "dallas", "houston"];
 const MAX_SELECTED = Infinity;
 
@@ -71,6 +90,7 @@ const model = {
   timeline: "absolute",     // absolute (shared calendar) | relative (weeks since first sighting)
   chartHoverSlug: null,
   lastPickedSlug: null,
+  zoom: { lo: 0, hi: 1 },
 };
 
 function qs(sel, root) { return (root || document).querySelector(sel); }
@@ -128,7 +148,7 @@ function syncRightGoalCounts(svg) {
       return;
     }
     el.setAttribute("fill", color);
-    el.textContent = fmtVehicles(k * share);
+    el.textContent = fmtVehicles(k * share, false);
   });
 }
 
@@ -209,6 +229,26 @@ function fmtRate(weekly) {
   if (weekly == null || Number.isNaN(weekly)) return "n/a";
   return `${(weekly * 100).toFixed(1)}%/wk`;
 }
+
+function doublingMonths(weekly) {
+  if (!(weekly > 0)) return null;
+  const weeks = Math.LN2 / Math.log(1 + weekly);
+  if (!Number.isFinite(weeks) || weeks <= 0) return null;
+  return weeks / 4.345;
+}
+
+function fmtDoublingLine(weekly) {
+  const mo = doublingMonths(weekly);
+  if (mo == null) return "";
+  return `Current growth rate implies 2× every ~${mo.toFixed(1)} months`;
+}
+
+function fmtDoublingForSlug(slug) {
+  if (slug === "global") return fmtDoublingLine(model.globalWeekly != null ? model.globalWeekly : measuredGlobalWeekly());
+  return fmtDoublingLine(appliedWeekly(rec(slug)));
+}
+window.fmtDoublingLine = fmtDoublingLine;
+window.fmtDoublingForSlug = fmtDoublingForSlug;
 
 function comma(n) {
   return Math.round(n).toLocaleString("en-US");
@@ -352,13 +392,26 @@ function growthNaLabel(cityOrSlug) {
 function fmtAppliedRateLabel(city) {
   const applied = appliedWeekly(city);
   if (applied == null) return growthNaLabel(city);
-  let s = fmtRate(applied);
-  const meas = measuredWeekly(city);
-  if (usingCappedDefault(city) && meas) {
-    s += ` (capped; measured ${(meas.weekly * 100).toFixed(1)}%)`;
+  return fmtRate(applied);
+}
+
+function sliderExplainer(city, src) {
+  const bits = [];
+  const meas = city ? measuredWeekly(city) : null;
+  if (city && usingCappedDefault(city) && meas) {
+    bits.push(`Default is capped at ${fmtRate(DEFAULT_WEEKLY_CAP)}; the latest measured rate is ${fmtRate(meas.weekly)}.`);
+  } else if (src === "fitted" && meas && (meas.note || meas.window)) {
+    bits.push(meas.note || meas.window);
+  } else if (src === "global") {
+    bits.push("Following the default slider.");
+  } else if (src === "custom") {
+    bits.push("Custom rate for this city.");
+  } else if (city && !hasMeasuredRate(city)) {
+    bits.push("No fitted rate. Drag or type a weekly rate to add a projection.");
   }
-  if (city.slug === "houston" && !isUserSetRate(city)) s += " (fence grew ~10×)";
-  return s;
+  if (city && city.slug === "houston") bits.push("The Houston fence grew about 10×, so early counts sit on a different area.");
+  if (city && hasLowSampleConfidence(city)) bits.push(LOW_SAMPLE_FLAG + ".");
+  return bits;
 }
 
 function defaultWeekly(city) {
@@ -516,9 +569,12 @@ function renderPicker() {
     b.type = "button";
     b.className = "growth-chip";
     b.setAttribute("aria-pressed", model.selected.includes(c.slug) ? "true" : "false");
+    const col = cityColor(c.slug);
+    b.style.setProperty("--chip-color", col);
+    b.style.setProperty("--chip-fill", fillForWhiteText(col));
     const sw = document.createElement("span");
     sw.className = "swatch";
-    sw.style.background = cityColor(c.slug);
+    sw.style.background = col;
     b.appendChild(sw);
     b.appendChild(document.createTextNode(c.short_name));
     b.addEventListener("click", () => toggleCity(c.slug));
@@ -563,7 +619,7 @@ function renderSliders() {
     weekly: model.globalWeekly,
     source: model.globalTouched ? "custom" : "default",
     date50: fleetDateForFrac(0.5),
-    note: "Applies to fitted cities that do not have their own slider. It does not project cities with n/a growth.",
+    explainers: ["Applies to fitted cities that do not have their own slider. It does not project cities with n/a growth."],
     oninput: (w) => {
       model.globalWeekly = w;
       model.globalTouched = true;
@@ -575,17 +631,6 @@ function renderSliders() {
     const src = appliedSource(c);
     const w = appliedWeekly(c);
     const meas = measuredWeekly(c);
-    let note;
-    if (usingCappedDefault(c) && meas) {
-      note = `Capped default ${fmtRate(DEFAULT_WEEKLY_CAP)}; measured ${fmtRate(meas.weekly)}.`;
-    } else if (src === "fitted" && meas) note = meas.note || meas.window;
-    else if (src === "global") note = "following the default slider.";
-    else if (src === "custom") note = "custom rate for this city.";
-    else if (!hasMeasuredRate(c)) note = "No fitted rate. Drag or type a weekly rate to add a projection.";
-    else note = "";
-    if (hasLowSampleConfidence(c)) {
-      note = (note ? note + " " : "") + LOW_SAMPLE_FLAG + ".";
-    }
     const card = sliderCard({
       kind: "city",
       slug,
@@ -597,12 +642,13 @@ function renderSliders() {
       rateLabel: fmtAppliedRateLabel(c),
       measuredWeekly: meas ? meas.weekly : null,
       cappedDefault: usingCappedDefault(c),
-      note,
+      explainers: sliderExplainer(c, usingCappedDefault(c) ? "capped" : src),
       oninput: (val) => {
         model.custom[slug] = val;
       },
       onreset: () => {
-        delete model.custom[slug];
+        if (meas && meas.weekly != null) model.custom[slug] = meas.weekly;
+        else delete model.custom[slug];
         renderAll();
       },
       unprojected: !hasMeasuredRate(c),
@@ -700,6 +746,12 @@ function syncSliderReadouts(activeInput) {
           ? `50% by ${fmtMonthYear(date50)} (est.)`
           : "50% of adoption goal: n/a";
       }
+      const dbl = meta.querySelector(".growth-slider-doubling");
+      if (dbl) {
+        const line = fmtDoublingLine(weekly);
+        dbl.textContent = line;
+        dbl.hidden = !line;
+      }
     }
   }
 }
@@ -724,8 +776,40 @@ function sliderCard(opts) {
     tag.className = "tag " + opts.source;
     const srcLabel = { fitted: "Fitted", custom: "Custom", capped: "Capped" };
     tag.textContent = srcLabel[opts.source] || opts.source;
-
     who.appendChild(tag);
+  }
+  const explainers = (opts.explainers || []).filter(Boolean);
+  if (opts.note) explainers.push(opts.note);
+  if (explainers.length) {
+    const infoBtn = document.createElement("button");
+    infoBtn.type = "button";
+    infoBtn.className = "sat-info-btn";
+    infoBtn.textContent = "i";
+    infoBtn.setAttribute("aria-label", "About " + opts.title + " growth rate");
+    infoBtn.setAttribute("aria-expanded", "false");
+    const pop = document.createElement("div");
+    pop.className = "sat-info-pop";
+    pop.hidden = true;
+    explainers.forEach((text) => {
+      const pEl = document.createElement("p");
+      pEl.textContent = text;
+      pop.appendChild(pEl);
+    });
+    infoBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const open = pop.hidden;
+      wrap.parentElement && wrap.parentElement.querySelectorAll(".sat-info-pop").forEach((other) => {
+        if (other !== pop) other.hidden = true;
+      });
+      wrap.parentElement && wrap.parentElement.querySelectorAll(".sat-info-btn").forEach((other) => {
+        if (other !== infoBtn) other.setAttribute("aria-expanded", "false");
+      });
+      pop.hidden = !open;
+      infoBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    who.appendChild(infoBtn);
+    who.appendChild(pop);
   }
   const val = document.createElement("button");
   val.type = "button";
@@ -799,7 +883,16 @@ function sliderCard(opts) {
   const d50 = opts.date50
     ? `50% by ${fmtMonthYear(opts.date50)} (est.)`
     : "50% of adoption goal: n/a";
-  meta.innerHTML = `<span class="date">${d50}</span>${opts.note ? " · " + opts.note : ""}`;
+  const dateSpan = document.createElement("span");
+  dateSpan.className = "date";
+  dateSpan.textContent = d50;
+  meta.appendChild(dateSpan);
+  const dbl = document.createElement("span");
+  dbl.className = "growth-slider-doubling";
+  const dblText = fmtDoublingLine(opts.weekly);
+  dbl.textContent = dblText;
+  dbl.hidden = !dblText;
+  meta.appendChild(dbl);
   wrap.appendChild(head);
   wrap.appendChild(input);
   wrap.appendChild(meta);
@@ -811,6 +904,7 @@ function sliderCard(opts) {
       reset.type = "button";
       reset.className = "growth-reset growth-reset-data";
       reset.textContent = "Reset to data";
+      reset.title = "Return to the latest measured default rate (uncapped).";
       reset.addEventListener("click", () => {
         model.globalWeekly = measured;
         model.globalTouched = false;
@@ -819,21 +913,22 @@ function sliderCard(opts) {
       wrap.appendChild(reset);
     }
   }
-  if (opts.onreset && opts.source === "custom") {
-    const reset = document.createElement("button");
-    reset.type = "button";
-    reset.className = "growth-reset";
-    const unprojected = !!opts.unprojected;
+  if (opts.onreset) {
     const meas = opts.measuredWeekly;
-    const willCap = meas != null && meas > DEFAULT_WEEKLY_CAP;
-    reset.textContent = unprojected || willCap ? "Reset to data" : "Reset";
-    reset.title = unprojected
-      ? "Clear this city's rate. Growth stays n/a until you set one."
-      : willCap
-        ? `Return to the capped default (${fmtRate(DEFAULT_WEEKLY_CAP)}; measured ${fmtRate(meas)}).`
-        : "Return to this city's measured rate.";
-    reset.addEventListener("click", opts.onreset);
-    wrap.appendChild(reset);
+    const current = opts.weekly;
+    const atData = meas != null && current != null && ratesClose(current, meas);
+    const show = !atData && (meas != null || opts.source === "custom" || opts.unprojected);
+    if (show) {
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.className = "growth-reset growth-reset-data";
+      reset.textContent = "Reset to data";
+      reset.title = opts.unprojected && meas == null
+        ? "Clear this city's rate. Growth stays n/a until you set one."
+        : "Return to this city's latest measured rate (uncapped).";
+      reset.addEventListener("click", opts.onreset);
+      wrap.appendChild(reset);
+    }
   }
   return wrap;
 }
@@ -1337,6 +1432,280 @@ function bindChartHover(svg, histPts, wrap, W, H) {
   svg.addEventListener("pointerleave", clear);
 }
 
+
+function ensureChartParts(host) {
+  let box = host.querySelector(":scope > .growth-chart-stack");
+  if (!box) {
+    host.innerHTML = "";
+    box = document.createElement("div");
+    box.className = "growth-chart-stack";
+    box.innerHTML = '<div class="growth-chart-legend"></div><div class="growth-chart-plot"></div><div class="growth-chart-scrubber" role="group" aria-label="Time zoom"></div><p class="growth-low-conf-line" hidden></p>';
+    host.appendChild(box);
+  }
+  return {
+    legend: box.querySelector(".growth-chart-legend"),
+    plot: box.querySelector(".growth-chart-plot"),
+    scrub: box.querySelector(".growth-chart-scrubber"),
+    low: box.querySelector(".growth-low-conf-line"),
+  };
+}
+
+function renderChartLegend(el) {
+  if (!el) return;
+  el.innerHTML = "";
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (!c || c.N0 == null || !c.K) continue;
+    const na = rFor(c) == null;
+    const item = document.createElement("span");
+    item.className = "growth-legend-item";
+    item.style.color = cityColor(slug);
+    const sw = document.createElement("span");
+    sw.className = "swatch";
+    sw.style.background = cityColor(slug);
+    item.appendChild(sw);
+    item.appendChild(document.createTextNode(na ? `${c.short_name} (n/a)` : c.short_name));
+    el.appendChild(item);
+  }
+}
+
+function renderLowConfLine(el) {
+  if (!el) return;
+  const names = [];
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (c && hasLowSampleConfidence(c)) names.push(c.short_name);
+  }
+  if (!names.length) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+  el.hidden = false;
+  el.textContent = "⚠ Low confidence (<5 wks data): " + names.join(", ");
+}
+
+function clampZoom(lo, hi) {
+  lo = Math.max(0, Math.min(1, lo));
+  hi = Math.max(0, Math.min(1, hi));
+  const minSpan = 0.03;
+  if (hi - lo < minSpan) {
+    const mid = (lo + hi) / 2;
+    lo = Math.max(0, mid - minSpan / 2);
+    hi = Math.min(1, lo + minSpan);
+    lo = Math.max(0, hi - minSpan);
+  }
+  model.zoom.lo = lo;
+  model.zoom.hi = hi;
+}
+
+function renderScrubber(el, opts) {
+  if (!el) return;
+  const weekMax = opts.weekMax;
+  const cssW = Math.round(el.getBoundingClientRect().width || opts.W || 640);
+  const W = Math.max(200, cssW);
+  const H = 44;
+  const pad = { l: 10, r: 10, t: 8, b: 8 };
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const xOfT = (t) => pad.l + t * iw;
+  if (!model.zoom) model.zoom = { lo: 0, hi: 1 };
+  clampZoom(model.zoom.lo, model.zoom.hi);
+  const lo = model.zoom.lo, hi = model.zoom.hi;
+  if (model._scrubLive) {
+    const svg = el.querySelector("svg.growth-scrubber");
+    if (svg) {
+      const brush = svg.querySelector(".growth-scrub-brush");
+      const handles = svg.querySelectorAll(".growth-scrub-handle");
+      if (brush) {
+        brush.setAttribute("x", String(xOfT(lo)));
+        brush.setAttribute("width", String(Math.max(2, xOfT(hi) - xOfT(lo))));
+      }
+      if (handles[0]) handles[0].setAttribute("x", String(xOfT(lo) - 5));
+      if (handles[1]) handles[1].setAttribute("x", String(xOfT(hi) - 5));
+      const dims = svg.querySelectorAll("rect[fill='rgba(0,0,0,0.35)']");
+      if (dims[0]) {
+        dims[0].setAttribute("x", String(pad.l));
+        dims[0].setAttribute("width", String(Math.max(0, xOfT(lo) - pad.l)));
+      }
+      if (dims[1]) {
+        dims[1].setAttribute("x", String(xOfT(hi)));
+        dims[1].setAttribute("width", String(Math.max(0, pad.l + iw - xOfT(hi))));
+      }
+      return;
+    }
+  }
+  el.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("class", "growth-scrubber");
+  svg.setAttribute("role", "slider");
+  svg.setAttribute("aria-label", "Drag handles to zoom the time axis");
+  const add = (tag, attrs, parent) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
+    (parent || svg).appendChild(node);
+    return node;
+  };
+  add("rect", { x: pad.l, y: pad.t, width: iw, height: ih, rx: 3, fill: "var(--bg-3, #1a1d22)", stroke: "var(--line)", "stroke-width": 0.8 });
+  // mini traces over the full domain (published counts + projection)
+  const calEnd = new Date(2033, 0, 1);
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (!c || c.N0 == null || !c.K) continue;
+    const color = cityColor(slug);
+    const pts = (c.points || []).filter((p) => p.in_service != null);
+    const yOfP = (p) => pad.t + (1 - Math.max(0, Math.min(1, p))) * ih;
+    const tOfDate = (date) => {
+      const w = chartWeekOf(c, date, opts.origin);
+      if (w == null) return null;
+      return w / weekMax;
+    };
+    const d = [];
+    const push = (date, share) => {
+      const t = tOfDate(date);
+      if (t == null) return;
+      d.push(`${d.length ? "L" : "M"} ${xOfT(Math.max(0, Math.min(1, t))).toFixed(1)} ${yOfP(share).toFixed(1)}`);
+    };
+    for (const p of pts) {
+      const dt = parseISO(p.date);
+      if (dt) push(dt, p.in_service / c.K);
+    }
+    const r = rFor(c);
+    if (r != null) {
+      const last = pts.length ? parseISO(pts[pts.length - 1].date) : (opts.origin || T0);
+      if (last) {
+        for (let i = 1; i <= 40; i++) {
+          const u = i / 40;
+          const dt = new Date(last.getTime() + u * (calEnd - last));
+          const N = logisticN(Math.max(0, yearsBetween(T0, dt)), c.N0, c.K, r);
+          push(dt, N / c.K);
+        }
+      }
+    }
+    if (d.length > 1) add("path", { d: d.join(" "), fill: "none", stroke: color, "stroke-width": 1.2, "stroke-opacity": 0.85 });
+  }
+  // dim sides
+  add("rect", { x: pad.l, y: pad.t, width: Math.max(0, xOfT(lo) - pad.l), height: ih, fill: "rgba(0,0,0,0.35)", "pointer-events": "none" });
+  add("rect", { x: xOfT(hi), y: pad.t, width: Math.max(0, pad.l + iw - xOfT(hi)), height: ih, fill: "rgba(0,0,0,0.35)", "pointer-events": "none" });
+  const brush = add("rect", {
+    class: "growth-scrub-brush",
+    x: xOfT(lo), y: pad.t, width: Math.max(2, xOfT(hi) - xOfT(lo)), height: ih, rx: 2,
+  });
+  const handle = (t, which) => add("rect", {
+    class: "growth-scrub-handle",
+    "data-handle": which,
+    x: xOfT(t) - 5, y: pad.t - 2, width: 10, height: ih + 4, rx: 2,
+  });
+  handle(lo, "lo");
+  handle(hi, "hi");
+  const tFromEvent = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const x = ev.clientX - r.left;
+    const u = (x / r.width) * W;
+    return Math.max(0, Math.min(1, (u - pad.l) / iw));
+  };
+  let mode = null, startT = 0, startLo = lo, startHi = hi;
+  const apply = () => { renderChart(); };
+  svg.addEventListener("pointerdown", (ev) => {
+    if (ev.button != null && ev.button !== 0) return;
+    const t = tFromEvent(ev);
+    const target = ev.target;
+    const which = target && target.getAttribute && target.getAttribute("data-handle");
+    ev.preventDefault();
+    model._scrubLive = true;
+    try { svg.setPointerCapture(ev.pointerId); } catch (err) {}
+    if (which === "lo" || which === "hi") {
+      mode = which;
+    } else if (t >= model.zoom.lo && t <= model.zoom.hi) {
+      mode = "pan";
+      startT = t;
+      startLo = model.zoom.lo;
+      startHi = model.zoom.hi;
+    } else {
+      const span = model.zoom.hi - model.zoom.lo;
+      mode = "jump";
+      clampZoom(t - span / 2, t + span / 2);
+      apply();
+      mode = "pan";
+      startT = t;
+      startLo = model.zoom.lo;
+      startHi = model.zoom.hi;
+    }
+  });
+  svg.addEventListener("pointermove", (ev) => {
+    if (!mode) return;
+    const t = tFromEvent(ev);
+    if (mode === "lo") clampZoom(t, model.zoom.hi);
+    else if (mode === "hi") clampZoom(model.zoom.lo, t);
+    else if (mode === "pan") {
+      const dt = t - startT;
+      clampZoom(startLo + dt, startHi + dt);
+    }
+    apply();
+  });
+  const end = () => { mode = null; model._scrubLive = false; };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+  svg.addEventListener("dblclick", (ev) => {
+    ev.preventDefault();
+    clampZoom(0, 1);
+    apply();
+  });
+  el.appendChild(svg);
+}
+
+function placePackedEndLabels(endLabels, m, iw, ih, font) {
+  const plotL = m.l + 4, plotR = m.l + iw - 10, plotT = m.t + font, plotB = m.t + ih - 4;
+  const minGap = font + 5;
+  const items = endLabels.map((lab) => {
+    const text = lab.na ? `${lab.name} (n/a)` : lab.name;
+    const tw = text.length * (font * 0.62);
+    let anchor = "end";
+    let x = Math.min(lab.x, plotR) - 4;
+    if (x - tw < plotL) {
+      anchor = "start";
+      x = Math.max(lab.x, plotL) + 6;
+      if (x + tw > plotR) x = Math.max(plotL, plotR - tw);
+    }
+    return { ...lab, text, tw, anchor, lx: x, ly: lab.y, px: lab.x, py: lab.y };
+  });
+  items.sort((a, b) => a.ly - b.ly || a.lx - b.lx);
+  const overlaps = (a, b) => {
+    if (Math.abs(a.ly - b.ly) >= minGap) return false;
+    const a0 = a.anchor === "end" ? a.lx - a.tw : a.lx;
+    const a1 = a.anchor === "end" ? a.lx : a.lx + a.tw;
+    const b0 = b.anchor === "end" ? b.lx - b.tw : b.lx;
+    const b1 = b.anchor === "end" ? b.lx : b.lx + b.tw;
+    return !(a1 < b0 - 3 || b1 < a0 - 3);
+  };
+  for (let i = 1; i < items.length; i++) {
+    for (let j = 0; j < i; j++) {
+      if (overlaps(items[i], items[j])) items[i].ly = items[j].ly + minGap;
+    }
+  }
+  if (items.length && items[items.length - 1].ly > plotB) {
+    items[items.length - 1].ly = plotB;
+    for (let i = items.length - 2; i >= 0; i--) {
+      if (items[i].ly > items[i + 1].ly - minGap) items[i].ly = items[i + 1].ly - minGap;
+    }
+  }
+  if (items.length && items[0].ly < plotT) {
+    const n = items.length;
+    const span = plotB - plotT;
+    if (n > 1 && n * minGap > span + 1) {
+      for (let i = 0; i < n; i++) items[i].ly = plotT + (span * i) / (n - 1);
+    } else {
+      items[0].ly = plotT;
+      for (let i = 1; i < n; i++) {
+        if (items[i].ly < items[i - 1].ly + minGap) items[i].ly = items[i - 1].ly + minGap;
+      }
+    }
+  }
+  for (const it of items) it.ly = Math.min(plotB, Math.max(plotT, it.ly));
+  return items;
+}
+
 function renderChart() {
   setupChartToggles();
   setupChartExpand();
@@ -1345,14 +1714,14 @@ function renderChart() {
   const host = expanded ? qs("#growth-chart-frame-plot") : qs("#growth-chart");
   const wrap = expanded ? qs("#growth-chart-frame") : qs(".growth-chart-wrap");
   if (!host) return;
+  const parts = ensureChartParts(host);
   /* Size the viewBox from the painted CSS width so user-unit fonts stay
      close to CSS pixels (a 1040-wide viewBox in a 360px column made ~4px type). */
-  const cssW = Math.round((host.getBoundingClientRect().width || host.clientWidth || 0));
+  const cssW = Math.round((parts.plot.getBoundingClientRect().width || host.getBoundingClientRect().width || host.clientWidth || 0));
   const pageNarrow = window.innerWidth <= 800;
-  const narrow = pageNarrow || (cssW > 0 && cssW <= 560);
-  const compact = narrow;
-  const W = cssW > 0 ? Math.max(narrow ? 320 : 640, cssW) : (expanded ? (narrow ? 400 : 1400) : (narrow ? 400 : 1040));
-  const H = expanded ? (narrow ? Math.max(400, Math.round(W * 0.92)) : 760) : (narrow ? Math.max(360, Math.round(W * 0.88)) : 460);
+  const compact = pageNarrow;
+  const W = cssW > 0 ? Math.max(compact ? 320 : cssW, cssW) : (expanded ? (compact ? 400 : 1400) : (compact ? 400 : 1040));
+  const H = expanded ? (compact ? Math.max(400, Math.round(W * 0.92)) : 760) : (compact ? Math.max(360, Math.round(W * 0.88)) : 460);
   const m = compact ? { l: 56, r: 70, t: 28, b: 92 } : { l: 66, r: 96, t: 22, b: 78 };
   const tickFont = compact ? 14 : 11;
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
@@ -1374,12 +1743,16 @@ function renderChart() {
   } else {
     weekMax = Math.max(4, weeksBetween(origin, calEnd));
   }
+  if (!model.zoom) model.zoom = { lo: 0, hi: 1 };
+  clampZoom(model.zoom.lo, model.zoom.hi);
+  const w0 = model.zoom.lo * weekMax;
+  const w1 = model.zoom.hi * weekMax;
   const xOfDate = (date, city) => {
     const w = chartWeekOf(city, date, origin);
     if (w == null) return null;
-    return m.l + (w / weekMax) * iw;
+    return m.l + ((w - w0) / Math.max(w1 - w0, 1e-6)) * iw;
   };
-  const xOfWeek = (w) => m.l + (w / weekMax) * iw;
+  const xOfWeek = (w) => m.l + ((w - w0) / Math.max(w1 - w0, 1e-6)) * iw;
   const yOf = (p) => {
     if (logY) {
       const lo = Math.log10(Y_FLOOR);
@@ -1411,12 +1784,16 @@ function renderChart() {
   };
 
   add("rect", { x: 0, y: 0, width: W, height: H, fill: "none" });
+  const clip = add("clipPath", { id: "plot-clip" });
+  add("rect", { x: m.l, y: m.t, width: iw, height: ih }, clip);
 
   const week0 = 0;
   const week1 = Math.floor(weekMax / 26) * 26;
   let tickIndex = 0;
+  let lastTickRight = -1e9;
   for (let w = week0; w <= week1; w += 26, tickIndex++) {
     const x = xOfWeek(w);
+    if (x < m.l - 2 || x > m.l + iw + 2) continue;
     /* No vertical grid lines. Show every other date/week label (50% fewer). */
     if (tickIndex % 2 !== 0) continue;
     let tickLabel;
@@ -1427,9 +1804,17 @@ function renderChart() {
       tickLabel = fmtMonthYear(d);
       if (tickLabel === "n/a") tickLabel = "";
     }
-    const first = w === week0;
+    if (!tickLabel) continue;
+    const first = lastTickRight < 0 && x <= m.l + 8;
+    const estW = tickLabel.length * tickFont * 0.62;
+    const tx = first ? x + 2 : x;
+    const left = first ? tx : tx - estW / 2;
+    const right = left + estW;
+    if (left < lastTickRight + 8) continue;
+    if (right > m.l + iw + m.r - 2) continue;
+    lastTickRight = right;
     add("text", {
-      x: first ? x + 2 : x,
+      x: tx,
       y: axisLabelY,
       fill: th.axis,
       "font-size": tickFont,
@@ -1510,7 +1895,7 @@ function renderChart() {
     if (!c || c.N0 == null || !c.K) continue;
     const color = cityColor(slug);
     const r = rFor(c);
-    const series = add("g", { class: "city-series", "data-slug": slug });
+    const series = add("g", { class: "city-series", "data-slug": slug, "clip-path": "url(#plot-clip)" });
     const pts = (c.points || []).filter((p) => p.in_service != null);
     if (pts.length) {
       const d = pts.map((p) => {
@@ -1750,34 +2135,6 @@ function renderChart() {
     }
   });
 
-  const lowFlags = [];
-  for (const slug of model.selected) {
-    const c = rec(slug);
-    if (!c || !hasLowSampleConfidence(c)) continue;
-    lowFlags.push({ slug, name: c.short_name, color: cityColor(slug) });
-  }
-  if (lowFlags.length) {
-    let y = m.t + 12;
-    const x = m.l + 8;
-    for (const f of lowFlags) {
-      const lab = add("text", {
-        x, y,
-        fill: f.color,
-        "font-size": "11",
-        "font-weight": "650",
-        "text-anchor": "start",
-        class: "growth-low-conf",
-        "data-slug": f.slug,
-        "paint-order": "stroke",
-        stroke: th.halo,
-        "stroke-width": "3",
-        "stroke-linejoin": "round",
-      });
-      lab.textContent = `${f.name}: ${LOW_SAMPLE_FLAG}`;
-      y += 14;
-    }
-  }
-
   if (!relative) {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1814,55 +2171,21 @@ function renderChart() {
   }
 
   // End-of-curve labels in the city's color; n/a cities get "(n/a)".
-  endLabels.sort((a, b) => a.y - b.y);
-  const minEndGap = compact ? 16 : 14;
-  for (let i = 1; i < endLabels.length; i++) {
-    if (endLabels[i].y - endLabels[i - 1].y < minEndGap) {
-      endLabels[i].y = endLabels[i - 1].y + minEndGap;
+  const packed = placePackedEndLabels(endLabels, m, iw, ih, compact ? 13 : 11);
+  for (const lab of packed) {
+    if (Math.abs(lab.ly - lab.py) > 8 || Math.abs(lab.lx - lab.px) > 16) {
+      add("line", {
+        x1: lab.px, y1: lab.py, x2: lab.lx, y2: lab.ly,
+        stroke: lab.color, "stroke-width": 0.8, "stroke-opacity": 0.6,
+        "pointer-events": "none",
+      });
     }
-  }
-  const yTop = m.t + 16; /* stay inside the plot; do not sit above the frame */
-  const yBot = m.t + ih - 8;
-  if (endLabels.length) {
-    const overflow = endLabels[endLabels.length - 1].y - yBot;
-    if (overflow > 0) {
-      for (const lab of endLabels) lab.y -= overflow;
-    }
-    if (endLabels[0].y < yTop) {
-      const shift = yTop - endLabels[0].y;
-      for (const lab of endLabels) lab.y += shift;
-    }
-    for (const lab of endLabels) {
-      lab.y = Math.min(yBot, Math.max(yTop, lab.y));
-    }
-  }
-  // Reserve the bottom-left legend box so end labels do not sit on it.
-  {
-    const nItems = model.selected.filter((slug) => {
-      const c = rec(slug);
-      return c && c.N0 != null && c.K;
-    }).length;
-    if (nItems) {
-      const rowH = compact ? 18 : 16, pad = 8;
-      const boxH = pad * 2 + nItems * rowH - 2;
-      const boxW = 130;
-      const lx1 = m.l + 6 + boxW;
-      const ly0 = m.t + ih - boxH - 6;
-      for (const lab of endLabels) {
-        if (lab.x - 40 > lx1) continue;
-        if (lab.y >= ly0 - 6) lab.y = Math.max(yTop, ly0 - 12);
-      }
-    }
-  }
-  for (const lab of endLabels) {
-    const text = lab.na ? `${lab.name} (n/a)` : lab.name;
-    const x = Math.min(lab.x, m.l + iw) - 4;
-    const t = add("text", {
-      x, y: lab.y,
+    const tEl = add("text", {
+      x: lab.lx, y: lab.ly,
       fill: lab.color,
       "font-size": compact ? 13 : 11,
       "font-weight": 700,
-      "text-anchor": "end",
+      "text-anchor": lab.anchor,
       class: "city-end-label",
       "data-slug": lab.slug,
       "paint-order": "stroke",
@@ -1870,51 +2193,19 @@ function renderChart() {
       "stroke-width": 3.5,
       "stroke-linejoin": "round",
     });
-    t.textContent = text;
-  }
-
-  // In-chart legend: bottom-left, clear of right-side end labels and the
-  // today label (now at the top of the today line).
-  {
-    const items = [];
-    for (const slug of model.selected) {
-      const c = rec(slug);
-      if (!c || c.N0 == null || !c.K) continue;
-      const na = rFor(c) == null;
-      items.push({ slug, name: na ? `${c.short_name} (n/a)` : c.short_name, color: cityColor(slug) });
-    }
-    if (items.length) {
-      const sw = 12, rowH = compact ? 18 : 16, pad = 8;
-      let maxChars = 0;
-      for (const it of items) maxChars = Math.max(maxChars, it.name.length);
-      const boxW = pad * 2 + sw + 6 + maxChars * (compact ? 7.2 : 6.4);
-      const boxH = pad * 2 + items.length * rowH - 2;
-      const x = m.l + 6;
-      const y = m.t + ih - boxH - 6;
-      const g = add("g", { class: "chart-legend", "pointer-events": "none" });
-      add("rect", {
-        x, y, width: boxW, height: boxH, rx: 5,
-        fill: "var(--bg-2)", "fill-opacity": "0.9",
-        stroke: "var(--line)", "stroke-width": 0.7,
-      }, g);
-      items.forEach((it, i) => {
-        const iy = y + pad + i * rowH + 6;
-        add("line", {
-          x1: x + pad, y1: iy, x2: x + pad + sw, y2: iy,
-          stroke: it.color, "stroke-width": 2.4, "stroke-linecap": "round",
-        }, g);
-        add("text", {
-          x: x + pad + sw + 5, y: iy + 4,
-          fill: it.color, "font-size": 11, "font-weight": 650,
-        }, g).textContent = it.name;
-      });
-    }
+    tEl.textContent = lab.text;
   }
 
   const other = expanded ? qs("#growth-chart") : qs("#growth-chart-frame-plot");
-  if (other && other !== host) other.innerHTML = "";
-  host.innerHTML = "";
-  host.appendChild(svg);
+  if (other && other !== host) {
+    const op = other.querySelector(".growth-chart-plot");
+    if (op) op.innerHTML = "";
+  }
+  parts.plot.innerHTML = "";
+  parts.plot.appendChild(svg);
+  renderChartLegend(parts.legend);
+  renderLowConfLine(parts.low);
+  renderScrubber(parts.scrub, { weekMax, origin, relative, W });
   syncRightGoalCounts(svg);
   bindChartHover(svg, hoverPts, wrap || host, W, H);
 }
@@ -2122,8 +2413,8 @@ async function initGrowth() {
   const section = qs("#growth");
   if (!section) return;
   const [cards, history] = await Promise.all([
-    fetch((window.withAssetVersion ? window.withAssetVersion("data/cards.json") : "data/cards.json?v=1.003")).then((r) => r.json()),
-    fetch((window.withAssetVersion ? window.withAssetVersion("data/city_history.json") : "data/city_history.json?v=1.003")).then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/cards.json") : "data/cards.json?v=1.004")).then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/city_history.json") : "data/city_history.json?v=1.004")).then((r) => r.json()),
   ]);
   mergeData(cards, history);
   model.ready = true;
