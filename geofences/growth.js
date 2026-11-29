@@ -698,7 +698,7 @@ function syncSliderReadouts(activeInput) {
       if (dateSpan) {
         dateSpan.textContent = date50
           ? `50% by ${fmtMonthYear(date50)} (est.)`
-          : "50% of goal: n/a";
+          : "50% of adoption goal: n/a";
       }
     }
   }
@@ -798,7 +798,7 @@ function sliderCard(opts) {
   meta.className = "growth-slider-meta";
   const d50 = opts.date50
     ? `50% by ${fmtMonthYear(opts.date50)} (est.)`
-    : "50% of goal: n/a";
+    : "50% of adoption goal: n/a";
   meta.innerHTML = `<span class="date">${d50}</span>${opts.note ? " · " + opts.note : ""}`;
   wrap.appendChild(head);
   wrap.appendChild(input);
@@ -1353,7 +1353,7 @@ function renderChart() {
   const compact = narrow;
   const W = cssW > 0 ? Math.max(narrow ? 320 : 640, cssW) : (expanded ? (narrow ? 400 : 1400) : (narrow ? 400 : 1040));
   const H = expanded ? (narrow ? Math.max(400, Math.round(W * 0.92)) : 760) : (narrow ? Math.max(360, Math.round(W * 0.88)) : 460);
-  const m = compact ? { l: 48, r: 70, t: 28, b: 92 } : { l: 58, r: 96, t: 22, b: 78 };
+  const m = compact ? { l: 56, r: 70, t: 28, b: 92 } : { l: 66, r: 96, t: 22, b: 78 };
   const tickFont = compact ? 14 : 11;
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const yAxis = m.t + ih;
@@ -1446,7 +1446,7 @@ function renderChart() {
     const yTickY = p === 0 ? yOf(p) - 2 : yOf(p) + 4;
     add("text", { x: m.l - 8, y: yTickY, fill: th.axis, "font-size": tickFont, "text-anchor": "end" }).textContent = label;
   }
-  add("text", { x: 16, y: m.t + ih / 2, fill: th.axis, "font-size": 11, "text-anchor": "middle", transform: `rotate(-90 16 ${m.t + ih / 2})` }).textContent = "Share of saturation (K)";
+  add("text", { x: 14, y: m.t + ih / 2, fill: th.axis, "font-size": 11, "text-anchor": "middle", transform: `rotate(-90 14 ${m.t + ih / 2})` }).textContent = "Adoption (% of saturation)";
 
   const yLines = [
     { p: 0.025, label: "2.5%", kind: "subtle" },
@@ -1973,13 +1973,18 @@ function trioClass(na) {
   return "headline-num trio-num" + (na ? " na" : "");
 }
 
+function isNaGrowthText(text) {
+  const s = String(text || "").trim();
+  return !s || s === "n/a" || s.startsWith("growth n/a") || /^n\/a\b/i.test(s);
+}
+
 function setTrioGrowth(el, text) {
   if (!el) return;
-  const na = !text || text === "n/a";
+  const na = isNaGrowthText(text);
   el.className = trioClass(na);
   el.textContent = "";
-  if (na || text === "n/a" || text === "growth n/a" || String(text).startsWith("growth n/a")) {
-    el.textContent = (text && String(text).startsWith("growth n/a")) ? text : (text === "n/a" ? "growth n/a" : (text || "growth n/a"));
+  if (na) {
+    el.textContent = (text && String(text).startsWith("growth n/a")) ? text : (text === "n/a" || !text ? "growth n/a" : String(text));
     return;
   }
   const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
@@ -2011,8 +2016,8 @@ function applyToPanel(city) {
   const date50 = (c.N0 != null && d50) ? fmtMonthYear(d50) : null;
   const naReason = date50 ? "" : growthNaReason(c);
   const goalText = date50
-    ? `50% of goal by ${date50} (est.)`
-    : (naReason ? `50% of goal: n/a — ${naReason}` : "50% of goal: n/a");
+    ? `50% of adoption goal by ${date50} (est.)`
+    : (naReason ? `50% of adoption goal: n/a — ${naReason}` : "50% of adoption goal: n/a");
   if (typeof window.setGoal50Line === "function") {
     window.setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, hasLowSampleConfidence(c));
     window.setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, hasLowSampleConfidence(c));

@@ -765,11 +765,12 @@ function drawSCurve(host, city, opts) {
   if (!host) return;
   host.innerHTML = "";
   const mini = !!(opts && opts.mini);
-  const W = mini ? 360 : 520;
-  const H = mini ? 108 : 196;
+  const cssW = host.getBoundingClientRect().width;
+  const W = (opts && opts.width) || (cssW >= 160 ? Math.round(cssW) : (mini ? 360 : 520));
+  const H = mini ? Math.max(130, Math.round(W * 0.40)) : Math.max(150, Math.round(W * 0.48));
   const m = mini
-    ? { l: 28, r: 6, t: 8, b: 14 }
-    : { l: 38, r: 10, t: 16, b: 22 };
+    ? { l: 52, r: 8, t: 10, b: 16 }
+    : { l: 56, r: 10, t: 14, b: 22 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const tStart = new Date(2026, 5, 1);
   const tEnd = new Date(2033, 0, 1);
@@ -814,6 +815,34 @@ function drawSCurve(host, city, opts) {
     }
   }
 
+  const yFont = mini ? 8 : 9;
+  const yLabItems = SPARK_Y_MARKS.map((mk) => ({
+    mk,
+    y: yOf(mk.p) + 3 + (mk.dy || 0),
+  }));
+  yLabItems.sort((a, b) => a.y - b.y);
+  const yGap = yFont + 6;
+  const yTop = yFont + 1;
+  const yBot = H - 3;
+  let prevY = -Infinity;
+  for (const it of yLabItems) {
+    if (it.y < yTop) it.y = yTop;
+    if (it.y < prevY + yGap) it.y = prevY + yGap;
+    prevY = it.y;
+  }
+  if (yLabItems.length && yLabItems[yLabItems.length - 1].y > yBot) {
+    yLabItems[yLabItems.length - 1].y = yBot;
+    for (let i = yLabItems.length - 2; i >= 0; i--) {
+      const ceiling = yLabItems[i + 1].y - yGap;
+      if (yLabItems[i].y > ceiling) yLabItems[i].y = ceiling;
+    }
+    if (yLabItems[0].y < yTop) {
+      const n = yLabItems.length;
+      const span = Math.max(0, yBot - yTop);
+      for (let i = 0; i < n; i++) yLabItems[i].y = yTop + (n === 1 ? 0 : (span * i) / (n - 1));
+    }
+  }
+
   for (const mk of SPARK_Y_MARKS) {
     const y = yOf(mk.p);
     const isChasm = mk.kind === "chasm";
@@ -828,14 +857,19 @@ function drawSCurve(host, city, opts) {
       });
       svg.appendChild(line);
     }
+  }
+  for (const it of yLabItems) {
+    const mk = it.mk;
+    const isChasm = mk.kind === "chasm";
+    const isFifty = mk.kind === "fifty";
     const tip = goal != null
       ? `${mk.title} · ${fmtInt(Math.round(goal * mk.p))} robotaxis`
       : mk.title;
     const lab = svgEl("text", {
-      x: m.l - 3,
-      y: y + 3 + (mk.dy || 0),
+      x: m.l - 4,
+      y: it.y,
       fill: isChasm ? "#E6B84A" : isFifty ? themeColor("--chart-fifty", "#c5cad1") : themeColor("--chart-axis", "#8b949e"),
-      "font-size": mini ? 7 : 8,
+      "font-size": yFont,
       "text-anchor": "end",
       "font-weight": isChasm || isFifty ? 650 : 400,
     });
@@ -843,6 +877,20 @@ function drawSCurve(host, city, opts) {
     lab.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "title")).textContent = tip;
     svg.appendChild(lab);
   }
+
+  const axisTitleX = mini ? 10 : 11;
+  const axisTitleY = m.t + ih / 2;
+  const axisTitle = svgEl("text", {
+    x: axisTitleX,
+    y: axisTitleY,
+    fill: themeColor("--chart-axis", "#6b7380"),
+    "font-size": mini ? 8 : 9,
+    "font-weight": 650,
+    "text-anchor": "middle",
+    transform: `rotate(-90 ${axisTitleX} ${axisTitleY})`,
+  });
+  axisTitle.textContent = "Adoption (%)";
+  svg.appendChild(axisTitle);
 
   const yAxis = m.t + ih;
   const axisLabelY = yAxis + 11;
@@ -984,7 +1032,25 @@ function renderStageCounts(city) {
   }
 }
 
+function bindSparkResize() {
+  if (bindSparkResize._bound || typeof ResizeObserver !== "function") return;
+  bindSparkResize._bound = true;
+  let timer = 0;
+  const ro = new ResizeObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const city = state.cities && state.cities.find((c) => c.slug === state.selected);
+      if (city) renderSatSpark(city);
+    }, 50);
+  });
+  for (const id of ["sat-spark", "sat-info-spark", "full-sat-spark"]) {
+    const el = document.getElementById(id);
+    if (el) ro.observe(el);
+  }
+}
+
 function renderSatSpark(city) {
+  bindSparkResize();
   const host = document.getElementById("sat-spark");
   const mini = document.getElementById("sat-info-spark");
   const fullSpark = document.getElementById("full-sat-spark");
@@ -1331,13 +1397,18 @@ function trioClass(na) {
   return "headline-num trio-num" + (na ? " na" : "");
 }
 
+function isNaGrowthText(text) {
+  const s = String(text || "").trim();
+  return !s || s === "n/a" || s.startsWith("growth n/a") || /^n\/a\b/i.test(s);
+}
+
 function setTrioGrowth(el, text) {
   if (!el) return;
-  const na = !text || text === "n/a";
+  const na = isNaGrowthText(text);
   el.className = trioClass(na);
   el.textContent = "";
-  if (na || text === "n/a" || text === "growth n/a" || String(text).startsWith("growth n/a")) {
-    el.textContent = (text && String(text).startsWith("growth n/a")) ? text : (text === "n/a" ? "growth n/a" : (text || "growth n/a"));
+  if (na) {
+    el.textContent = (text && String(text).startsWith("growth n/a")) ? text : (text === "n/a" || !text ? "growth n/a" : String(text));
     return;
   }
   const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
@@ -1357,6 +1428,22 @@ function setTrioGrowth(el, text) {
     flag.textContent = extra;
     el.appendChild(flag);
   }
+}
+
+function setTrioWeek(el, wk) {
+  if (!el) return;
+  const na = wk == null;
+  el.className = trioClass(na);
+  el.textContent = "";
+  if (na) {
+    el.textContent = "n/a";
+    return;
+  }
+  el.appendChild(document.createTextNode(String(wk)));
+  const unit = document.createElement("span");
+  unit.className = "trio-unit";
+  unit.textContent = "wk";
+  el.appendChild(unit);
 }
 
 function weekSinceSpotted(city) {
@@ -1667,9 +1754,7 @@ function renderCityCard(city) {
   setCardText("full-panel-title", city.title);
 
   const wk = weekSinceSpotted(city);
-  const weekText = wk == null ? "n/a" : `${wk} wk`;
-  const weekClass = trioClass(wk == null);
-  for (const id of ["stat-week", "full-stat-week"]) setCardText(id, weekText, weekClass);
+  for (const id of ["stat-week", "full-stat-week"]) setTrioWeek(document.getElementById(id), wk);
 
   renderRankLine(city);
   const parsed = parseRankLabel(city.rank_label);
@@ -1892,10 +1977,10 @@ function setGoal50Line(el, dateLabel, naReason, lowConf) {
   el.textContent = "";
   if (!ok) {
     /* Bay Area and other true n/a cases stay n/a; a short sample still shows the date. */
-    el.textContent = naReason ? `50% of goal: n/a — ${naReason}` : "50% of goal: n/a";
+    el.textContent = naReason ? `50% of adoption goal: n/a — ${naReason}` : "50% of adoption goal: n/a";
     return;
   }
-  el.append("50% of goal by ");
+  el.append("50% of adoption goal by ");
   const span = document.createElement("span");
   span.className = "goal-50-when";
   span.textContent = `${dateLabel} (est.)`;

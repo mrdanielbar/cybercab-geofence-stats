@@ -68,12 +68,14 @@
               <div id="map-place-labels" class="map-place-labels" aria-hidden="true"></div>
               <button type="button" class="map-expand-btn" id="btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
             </div>
+          </div>
+        </div>
+        <div class="map-info-row">
             <button type="button" class="sat-info-btn map-info-btn" id="btn-map-info" aria-expanded="false" aria-controls="map-info-pop" aria-label="About the map heat">i</button>
             <div class="sat-info-pop" id="map-info-pop" hidden>
               <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
               <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
             </div>
-          </div>
         </div>
         <p class="card-caption">
           <button type="button" class="expand-card-btn" id="btn-expand-card">Expand card</button>
@@ -125,14 +127,6 @@
                 </div></span>
               </div>
               <div id="stat-pct-goal" class="headline-num trio-num">—</div>
-              <div class="trio-stage">
-                <span class="label-with-info"><span class="sat-stage-label" id="sat-spark-stage"></span>
-                <button type="button" class="sat-info-btn" id="btn-sat-info" aria-expanded="false" aria-controls="sat-info-pop" aria-label="About adoption stages">i</button>
-                <div class="sat-info-pop" id="sat-info-pop" hidden>
-                  <p>Stage from Geoffrey Moore’s Crossing the Chasm (1991) adoption model.</p>
-                  <a href="#growth-explainers" id="moore-link">Full Moore explainer →</a>
-                </div></span>
-              </div>
             </div>
             <div class="trio-col" id="trio-growth">
               <div class="trio-label">
@@ -146,11 +140,19 @@
               <div id="stat-growth" class="headline-num trio-num">—</div>
               <p class="data-confidence-flag" id="data-flag" hidden></p>
             </div>
+              <div class="trio-stage trio-stage-row">
+                <span class="label-with-info"><span class="sat-stage-label" id="sat-spark-stage"></span>
+                <button type="button" class="sat-info-btn" id="btn-sat-info" aria-expanded="false" aria-controls="sat-info-pop" aria-label="About adoption stages">i</button>
+                <div class="sat-info-pop" id="sat-info-pop" hidden>
+                  <p>Stage from Geoffrey Moore’s Crossing the Chasm (1991) adoption model.</p>
+                  <a href="#growth-explainers" id="moore-link">Full Moore explainer →</a>
+                </div></span>
+              </div>
           </div>
           <div class="sat-spark-wrap">
             <div id="sat-spark" class="sat-spark" role="img" aria-label="Estimated adoption S-curve"></div>
           </div>
-          <p class="goal-50" id="stat-50-line">50% of goal by Jul 2027 (est.)</p>
+          <p class="goal-50" id="stat-50-line">50% of adoption goal by Jul 2027 (est.)</p>
         </div>
 
         <div class="card-sec card-sec-fleet">
@@ -167,12 +169,10 @@
             </div>
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
-                <span class="per100k-label">Douma sat index</span>
-                <span id="stat-per100k-current" class="per100k-num">—</span>
-                <span class="per100k-den"> / </span>
-                <span id="stat-per100k-goal" class="per100k-num per100k-goal">400</span>
-                <span class="per100k-den"> per 100k people</span>
-                <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button>
+                <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
+                <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button></span>
+                <span class="per100k-nums"><span id="stat-per100k-current" class="per100k-num">—</span><span class="per100k-den"> / </span><span id="stat-per100k-goal" class="per100k-num per100k-goal">400</span></span>
+                <span class="per100k-den per100k-unit">per 100k people</span>
                 <div class="sat-info-pop" id="per100k-info-pop" hidden>
                   <p class="douma-pop-heading">Douma Sat index</p>
                   <ul class="douma-points">
@@ -214,12 +214,14 @@
                 <div id="full-map-place-labels" class="map-place-labels" aria-hidden="true"></div>
                 <button type="button" class="map-expand-btn" id="full-btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
               </div>
+            </div>
+          </div>
+          <div class="map-info-row">
               <button type="button" class="sat-info-btn map-info-btn" id="full-btn-map-info" aria-expanded="false" aria-controls="full-map-info-pop" aria-label="About the map heat">i</button>
               <div class="sat-info-pop" id="full-map-info-pop" hidden>
                 <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
                 <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
               </div>
-            </div>
           </div>
         </div>
         <aside class="panel" aria-label="Full geofence card">
@@ -268,14 +270,6 @@
                 </div></span>
             </div>
               <div id="full-stat-pct-goal" class="headline-num trio-num">—</div>
-              <div class="trio-stage">
-              <span class="label-with-info"><span class="sat-stage-label" id="full-sat-stage"></span>
-                <button type="button" class="sat-info-btn" id="full-btn-sat-info" aria-expanded="false" aria-controls="full-sat-info-pop" aria-label="About adoption stages">i</button>
-                <div class="sat-info-pop" id="full-sat-info-pop" hidden>
-              <p>Stage from Geoffrey Moore’s Crossing the Chasm (1991) adoption model.</p>
-              <a href="#growth-explainers" id="full-moore-link">Full Moore explainer →</a>
-                </div></span>
-            </div>
             </div>
             <div class="trio-col">
               <div class="trio-label">
@@ -289,12 +283,20 @@
               <div id="full-stat-growth" class="headline-num trio-num">—</div>
               <p class="data-confidence-flag" id="full-data-flag" hidden></p>
             </div>
+              <div class="trio-stage trio-stage-row">
+              <span class="label-with-info"><span class="sat-stage-label" id="full-sat-stage"></span>
+                <button type="button" class="sat-info-btn" id="full-btn-sat-info" aria-expanded="false" aria-controls="full-sat-info-pop" aria-label="About adoption stages">i</button>
+                <div class="sat-info-pop" id="full-sat-info-pop" hidden>
+              <p>Stage from Geoffrey Moore’s Crossing the Chasm (1991) adoption model.</p>
+              <a href="#growth-explainers" id="full-moore-link">Full Moore explainer →</a>
+                </div></span>
+            </div>
           </div>
 
           <div class="sat-spark-wrap">
             <div id="full-sat-spark" class="sat-spark" role="img" aria-label="Estimated adoption S-curve"></div>
           </div>
-          <p class="goal-50" id="full-stat-50-line">50% of goal by Jul 2027 (est.)</p>
+          <p class="goal-50" id="full-stat-50-line">50% of adoption goal by Jul 2027 (est.)</p>
           </div>
 
           <div class="card-sec card-sec-fleet">
@@ -311,12 +313,10 @@
             </div>
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
-                <span class="per100k-label">Douma sat index</span>
-                <span id="full-stat-per100k-current" class="per100k-num">—</span>
-                <span class="per100k-den"> / </span>
-                <span id="full-stat-per100k-goal" class="per100k-num per100k-goal">400</span>
-                <span class="per100k-den"> per 100k people</span>
-                <button type="button" class="sat-info-btn" id="full-btn-per100k-info" aria-expanded="false" aria-controls="full-per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button>
+                <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
+                <button type="button" class="sat-info-btn" id="full-btn-per100k-info" aria-expanded="false" aria-controls="full-per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button></span>
+                <span class="per100k-nums"><span id="full-stat-per100k-current" class="per100k-num">—</span><span class="per100k-den"> / </span><span id="full-stat-per100k-goal" class="per100k-num per100k-goal">400</span></span>
+                <span class="per100k-den per100k-unit">per 100k people</span>
                 <div class="sat-info-pop" id="full-per100k-info-pop" hidden>
                 <p class="douma-pop-heading">Douma Sat index</p>
               <ul class="douma-points">

@@ -917,7 +917,7 @@ def draw_card(fig, rect, row):
     y_date, y_gr, y_src = 0.464, 0.430, 0.396
     if date_50 and date_50 != "reached":
         t_date = ax.text(
-            x, y_date, f"50% of goal by {date_50}",
+            x, y_date, f"50% of adoption goal by {date_50}",
             fontsize=16, fontweight="bold", color="white", va="top", ha="left",
         )
         ax.figure.canvas.draw()
@@ -925,9 +925,9 @@ def draw_card(fig, rect, row):
         x1 = ax.transData.inverted().transform((bb.x1, bb.y0))[0]
         ax.text(x1 + 0.012, y_date, "(est.)", fontsize=8, color="#c8c8c8", va="top", ha="left")
     elif date_50 == "reached":
-        ax.text(x, y_date, "50% of goal: reached", fontsize=16, fontweight="bold", color="white", va="top", ha="left")
+        ax.text(x, y_date, "50% of adoption goal: reached", fontsize=16, fontweight="bold", color="white", va="top", ha="left")
     else:
-        ax.text(x, y_date, "50% of goal: n/a", fontsize=16, fontweight="bold", color="white", va="top", ha="left")
+        ax.text(x, y_date, "50% of adoption goal: n/a", fontsize=16, fontweight="bold", color="white", va="top", ha="left")
 
     ax.text(x, y_gr, "Weekly fleet growth", fontsize=9, color="#d8d8d8", va="top", ha="left")
     if weekly is not None:

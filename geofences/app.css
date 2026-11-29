@@ -343,8 +343,6 @@ button:disabled { opacity: 0.55; cursor: default; }
   z-index: 80;
 }
 .card-map { position: relative; }
-.card-map > .map-info-btn { top: 10px; right: 10px; }
-.card-map > .sat-info-pop { z-index: 20; }
 .us-map-block > .sat-info-pop {
   /* clamped in JS to the viewport */
   z-index: 20;
@@ -352,10 +350,10 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 .stage {
   display: grid;
-  /* Desktop: stats LEFT, map RIGHT. */
-  grid-template-columns: minmax(240px, 0.58fr) minmax(0, 1.95fr);
+  /* Desktop: stats LEFT (~38%), map RIGHT (~62%). Map stays uncropped. */
+  grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr);
   gap: 20px;
-  align-items: stretch;
+  align-items: start;
 }
 .stage > .panel { grid-column: 1; grid-row: 1; min-width: 0; }
 .stage > .card-pane { grid-column: 2; grid-row: 1; min-width: 0; }
@@ -368,15 +366,29 @@ button:disabled { opacity: 0.55; cursor: default; }
   flex-direction: column;
   position: relative;
 }
-.map-info-btn {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+.map-info-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 0;
+  min-height: 1.4rem;
+  overflow: visible;
   z-index: 6;
 }
-.card-map { position: relative; }
-.card-map > .map-info-btn { top: 10px; right: 10px; }
-.card-map > .sat-info-pop { z-index: 20; }
+.map-info-btn {
+  position: relative;
+  top: auto;
+  right: auto;
+  z-index: 6;
+}
+.map-info-row > .sat-info-pop {
+  z-index: 20;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  top: calc(100% + 8px);
+}
 .card-pane > .sat-info-pop {
   left: auto;
   right: 8px;
@@ -498,11 +510,12 @@ button:disabled { opacity: 0.55; cursor: default; }
 .panel-top { margin: 0 0 8px; position: relative; }
 .panel-title-row {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 4px;
 }
-.panel-title-row h2 { margin: 0; flex: 1 1 auto; min-width: 0; }
+.panel-title-row h2 { margin: 0; flex: 0 0 auto; width: 100%; min-width: 0; }
 .panel-title-row .week-line {
   margin: 0;
   flex: 0 0 auto;
@@ -1130,11 +1143,40 @@ footer.fine {
 #douma-info-pop { min-width: 16rem; max-width: 320px; }
 #douma-info-pop .sat-detail { border-top: 0; margin-top: 8px; padding-top: 8px; }
 
-.metric-per100k { align-items: baseline; }
+.metric-per100k { align-items: flex-start; width: 100%; }
+.metric-per100k > .label-with-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  width: 100%;
+}
+.per100k-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 100%;
+}
 .per100k-label {
   color: var(--muted);
   font-size: 0.85rem;
-  margin-right: 4px;
+  margin-right: 0;
+  flex: 0 1 auto;
+}
+.per100k-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0;
+  min-width: 0;
+}
+.per100k-unit {
+  display: block;
+  flex: 1 1 100%;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin: 2px 0 0;
+  line-height: 1.25;
 }
 .per100k-num {
   font-size: 1.885rem; /* 1.3× the previous 1.45rem */
@@ -1220,7 +1262,13 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   letter-spacing: -0.02em;
   margin-top: 2px;
 }
-.other-fleets-value.na { color: var(--dim); font-weight: 550; }
+.other-fleets-value.na {
+  color: var(--dim);
+  font-weight: 550;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
 
 .full-card-view { margin: 4px 0 24px; }
 .full-back {
@@ -1245,7 +1293,7 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   display: grid;
   grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.25fr);
   gap: 24px;
-  align-items: stretch;
+  align-items: start;
 }
 .full-stage > .panel {
   grid-column: 1;
@@ -1260,7 +1308,8 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 .full-card-view .card-pane {
   width: 100%;
   height: auto;
-  min-height: 100%;
+  min-height: 0;
+  align-self: start;
   display: flex;
   flex-direction: column;
   background: var(--card-crop-bg);
@@ -1413,7 +1462,27 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
-.stat-trio .trio-num.na { color: var(--dim); font-weight: 600; }
+.stat-trio .trio-num.na,
+.stat-trio #stat-week.na,
+.stat-trio #stat-pct-goal.na,
+.stat-trio #stat-growth.na,
+.stat-trio #full-stat-week.na,
+.stat-trio #full-stat-pct-goal.na,
+.stat-trio #full-stat-growth.na,
+.trio-num.na {
+  color: var(--dim);
+  font-weight: 550;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  line-height: 1.3;
+  white-space: normal;
+}
+.stage:not(.full-stage) .stat-trio .trio-num:not(.na),
+.stage:not(.full-stage) .stat-trio #stat-week:not(.na),
+.stage:not(.full-stage) .stat-trio #stat-pct-goal:not(.na),
+.stage:not(.full-stage) .stat-trio #stat-growth:not(.na) {
+  font-size: 1.65rem;
+}
 .trio-flag {
   display: block;
   font-size: 0.68rem;
@@ -1432,11 +1501,13 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   overflow: visible;
 }
 .trio-unit {
-  font-size: 0.48em;
+  display: block;
+  font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0;
   color: var(--muted);
-  margin-left: 0.08em;
+  margin: 3px 0 0;
+  line-height: 1;
 }
 .trio-stage {
   display: block;
@@ -1444,6 +1515,15 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   margin-top: 8px;
   min-height: 1.3em;
   position: relative;
+}
+.trio-stage-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  min-height: 1.3em;
+  overflow: visible;
 }
 .trio-stage .sat-stage-label { font-size: 0.88rem; font-weight: 650; }
 .trio-col,
@@ -1495,9 +1575,9 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   text-align: left;
   z-index: 20;
 }
-.rank-line { position: relative; margin: 0; display: flex; align-items: baseline; gap: 6px; flex: 0 0 auto; }
+.rank-line { position: relative; margin: 0; display: flex; align-items: baseline; gap: 6px; flex: 0 0 auto; width: 100%; }
 .panel { overflow: visible; }
-.panel-title-row { align-items: baseline; }
+.panel-title-row { align-items: flex-start; }
 .douma-pop-heading {
   margin: 0 0 8px;
   font-size: 0.95rem;
@@ -1519,13 +1599,13 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 .fence-more[open] > summary::after { content: " ▴"; }
 .fence-more > summary:hover { color: var(--ink); }
 @media (max-width: 800px) {
-  .stat-trio .trio-num,
-  .stat-trio #stat-week,
-  .stat-trio #stat-pct-goal,
-  .stat-trio #stat-growth,
-  .stat-trio #full-stat-week,
-  .stat-trio #full-stat-pct-goal,
-  .stat-trio #full-stat-growth { font-size: 1.55rem; }
+  .stat-trio .trio-num:not(.na),
+  .stat-trio #stat-week:not(.na),
+  .stat-trio #stat-pct-goal:not(.na),
+  .stat-trio #stat-growth:not(.na),
+  .stat-trio #full-stat-week:not(.na),
+  .stat-trio #full-stat-pct-goal:not(.na),
+  .stat-trio #full-stat-growth:not(.na) { font-size: 1.55rem; }
   .trio-label { font-size: 0.7rem; }
   .stat-trio { gap: 6px 6px; padding-right: 22px; }
 }
@@ -1676,7 +1756,7 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 .growth-explainers > .full-section,
 #history-table.full-section { margin: 0; }
 #growth > .growth-sliders { margin: 0; }
-.trio-num.na { white-space: normal; line-height: 1.25; font-size: 1.15rem; }
+/* n/a trio text: small and muted (see .trio-num.na above). */
 
 .metric-vmt { padding-right: 8px; }
 .data-confidence-flag {
@@ -1750,8 +1830,8 @@ body.map-expand-open .wrap > :not(header.top):not(#map-expand-view):not(footer) 
 
 .map-expand-btn {
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 10px;
+  left: 10px;
   z-index: 20;
   display: inline-flex;
   align-items: center;
@@ -1884,4 +1964,17 @@ html[data-theme="light"] .map-expand-btn {
 @media (max-width: 800px) {
   .douma-bar-scale { min-height: 4.4rem; }
   .douma-bar-mark { font-size: 0.78rem; }
+}
+
+
+.other-fleets .na,
+.other-fleets dd.na,
+#stat-other.na,
+#full-stat-other.na,
+.metric .na {
+  font-size: 0.78rem;
+  font-weight: 550;
+  color: var(--dim);
+  letter-spacing: 0;
+  line-height: 1.3;
 }
