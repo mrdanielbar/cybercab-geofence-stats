@@ -324,10 +324,9 @@ function renderPanel() {
   }
   setStat("stat-50", city.projected_50pct_date ?? "n/a", !city.projected_50pct_date);
 
-  const title = (state.data && state.data.douma_block_title) || "Fleet build via James Douma's Chicago model";
-  const expl = (state.data && state.data.douma_explainer) || "(1 robotaxi per ~250 people = saturation/equilibrium)";
-  $("#douma-title").textContent = title;
-  $("#douma-explainer").textContent = expl;
+  const expl = (state.data && state.data.douma_explainer) || "James Douma's Chicago model: 1 robotaxi per ~250 people = saturation/equilibrium";
+  const sub = $("#douma-explainer");
+  if (sub) sub.textContent = expl;
 }
 
 function setStat(id, text, muted, note) {
@@ -472,6 +471,13 @@ async function init() {
   const data = await loadJSON("data/cards.json");
   state.data = data;
   state.cities = data.cities.filter((c) => c.in_picker !== false);
+  state.cities.sort((a, b) => {
+    const av = a.pct_of_goal, bv = b.pct_of_goal;
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    return bv - av;
+  });
   const [outline, ...feats] = await Promise.all([
     loadJSON("data/us-outline.geojson"),
     ...state.cities.map((c) => loadJSON(c.geojson)),

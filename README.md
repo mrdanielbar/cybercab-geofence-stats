@@ -32,7 +32,7 @@ The map uses the current Austin geofence, dated **9 Nov 2026** (443 sq mi, 9.01 
 
 Open the **[geofence explorer](geofences/)** (also served on GitHub Pages at `/geofences/`). Paste a US address to test whether it sits inside a current geofence, use the optional browser location button, or pick a city from the US mini-map and chips. The 18 Oct Austin outline is not in the picker.
 
-The panel headline is Douma **% of goal**, with a progress bar and a 50% tick, then Geofence VMT as a percentage of local traffic. Robotaxis per 100k, the projected 50% date, weekly fleet growth, and the saturation line sit below. Austin weekly growth is **3.7%/week (est.)**, from the 31 Oct–28 Nov Tracker counts (674→778); other cities are pending. Address lookups use the public Nominatim API and are not stored. Geocoding © OpenStreetMap. The [S-curve model](scurve/) has the base-case chart and table.
+The panel headline is **Robotaxi saturation percentage** (current robotaxis ÷ residents/250), with a progress bar and a 50% tick, then Geofence VMT as a percentage of local traffic. Robotaxis per 100k, the projected 50% date, and weekly fleet growth sit below. Austin weekly growth is **3.7%/week (est.)**, from the 31 Oct–28 Nov Tracker counts (674→778); other cities are pending. Address lookups use the public Nominatim API and are not stored. Geocoding © OpenStreetMap. The [S-curve model](scurve/) has the base-case chart and table.
 
 ## Austin card metrics
 
@@ -82,20 +82,20 @@ v4.11 cards for every current service area live in [`geofences/`](geofences/), n
 
 A city is named in a card title when it is a major incorporated place (Vintage 2025 population ≥ 50,000) with more than 10% of the city’s population **and** at least 10,000 residents inside the geofence. Ranks are of the incorporated city, not of the geofence population. Combined stats are for the whole geofence. The Bay Area has no Robotaxi Tracker fleet count, so its robotaxi figures are n/a.
 
-Robotaxi counts (est.) are from [Robotaxi Tracker](https://robotaxitracker.com/), 28 Nov 2026. On the v4.11 cards and in the table below, the Douma goal (est.) is 1 robotaxi per 240 residents, chosen from James Douma’s public Chicago model of about 10,000 cars for about 2.7 million people. The live explorer uses **1 per 250** as the saturation goal and shows % of that goal, plus base-case 50% and 90% dates from the [S-curve model](scurve/).
+Robotaxi counts (est.) are from [Robotaxi Tracker](https://robotaxitracker.com/), 28 Nov 2026. On the v4.11 cards and in the table below, the Douma goal (est.) is 1 robotaxi per 240 residents, chosen from James Douma’s public Chicago model of about 10,000 cars for about 2.7 million people. The live explorer uses **1 per 250** as the saturation goal and shows **Robotaxi saturation percentage**, plus base-case 50% and 90% dates from the [S-curve model](scurve/). Cities in the picker and in the table below are ordered by that percentage, highest first (Bay Area n/a last).
 
-| City | Fence date | Area (sq mi) | Road mi | Annual VMT | VMT % US | Pop % US | Rank | Residents | Robotaxis (est.) | Douma goal | % of goal |
+| City | Fence date | Area (sq mi) | Road mi | Annual VMT | VMT % US | Pop % US | Rank | Residents | Robotaxis (est.) | Douma goal | Robotaxi saturation percentage |
 |---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|
 | [Austin](geofences/austin-2026-11-09-geofence-v4.11.png) | 9 Nov 2026 | 443 | 3,850 | 9.01 B | 0.271% | 0.298% | #12 | 988,628 | 778 | 4,119 | 18.9% |
 | [Austin (18 Oct)](geofences/austin-geofence-v4.11.png) | 18 Oct 2026 | 264 | 2,906 | 7.71 B | 0.232% | 0.241% | #12 | 797,486 | 778 | 3,323 | 23.4% |
-| [San Francisco Bay Area](geofences/bay-area-geofence-v4.11.png) | 20 Apr 2026 | 1,096 | 9,990 | 28.42 B | 0.857% | 1.465% | #13 San Jose / #17 San Francisco / #45 Oakland +16 | 4,854,625 | n/a | 20,228 | n/a |
 | [Dallas / Richardson](geofences/dallas-geofence-v4.11.png) | 25 Nov 2026 | 150 | 2,534 | 7.84 B | 0.236% | 0.215% | #9 Dallas / #260 Richardson | 713,445 | 252 | 2,973 | 8.5% |
-| [Fort Worth](geofences/fort-worth-geofence-v4.11.png) | 2 Nov 2026 | 145 | 2,324 | 5.45 B | 0.164% | 0.138% | #10 | 457,281 | 43 | 1,905 | 2.3% |
-| [Houston](geofences/houston-geofence-v4.11.png) | 26 Oct 2026 | 257 | 4,119 | 12.55 B | 0.378% | 0.378% | #4 | 1,252,013 | 163 | 5,217 | 3.1% |
-| [Miami](geofences/miami-geofence-v4.11.png) | 16 Nov 2026 | 59 | 1,105 | 4.21 B | 0.127% | 0.160% | #41 | 530,186 | 17 | 2,209 | 0.8% |
-| [Orlando](geofences/orlando-geofence-v4.11.png) | 27 Jul 2026 | 26 | 196 | 0.82 B | 0.025% | 0.027% | #58 | 90,268 | 13 | 376 | 3.5% |
-| [San Antonio](geofences/san-antonio-geofence-v4.11.png) | 9 Nov 2026 | 274 | 4,116 | 10.26 B | 0.309% | 0.314% | #7 | 1,039,289 | 64 | 4,330 | 1.5% |
 | [Tampa](geofences/tampa-geofence-v4.11.png) | 27 Jul 2026 | 24 | 503 | 1.40 B | 0.042% | 0.032% | #49 | 107,585 | 26 | 448 | 5.8% |
+| [Orlando](geofences/orlando-geofence-v4.11.png) | 27 Jul 2026 | 26 | 196 | 0.82 B | 0.025% | 0.027% | #58 | 90,268 | 13 | 376 | 3.5% |
+| [Houston](geofences/houston-geofence-v4.11.png) | 26 Oct 2026 | 257 | 4,119 | 12.55 B | 0.378% | 0.378% | #4 | 1,252,013 | 163 | 5,217 | 3.1% |
+| [Fort Worth](geofences/fort-worth-geofence-v4.11.png) | 2 Nov 2026 | 145 | 2,324 | 5.45 B | 0.164% | 0.138% | #10 | 457,281 | 43 | 1,905 | 2.3% |
+| [San Antonio](geofences/san-antonio-geofence-v4.11.png) | 9 Nov 2026 | 274 | 4,116 | 10.26 B | 0.309% | 0.314% | #7 | 1,039,289 | 64 | 4,330 | 1.5% |
+| [Miami](geofences/miami-geofence-v4.11.png) | 16 Nov 2026 | 59 | 1,105 | 4.21 B | 0.127% | 0.160% | #41 | 530,186 | 17 | 2,209 | 0.8% |
+| [San Francisco Bay Area](geofences/bay-area-geofence-v4.11.png) | 20 Apr 2026 | 1,096 | 9,990 | 28.42 B | 0.857% | 1.465% | #13 San Jose / #17 San Francisco / #45 Oakland +16 | 4,854,625 | n/a | 20,228 | n/a |
 
 ## Estimated or placeholder
 
