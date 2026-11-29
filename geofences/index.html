@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cybercab Geofence Stats</title>
-  <meta name="description" content="Compare Tesla Robotaxi geofences and fleet build toward a Douma saturation goal.">
+  <title>Tesla Robotaxi adoption modeling</title>
+  <meta name="description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="growth.css">
   <script>
@@ -26,7 +26,7 @@
 <body>
   <div class="wrap">
     <header class="top">
-      <h1>Cybercab Geofence Stats</h1>
+      <h1>Tesla Robotaxi adoption modeling</h1>
       <div class="header-tools">
         <div class="links">
           <a href="../scurve/">S-curve model</a>
@@ -41,7 +41,7 @@
         </label>
       </div>
     </header>
-    <p class="lede">Pick a city to compare fleet build toward a Douma saturation goal. Figures are estimates. The heat on each card is ordinary traffic, not Tesla miles.</p>
+    <p class="lede">Pick cities to compare how each robotaxi fleet is growing toward a rough saturation goal (est.). Figures are estimates. The heat on each card is ordinary traffic, not Tesla miles.</p>
     <div id="status" class="status" role="status" aria-live="polite"></div>
 
     <div id="chips" class="chips" role="list" aria-label="Geofence picker"></div>
@@ -64,12 +64,12 @@
           <div class="panel-title-row">
             <h2 id="panel-title">Austin</h2>
             <div class="rank-line" id="rank-line">
-              <span class="rank-ordinal" id="stat-rank">#12</span>
+              <span class="label-with-info label-with-info-start"><span class="rank-ordinal" id="stat-rank">#12</span>
               <span class="rank-explainer" id="rank-explainer">largest US city</span>
               <button type="button" class="sat-info-btn" id="btn-rank-info" aria-expanded="false" aria-controls="rank-info-pop" aria-label="About the city rank">i</button>
               <div class="sat-info-pop" id="rank-info-pop" hidden>
                 <p id="rank-info-text"></p>
-              </div>
+              </div></span>
             </div>
           </div>
         </div>
@@ -77,38 +77,29 @@
         <div class="stat-trio">
           <div class="trio-col" id="trio-week">
             <div class="trio-label">
-              Week
+              <span class="label-with-info">Week
               <button type="button" class="sat-info-btn" id="btn-week-info" aria-expanded="false" aria-controls="week-info-pop" aria-label="About the week count">i</button>
               <div class="sat-info-pop" id="week-info-pop" hidden>
                 <p>Weeks since the first published in-service count for this geofence.</p>
                 <p class="source-line">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
-              </div>
+              </div></span>
             </div>
-            <div id="stat-week" class="headline-num">—</div>
+            <div id="stat-week" class="headline-num trio-num">—</div>
           </div>
           <div class="trio-col" id="trio-sat">
             <div class="trio-label">
-              Market saturation
+              <span class="label-with-info">Market saturation
               <button type="button" class="sat-info-btn" id="btn-douma-info" aria-expanded="false" aria-controls="douma-info-pop" aria-label="About the Douma saturation model">i</button>
               <div class="sat-info-pop" id="douma-info-pop" hidden>
-              <p>1 robotaxi per ~250 people is saturation.</p>
-              <p><a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">James Douma on the Chicago model (YouTube)</a></p>
-              <p class="sat-detail-note" id="stat-50-date">50% saturation by Jul 2027 (est.)</p>
-              <div id="sat-detail" class="sat-detail">
-                <dl class="sat-detail-stats">
-                  <div class="stat"><dt>Current robotaxis</dt><dd id="detail-robotaxis">—</dd></div>
-                  <div class="stat"><dt>Douma goal (1 per 250 residents)</dt><dd id="detail-goal">—</dd></div>
-                  <div class="stat"><dt>Residents in fence</dt><dd id="detail-residents">—</dd></div>
-                  <div class="stat"><dt>50% saturation</dt><dd id="detail-50">—</dd></div>
-                  <div class="stat"><dt>90% saturation</dt><dd id="detail-90">—</dd></div>
-                </dl>
-                <p class="source-line">Source: James Douma</p>
-              </div>
-              </div>
+
+              <p>The saturation goal is 1 robotaxi per 250 people in the geofence.</p>
+              <p>Estimated from James Douma’s Chicago ride-share model: about 10,005 cars, taken as 1 per 250 people, then scaled to this fence’s residents.</p>
+              <p class="disclaimer">Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>). Not affiliated with, sponsored or endorsed by James Douma. <strong>Very rough estimates.</strong></p>
+              </div></span>
             </div>
-            <div id="stat-pct-goal" class="headline-num">—</div>
+            <div id="stat-pct-goal" class="headline-num trio-num">—</div>
             <div class="trio-stage">
-              <span class="sat-stage-label" id="sat-spark-stage"></span>
+              <span class="label-with-info"><span class="sat-stage-label" id="sat-spark-stage"></span>
               <button type="button" class="sat-info-btn" id="btn-sat-info" aria-expanded="false" aria-controls="sat-info-pop" aria-label="About adoption stages">i</button>
               <div class="sat-info-pop" id="sat-info-pop" hidden>
               <div id="sat-info-spark" class="sat-info-spark" role="img" aria-label="Mini adoption S-curve"></div>
@@ -116,19 +107,19 @@
               <ul class="sat-info-counts" id="sat-info-counts"></ul>
               <p class="source-line">Source: Geoffrey Moore, 1991</p>
               <a href="#growth-explainers" id="stage-explainer-link">Full Moore explainer →</a>
-              </div>
+              </div></span>
             </div>
           </div>
           <div class="trio-col" id="trio-growth">
             <div class="trio-label">
-              Growth rate
+              <span class="label-with-info">Growth rate
               <button type="button" class="sat-info-btn" id="btn-growth-info" aria-expanded="false" aria-controls="growth-info-pop" aria-label="About weekly fleet growth">i</button>
               <div class="sat-info-pop" id="growth-info-pop" hidden>
                 <p id="growth-info-text"></p>
                 <p class="source-line" id="growth-info-source">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
-              </div>
+              </div></span>
             </div>
-            <div id="stat-growth" class="headline-num">—</div>
+            <div id="stat-growth" class="headline-num trio-num">—</div>
           </div>
         </div>
 
@@ -138,17 +129,21 @@
         <p class="goal-50" id="stat-50-line">50% of goal by Jul 2027 (est.)</p>
 
         <div class="panel-metrics">
-          <div class="metric"><span id="stat-robotaxis">—</span> robotaxis <span id="stat-robotaxis-date" class="count-date"></span></div>
-          <div class="metric metric-muted">VMT <span id="stat-vmt">—</span></div>
+          <div class="metric metric-taxi-row">
+            <span class="taxi-count"><span id="stat-robotaxis">—</span> robotaxis <span id="stat-robotaxis-date" class="count-date"></span></span>
+            <span class="metric-vmt"><span id="stat-vmt">—</span> of geo VMT</span>
+          </div>
           <div class="metric metric-per100k">
-            <span class="per100k-label">per 100k</span>
-            <span id="stat-per100k-current" class="per100k-num">—</span>
-            <span id="stat-per100k-den" class="per100k-den"> / 400</span>
-            <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About robotaxis per 100,000 residents">i</button>
-            <div class="sat-info-pop" id="per100k-info-pop" hidden>
-              <p id="per100k-info-text"></p>
-              <p class="source-line">Source: James Douma</p>
-            </div>
+            <span class="label-with-info label-with-info-start">
+              <span class="per100k-label">Douma sat index</span>
+              <span id="stat-per100k-current" class="per100k-num">—</span>
+              <span id="stat-per100k-den" class="per100k-den"> / 400 per 100k people</span>
+              <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button>
+              <div class="sat-info-pop" id="per100k-info-pop" hidden>
+                <p id="per100k-info-text"></p>
+                <p class="source-line">Source: James Douma</p>
+              </div>
+            </span>
           </div>
         </div>
 
@@ -187,59 +182,60 @@
             <div class="panel-title-row">
               <h2 id="full-panel-title">Austin</h2>
               <div class="rank-line" id="full-rank-line">
-                <span class="rank-ordinal" id="full-stat-rank">#12</span>
+              <span class="label-with-info label-with-info-start"><span class="rank-ordinal" id="full-stat-rank">#12</span>
                 <span class="rank-explainer" id="full-rank-explainer">largest US city</span>
                 <button type="button" class="sat-info-btn" id="full-btn-rank-info" aria-expanded="false" aria-controls="full-rank-info-pop" aria-label="About the city rank">i</button>
                 <div class="sat-info-pop" id="full-rank-info-pop" hidden>
                   <p id="full-rank-info-text"></p>
-                </div>
-              </div>
+                </div></span>
+            </div>
             </div>
           </div>
 
           <div class="stat-trio">
             <div class="trio-col">
               <div class="trio-label">
-                Week
+              <span class="label-with-info">Week
                 <button type="button" class="sat-info-btn" id="full-btn-week-info" aria-expanded="false" aria-controls="full-week-info-pop" aria-label="About the week count">i</button>
                 <div class="sat-info-pop" id="full-week-info-pop" hidden>
                   <p>Weeks since the first published in-service count for this geofence.</p>
                   <p class="source-line">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
-                </div>
-              </div>
-              <div id="full-stat-week" class="headline-num">—</div>
+                </div></span>
+            </div>
+              <div id="full-stat-week" class="headline-num trio-num">—</div>
             </div>
             <div class="trio-col">
               <div class="trio-label">
-                Market saturation
+              <span class="label-with-info">Market saturation
                 <button type="button" class="sat-info-btn" id="full-btn-douma-info" aria-expanded="false" aria-controls="full-douma-info-pop" aria-label="About the Douma saturation model">i</button>
                 <div class="sat-info-pop" id="full-douma-info-pop" hidden>
-              <p>1 robotaxi per ~250 people is saturation.</p>
-              <p><a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">James Douma on the Chicago model (YouTube)</a></p>
-              <p class="source-line">Source: James Douma</p>
-                </div>
-              </div>
-              <div id="full-stat-pct-goal" class="headline-num">—</div>
+
+              <p>The saturation goal is 1 robotaxi per 250 people in the geofence.</p>
+              <p>Estimated from James Douma’s Chicago ride-share model: about 10,005 cars, taken as 1 per 250 people, then scaled to this fence’s residents.</p>
+              <p class="disclaimer">Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>). Not affiliated with, sponsored or endorsed by James Douma. <strong>Very rough estimates.</strong></p>
+                </div></span>
+            </div>
+              <div id="full-stat-pct-goal" class="headline-num trio-num">—</div>
               <div class="trio-stage">
-                <span class="sat-stage-label" id="full-sat-stage"></span>
+              <span class="label-with-info"><span class="sat-stage-label" id="full-sat-stage"></span>
                 <button type="button" class="sat-info-btn" id="full-btn-sat-info" aria-expanded="false" aria-controls="full-sat-info-pop" aria-label="About adoption stages">i</button>
                 <div class="sat-info-pop" id="full-sat-info-pop" hidden>
               <p class="stage-nonoverlap">The stages don’t overlap: for a given product, each adopter (and each city) is in exactly one stage at a time.</p>
               <p class="source-line">Source: Geoffrey Moore, 1991</p>
               <a href="#growth-explainers" id="full-moore-link">Full Moore explainer →</a>
-                </div>
-              </div>
+                </div></span>
+            </div>
             </div>
             <div class="trio-col">
               <div class="trio-label">
-                Growth rate
+              <span class="label-with-info">Growth rate
                 <button type="button" class="sat-info-btn" id="full-btn-growth-info" aria-expanded="false" aria-controls="full-growth-info-pop" aria-label="About weekly fleet growth">i</button>
                 <div class="sat-info-pop" id="full-growth-info-pop" hidden>
                   <p id="full-growth-info-text"></p>
                   <p class="source-line">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
-                </div>
-              </div>
-              <div id="full-stat-growth" class="headline-num">—</div>
+                </div></span>
+            </div>
+              <div id="full-stat-growth" class="headline-num trio-num">—</div>
             </div>
           </div>
 
@@ -249,41 +245,87 @@
           <p class="goal-50" id="full-stat-50-line">50% of goal by Jul 2027 (est.)</p>
 
           <div class="panel-metrics">
-            <div class="metric"><span id="full-stat-robotaxis">—</span> robotaxis <span id="full-stat-robotaxis-date" class="count-date"></span></div>
-            <div class="metric metric-muted">VMT <span id="full-stat-vmt">—</span></div>
+            <div class="metric metric-taxi-row">
+              <span class="taxi-count"><span id="full-stat-robotaxis">—</span> robotaxis <span id="full-stat-robotaxis-date" class="count-date"></span></span>
+              <span class="metric-vmt"><span id="full-stat-vmt">—</span> of geo VMT</span>
+            </div>
             <div class="metric metric-per100k">
-              <span class="per100k-label">per 100k</span>
-              <span id="full-stat-per100k-current" class="per100k-num">—</span>
-              <span id="full-stat-per100k-den" class="per100k-den"> / 400</span>
-              <button type="button" class="sat-info-btn" id="full-btn-per100k-info" aria-expanded="false" aria-controls="full-per100k-info-pop" aria-label="About robotaxis per 100,000 residents">i</button>
-              <div class="sat-info-pop" id="full-per100k-info-pop" hidden>
-                <p id="full-per100k-info-text"></p>
-                <p class="source-line">Source: James Douma</p>
-              </div>
+              <span class="label-with-info label-with-info-start">
+                <span class="per100k-label">Douma sat index</span>
+                <span id="full-stat-per100k-current" class="per100k-num">—</span>
+                <span id="full-stat-per100k-den" class="per100k-den"> / 400 per 100k people</span>
+                <button type="button" class="sat-info-btn" id="full-btn-per100k-info" aria-expanded="false" aria-controls="full-per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button>
+                <div class="sat-info-pop" id="full-per100k-info-pop" hidden>
+                  <p id="full-per100k-info-text"></p>
+                  <p class="source-line">Source: James Douma</p>
+                </div>
+              </span>
             </div>
           </div>
 
-          <details class="fence-more">
-            <summary>More about this geofence</summary>
-            <div class="other-fleets">
-              <div class="stat-head">
-                <dt>Other robotaxi fleets</dt>
-                <button type="button" class="sat-info-btn" id="full-btn-other-info" aria-expanded="false" aria-controls="full-other-info-pop" aria-label="About other robotaxi fleets">i</button>
-                <div class="sat-info-pop" id="full-other-info-pop" hidden>
-                  <p id="full-other-info-text">No published per-metro count for Waymo, Zoox, or other operators in this geofence.</p>
+          <div class="full-sections">
+            <details class="full-section" id="full-sec-geofence">
+              <summary>Geofence</summary>
+              <div class="section-body">
+                <div class="fact-row"><span class="fact-label">Area</span> <span id="full-stat-area">—</span></div>
+                <div class="fact-row"><span class="fact-label">Density (est.)</span> <span id="full-stat-density">n/a</span></div>
+                <div class="fact-row"><span class="fact-label">Road miles</span> <span id="full-stat-roads">—</span></div>
+              </div>
+            </details>
+            <details class="full-section" id="full-sec-ranking">
+              <summary>City ranking</summary>
+              <div class="section-body">
+                <p id="full-rank-lead"></p>
+                <ul class="city-rank-list" id="full-city-ranks"></ul>
+              </div>
+            </details>
+            <details class="full-section" id="full-sec-douma">
+              <summary>Douma goal math</summary>
+              <div class="section-body">
+                <div class="fact-row"><span class="fact-label">Residents in fence</span> <span id="full-douma-pop">—</span></div>
+                <div class="fact-row"><span class="fact-label">Saturation rule</span> <span>1 robotaxi per 250 people</span></div>
+                <div class="fact-row"><span class="fact-label">Goal</span> <span id="full-douma-goal">—</span></div>
+                <div class="fact-row"><span class="fact-label">Now</span> <span id="full-douma-now">—</span></div>
+                <div class="fact-row"><span class="fact-label">50% of goal</span> <span id="full-douma-50">—</span></div>
+                <div class="fact-row"><span class="fact-label">84% of goal</span> <span id="full-douma-84">—</span></div>
+              </div>
+            </details>
+            <details class="full-section" id="full-sec-counts">
+              <summary>Robotaxi counts</summary>
+              <div class="section-body">
+                <div id="full-count-spark" class="full-count-spark" role="img" aria-label="Published in-service counts"></div>
+                <div class="count-table-wrap">
+                  <table class="count-history">
+                    <thead><tr><th>Date</th><th>In service</th><th>Note</th></tr></thead>
+                    <tbody id="full-count-history"></tbody>
+                  </table>
+                </div>
+                <div class="other-fleets">
+                  <div class="stat-head">
+                    <dt>Other robotaxi fleets</dt>
+                    <button type="button" class="sat-info-btn" id="full-btn-other-info" aria-expanded="false" aria-controls="full-other-info-pop" aria-label="About other robotaxi fleets">i</button>
+                    <div class="sat-info-pop" id="full-other-info-pop" hidden>
+                      <p id="full-other-info-text">No published per-metro count for Waymo, Zoox, or other operators in this geofence.</p>
+                    </div>
+                  </div>
+                  <div id="full-stat-other" class="other-fleets-value">n/a</div>
                 </div>
               </div>
-              <div id="full-stat-other" class="other-fleets-value">n/a</div>
-            </div>
-            <div class="city-ranking">
-              <h3>City ranking</h3>
-              <ul class="city-rank-list" id="full-city-ranks"></ul>
-            </div>
-            <div class="fence-measures">
-              <div class="metric"><span class="measure-label">Area</span> <span id="full-stat-area">—</span></div>
-              <div class="metric"><span class="measure-label">Road miles</span> <span id="full-stat-roads">—</span></div>
-            </div>
-          </details>
+            </details>
+            <details class="full-section" id="full-sec-vmt">
+              <summary>VMT</summary>
+              <div class="section-body">
+                <div class="fact-row"><span class="fact-label">Share of geofence VMT</span> <span id="full-vmt-share">—</span></div>
+                <p class="vmt-method" id="full-vmt-method"></p>
+              </div>
+            </details>
+            <details class="full-section" id="full-sec-sources">
+              <summary>Sources</summary>
+              <div class="section-body">
+                <ul class="source-list" id="full-sources"></ul>
+              </div>
+            </details>
+          </div>
 
           <div class="panel-links">
             <a href="#history-table" id="full-hist-link">Historical counts →</a>
@@ -299,7 +341,7 @@
 
     <section class="growth" id="growth" aria-label="Fleet growth S-curve">
       <h2>S-curve · fleet growth</h2>
-      <p class="growth-lede">Each city uses its own start date and, where the Tracker published at least two comparable in-service counts, its own fitted weekly rate. Cities without enough history use the Austin post-Cybercab rate, labeled assumed (Austin rate). Projections are estimates, not a Tesla forecast. K is 1 robotaxi per 250 residents in the current fence.</p>
+      <p class="growth-lede">Each city has its own start date. A fitted weekly rate is used when the Tracker published at least two comparable in-service counts; otherwise the Austin post-Cybercab rate, labeled assumed (Austin rate). Projections are estimates, not a Tesla forecast.</p>
       <div class="growth-picker" id="growth-picker"></div>
       <div class="growth-chart-wrap">
         <div class="growth-chart-layout">
@@ -345,6 +387,7 @@
     </section>
 
     <footer class="fine">
+      Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>). Not affiliated with, sponsored or endorsed by James Douma. Very rough estimates.
       Sources: Robotaxi Tracker, retrieved 29 Nov 2026; EwoutH/robotaxi_stats (CC BY 4.0); OpenStreetMap contributors.
       <span class="build-stamp" id="build-stamp"></span>
     </footer>

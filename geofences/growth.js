@@ -1112,6 +1112,33 @@ function renderTable() {
 
 let pendingPanel = null;
 
+
+function trioClass(na) {
+  return "headline-num trio-num" + (na ? " na" : "");
+}
+
+function setTrioGrowth(el, text) {
+  if (!el) return;
+  const na = !text || text === "n/a";
+  el.className = trioClass(na);
+  el.textContent = "";
+  if (na) {
+    el.textContent = "n/a";
+    return;
+  }
+  const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
+  if (!m) {
+    el.textContent = text;
+    return;
+  }
+  el.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
+  const unit = document.createElement("span");
+  unit.className = "trio-unit";
+  unit.textContent = "/wk";
+  el.appendChild(unit);
+  if (m[4]) el.appendChild(document.createTextNode(m[4]));
+}
+
 function applyToPanel(city) {
   if (!model.ready) { pendingPanel = city; return; }
   const slug = city && (city.slug || city);
@@ -1156,10 +1183,10 @@ function applyToPanel(city) {
     if (!weekEl) continue;
     if (weekBits == null) {
       weekEl.textContent = "n/a";
-      weekEl.className = "headline-num na";
+      weekEl.className = trioClass(true);
     } else {
       weekEl.textContent = String(weekBits);
-      weekEl.className = "headline-num";
+      weekEl.className = trioClass(false);
     }
   }
   const taxiText = c.N0 == null ? "n/a" : comma(c.N0);
@@ -1182,16 +1209,8 @@ function applyToPanel(city) {
   const growText = !meas ? "n/a" : (
     fmtRate(meas.weekly) + (c.slug === "houston" ? " (fence grew ~10×)" : "")
   );
-  const growDd = document.getElementById("stat-growth");
-  if (growDd) {
-    growDd.className = "headline-num" + (meas ? "" : " na");
-    growDd.textContent = growText;
-  }
-  const growFull = document.getElementById("full-stat-growth");
-  if (growFull) {
-    growFull.className = "headline-num" + (meas ? "" : " na");
-    growFull.textContent = growText;
-  }
+  setTrioGrowth(document.getElementById("stat-growth"), growText);
+  setTrioGrowth(document.getElementById("full-stat-growth"), growText);
   const growInfoText = (!meas)
     ? ((c.fit && c.fit.kind === "none")
       ? "No published in-service count."

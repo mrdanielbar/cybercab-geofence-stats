@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""v4.12 city mockup (generic). Green→orange roads, no legend, local headline anchors.
+"""v4.13 city map (generic). Rose-gold range line, centered scale bar, bottom clearance.
+
+v4.12 notes follow.
 
 Usage: python3 geofences/scripts/render_city_v412.py <slug>
 (needs data/<slug>_card.csv, _meta.json, _current.geojson,
@@ -14,7 +16,7 @@ are major cities (Vintage 2025 pop ≥ 50,000) with more than 10% of the city's
 population inside the geofence. Ranks: #9 Dallas, #260 Richardson (Vintage 2025).
 Robotaxi count is 252 (est.), Robotaxi Tracker, 28 Nov 2026.
 
-Writes geofences/<slug>-geofence-v4.12.png. Does not overwrite v4.11 or earlier files.
+Writes geofences/<slug>-geofence-v4.13.png. Does not overwrite v4.12 or earlier files.
 """
 from __future__ import annotations
 
@@ -36,7 +38,7 @@ import contextily.tile as _ctxt
 from shapely.geometry import shape, box as shapely_box
 
 warnings.filterwarnings("ignore")
-_ctxt.USER_AGENT = "tesla-robotaxi-geofence-map/4.12 (small research render; OSM tile policy followed; cached)"
+_ctxt.USER_AGENT = "tesla-robotaxi-geofence-map/4.13 (small research render; OSM tile policy followed; cached)"
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
@@ -69,6 +71,8 @@ import datetime as _dt
 FENCE_DATE = _dt.date.fromisoformat(META["valid_from"]).strftime("%-d %b %Y")
 OUT.mkdir(exist_ok=True)
 CUTOUT = ROOT / "assets" / "cybercab-cutout.png"
+# Do not set Inter as the figure default: the variable TTF has no named
+# weights in matplotlib, and every title/stat would fall back to 400.
 
 VMIN, VMAX = 0.001, 0.3
 NORM = mcolors.LogNorm(VMIN, VMAX)
@@ -96,12 +100,14 @@ def _blue_red_cmap(n=256):
 
 CMAP = _blue_red_cmap()
 # Polished gold, lit from the upper left. Same sheen on every stretch of the bar.
+# Sampled from assets/cybercab-cutout.png (opaque body, luminance percentiles).
+# Copper / rose-gold of the icon, not the older yellow-gold bar.
 METAL_INTENSITY_STOPS = [
-    (0.00, (0x3D, 0x24, 0x08)),
-    (0.22, (0x6B, 0x3D, 0x0A)),
-    (0.50, (0xC8, 0x96, 0x2A)),
-    (0.78, (0xE8, 0xC8, 0x6A)),
-    (1.00, (0xF8, 0xEF, 0xD0)),
+    (0.00, (0x42, 0x27, 0x12)),
+    (0.22, (0x76, 0x4B, 0x20)),
+    (0.50, (0xA6, 0x7F, 0x45)),
+    (0.78, (0xC4, 0xAB, 0x8C)),
+    (1.00, (0xD7, 0xC2, 0xA8)),
 ]
 BAR_WIDTH_PX = 11.0
 # Centerline fillet; must exceed half-width so the inner corner stays slightly rounded.
@@ -129,6 +135,14 @@ CAB_WIDTH_PX_V44 = 54
 CAB_WIDTH_PX = CAB_WIDTH_PX_V44 * 2
 
 CAB_CLEAR_PX = 15.0
+# Bottom of the map axes: empty band under the scale bar / run count, then the bar itself.
+BOTTOM_CLEAR_PX = 48
+SCALE_LABEL_PT = 8.5 * 2  # 17
+SCALE_BAR_LW = 3.0
+SCALE_STACK_PX = 32  # bar + 17 pt label + small gap
+ANNOT_GAP_PX = 14    # between annotation band and the map / serpentine
+BOTTOM_ROOM_PX = BOTTOM_CLEAR_PX + SCALE_STACK_PX + ANNOT_GAP_PX  # 94
+FENCE_PAD_PX = 24
 US_VMT = 3_318_485_319_230
 # Est. annual miles per robotaxi: Tesla Safety Report Austin week
 # ending 18 Oct 2026 (437,800 mi) ÷ 7 ÷ ~460 Austin robotaxis then
@@ -361,19 +375,62 @@ def shift_extent_left(ext, fence_bounds, lat, left_pad_mi=1.7):
     return (left, ext[1], left + w, ext[3])
 
 
-def scalebar_bottom_right(ax, ext, miles, lat, right_x, color="white"):
-    """5 mi bar at the bottom of the map, right-aligned just left of right_x."""
+def scalebar_under_map(ax, ext, miles, lat, map_left, map_right, y0, m_per_px, color="white"):
+    """5 mi bar centered horizontally under the map area (left of the range line)."""
     L = miles_to_merc(miles, lat)
-    pad_x = miles_to_merc(0.35, lat)
-    pad_y = (ext[3] - ext[1]) * 0.035
-    x1 = right_x - pad_x
-    x0 = x1 - L
-    y0 = ext[1] + pad_y
-    ax.plot([x0, x1], [y0, y0], color=color, lw=3, zorder=14, solid_capstyle="butt")
+    cx = (map_left + map_right) / 2.0
+    x0, x1 = cx - L / 2.0, cx + L / 2.0
+    # Keep the whole bar inside the map column.
+    if x0 < map_left:
+        x0, x1 = map_left, map_left + L
+    if x1 > map_right:
+        x1, x0 = map_right, map_right - L
+    ax.plot([x0, x1], [y0, y0], color=color, lw=SCALE_BAR_LW, zorder=14, solid_capstyle="butt")
     ax.text(
-        x0 + L / 2, y0 + (ext[3] - ext[1]) * 0.010, f"{miles} mi",
-        ha="center", va="bottom", fontsize=8.5, color=color, zorder=14,
-        bbox=dict(fc="black", ec="none", alpha=0.45, pad=1.2),
+        (x0 + x1) / 2.0, y0 + 5 * m_per_px, f"{miles} mi",
+        ha="center", va="bottom", fontsize=SCALE_LABEL_PT, color=color, zorder=14,
+        fontweight="normal",
+        bbox=dict(fc="black", ec="none", alpha=0.45, pad=1.6),
+    )
+    return x0, x1, y0
+
+
+def draw_run_count(ax, xs, n, y0, m_per_px, color="white"):
+    """Label back-and-forth runs under the serpentine when there are more than four."""
+    if n is None or n <= 4:
+        return
+    cx = (float(min(xs)) + float(max(xs))) / 2.0
+    ax.text(
+        cx, y0 + 5 * m_per_px, f"×{n} runs",
+        ha="center", va="bottom", fontsize=SCALE_LABEL_PT, color=color, zorder=14,
+        fontweight="normal",
+        bbox=dict(fc="black", ec="none", alpha=0.45, pad=1.6),
+    )
+
+
+def draw_place_labels(ax, slug, ext):
+    """Ghosted municipality name at the card's official lon/lat, ~40% opacity."""
+    cards_path = ROOT / "geofences" / "data" / "cards.json"
+    if not cards_path.exists():
+        return
+    try:
+        cities = json.loads(cards_path.read_text()).get("cities") or []
+    except Exception:
+        return
+    city = next((c for c in cities if c.get("slug") == slug), None)
+    if not city or city.get("lon") is None or city.get("lat") is None:
+        return
+    name = city.get("short_name") or city.get("name") or city.get("title")
+    if not name or name.lower() == "bay area":
+        return
+    g = gpd.GeoSeries.from_xy([float(city["lon"])], [float(city["lat"])], crs=4326).to_crs(3857)
+    x, y = float(g.x.iloc[0]), float(g.y.iloc[0])
+    if not (ext[0] < x < ext[2] and ext[1] < y < ext[3]):
+        return
+    ax.text(
+        x, y, name,
+        ha="center", va="center", fontsize=11, color=(0.95, 0.95, 0.96, 0.40),
+        zorder=11, fontweight="normal", clip_on=True,
     )
 
 
@@ -566,7 +623,7 @@ def draw_gold_range_line(ax, xs, ys, width_merc, outline_merc, radius_merc, spac
         ndotl = np.clip(nx * Lx + ny * Ly + nz * Lz, 0.0, 1.0)
         C[:, j] = np.clip(0.12 + 0.70 * ndotl + 0.28 * ndotl ** 10, 0.0, 1.0)
     cmap = LinearSegmentedColormap.from_list(
-        "metal_gold",
+        "metal_rosegold",
         [(a, (r / 255, g / 255, b / 255)) for a, (r, g, b) in METAL_INTENSITY_STOPS],
         N=256,
     )
@@ -587,7 +644,7 @@ def draw_serpentine(ax, fence_bounds, lat, ext, fence_geom, cutout, px_w, roads_
     title_w, title_h = measure_title_merc(ax, m_per_px)
     # Room above the bars for the car + title with 15 px gaps (car cannot fit in the 1.38 mi gap).
     label_room = (2 * CAB_CLEAR_PX + BAR_WIDTH_PX / 2.0 + 2.0) * m_per_px + max(cab_h, title_h)
-    y_lo = ext[1] + miles_to_merc(1.35, lat)
+    y_lo = ext[1] + BOTTOM_ROOM_PX * m_per_px
     max_height = (ext[3] - label_room) - y_lo
     xs, ys, length, n, H_mi, pitch_mi = serpentine_path(
         x0, y_lo, total, max_width, max_height, lat
@@ -761,7 +818,7 @@ def render():
     segs["pct"] = segs.vmt_annual / total * 100.0
     segs = segs.to_crs(3857)
 
-    # v4.12 canvas: no color-bar legend; the lower band is used by the map and the footer.
+    # v4.13 canvas: no color-bar legend; the lower band is used by the map and the footer.
     fig_w, fig_h = 18.0, 13.0
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=100, facecolor="#111111")
 
@@ -793,7 +850,7 @@ def render():
         mpp = (e[2] - e[0]) / px_w0
         x0_ = fb[2] + miles_to_merc(GAP_MI, lat)
         wid = (e[2] - max(miles_to_merc(0.50, lat), 22 * mpp)) - x0_
-        hgt = (e[3] - LABEL_ROOM_PX * mpp) - (e[1] + miles_to_merc(1.35, lat))
+        hgt = (e[3] - LABEL_ROOM_PX * mpp) - (e[1] + BOTTOM_ROOM_PX * mpp)
         if wid > 0 and hgt > 0:
             _, _, _, n_, _, p_ = serpentine_path(x0_, 0, miles_to_merc(CYBERCAB_RANGE_MI, lat), wid, hgt, lat)
             if miles_to_merc(p_, lat) / mpp >= MIN_PITCH_PX:
@@ -801,6 +858,27 @@ def render():
         z += 0.02
     ext = e
     print(f"zoom-out factor {z:.2f}", flush=True)
+    # Reserve a clear band under the scale bar / run count, plus 24 px around the
+    # fence, without stretching y alone (keep true mi/px). First shift unused top
+    # margin down; if that is not enough, zoom out equally in x and y, pinning the top.
+    px_w_est = ax.get_position().width * fig.get_figwidth() * fig.dpi
+    ar = (ext[2] - ext[0]) / (ext[3] - ext[1])
+    mpp = (ext[2] - ext[0]) / px_w_est
+    need_bottom = (BOTTOM_ROOM_PX + FENCE_PAD_PX) * mpp
+    have_bottom = fb[1] - ext[1]
+    if have_bottom < need_bottom:
+        deficit = need_bottom - have_bottom
+        top_have = ext[3] - fb[3]
+        steal = min(deficit, max(0.0, top_have - FENCE_PAD_PX * mpp))
+        ext = (ext[0], ext[1] - steal, ext[2], ext[3] - steal)
+        have_bottom = fb[1] - ext[1]
+        if have_bottom < need_bottom:
+            remaining = need_bottom - have_bottom
+            new_h = (ext[3] - ext[1]) + remaining
+            new_w = new_h * ar
+            ext = (ext[0], ext[3] - new_h, ext[0] + new_w, ext[3])
+            z = (ext[2] - ext[0]) / (ext0[2] - ext0[0])
+            print(f"bottom-room zoom {z:.2f} (extra {remaining / mpp:.0f} px)", flush=True)
     ax.set_xlim(ext[0], ext[2])
     ax.set_ylim(ext[1], ext[3])
     ax.set_aspect("equal")
@@ -813,9 +891,12 @@ def render():
     fence.plot(ax=ax, facecolor="none", edgecolor="#d0d0d0", linewidth=1.6, zorder=12)
     roads_union = segs.geometry.unary_union if len(segs) else None
     info = draw_serpentine(ax, fb, lat, ext, fence_geom, cutout, px_w, roads_geom=roads_union)
-    # 5 mi bar at the bottom-right of the map, just left of the range line
-    # (where the vertical legend column used to end).
-    scalebar_bottom_right(ax, ext, 5, lat, right_x=info["x0"])
+    draw_place_labels(ax, SLUG, ext)
+    # Scale bar sits in a clear band under the map; run count under the serpentine.
+    y_bar = ext[1] + BOTTOM_CLEAR_PX * ( (ext[2] - ext[0]) / px_w )
+    m_per_px_ann = (ext[2] - ext[0]) / px_w
+    scalebar_under_map(ax, ext, 5, lat, ext[0], info["x0"], y_bar, m_per_px_ann)
+    draw_run_count(ax, info["xs"], info["n"], y_bar, m_per_px_ann)
 
     m_per_px_true = ((ext[2] - ext[0]) / px_w) * math.cos(math.radians(lat))
     mi_per_px = m_per_px_true / 1609.344
@@ -847,7 +928,7 @@ def render():
         fontsize=7.6, color="#c8c8c8", va="top", linespacing=1.35,
     )
 
-    path = OUT / f"{SLUG}-geofence-v4.12.png"
+    path = OUT / f"{SLUG}-geofence-v4.13.png"
     fig.savefig(path, dpi=100, facecolor=fig.get_facecolor())
     plt.close(fig)
     print("wrote", path, path.stat().st_size)

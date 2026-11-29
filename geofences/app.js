@@ -618,7 +618,7 @@ function drawSCurve(host, city, opts) {
   const H = mini ? 108 : 158;
   const m = mini
     ? { l: 28, r: 6, t: 8, b: 14 }
-    : { l: 38, r: 8, t: 10, b: 20 };
+    : { l: 38, r: 8, t: 18, b: 20 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const tStart = new Date(2026, 5, 1);
   const tEnd = new Date(2033, 0, 1);
@@ -750,6 +750,47 @@ function drawSCurve(host, city, opts) {
       cx: nowX, cy: nowY, r: mini ? 3 : 3.6,
       fill: "var(--accent)", stroke: "#1a1010", "stroke-width": 1,
     }));
+
+    let x50 = null;
+    const y50 = yOf(0.5);
+    if (!mini && r != null && N0 < 0.5 * K) {
+      const t50 = Math.log((K - N0) / N0) / r;
+      const d50 = new Date(SPARK_T0.getTime() + t50 * 365.25 * 24 * 3600 * 1000);
+      if (d50 >= tStart && d50 <= tEnd) x50 = xOf(d50);
+    }
+    if (!mini && x50 != null) {
+      svg.appendChild(svgEl("line", {
+        x1: nowX, y1: nowY, x2: x50, y2: y50,
+        stroke: themeColor("--chart-fifty", "#c5cad1"),
+        "stroke-width": 1.15,
+        "stroke-dasharray": "3 3",
+        "stroke-linecap": "round",
+        fill: "none",
+      }));
+      svg.appendChild(svgEl("circle", {
+        cx: x50, cy: y50, r: 3,
+        fill: "none",
+        stroke: themeColor("--chart-fifty", "#c5cad1"),
+        "stroke-width": 1.2,
+      }));
+    }
+    if (!mini) {
+      const stNow = stageAtPct(nowShare * 100);
+      if (stNow) {
+        let anchor = "start", lx = nowX + 8, ly = nowY - 10;
+        if (nowX > m.l + iw * 0.62) { anchor = "end"; lx = nowX - 8; }
+        if (nowY < m.t + 16) ly = nowY + 16;
+        const lab = svgEl("text", {
+          x: lx, y: ly,
+          fill: stNow.color,
+          "font-size": 10,
+          "font-weight": 650,
+          "text-anchor": anchor,
+        });
+        lab.textContent = `${stNow.title} stage`;
+        svg.appendChild(lab);
+      }
+    }
   } else if (!mini) {
     const msg = svgEl("text", {
       x: m.l + iw / 2, y: m.t + ih / 2,
@@ -785,16 +826,20 @@ function renderStageCounts(city) {
 function renderSatSpark(city) {
   const host = document.getElementById("sat-spark");
   const mini = document.getElementById("sat-info-spark");
-  const stageEl = document.getElementById("sat-spark-stage");
+  const fullSpark = document.getElementById("full-sat-spark");
   const spark = document.getElementById("sat-spark");
   if (host) drawSCurve(host, city, { mini: false });
   if (mini) drawSCurve(mini, city, { mini: true });
+  if (fullSpark) drawSCurve(fullSpark, city, { mini: false });
   renderStageCounts(city);
   const st = stageAtPct(city && city.pct_of_goal);
-  if (stageEl) {
+  for (const id of ["sat-spark-stage", "full-sat-stage"]) {
+    const stageEl = document.getElementById(id);
+    if (!stageEl) continue;
     if (!st) {
       stageEl.textContent = "stage n/a";
       stageEl.className = "sat-stage-label na";
+      stageEl.style.color = "";
     } else {
       stageEl.textContent = st.title;
       stageEl.className = "sat-stage-label";
@@ -996,6 +1041,33 @@ function firstSpottedDate(city) {
     }
   }
   return null;
+}
+
+
+function trioClass(na) {
+  return "headline-num trio-num" + (na ? " na" : "");
+}
+
+function setTrioGrowth(el, text) {
+  if (!el) return;
+  const na = !text || text === "n/a";
+  el.className = trioClass(na);
+  el.textContent = "";
+  if (na) {
+    el.textContent = "n/a";
+    return;
+  }
+  const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
+  if (!m) {
+    el.textContent = text;
+    return;
+  }
+  el.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
+  const unit = document.createElement("span");
+  unit.className = "trio-unit";
+  unit.textContent = "/wk";
+  el.appendChild(unit);
+  if (m[4]) el.appendChild(document.createTextNode(m[4]));
 }
 
 function weekSinceSpotted(city) {
@@ -1252,10 +1324,10 @@ function renderPanel() {
     const wk = weekSinceSpotted(city);
     if (wk == null) {
       weekEl.textContent = "n/a";
-      weekEl.className = "headline-num na";
+      weekEl.className = trioClass(true);
     } else {
       weekEl.textContent = String(wk);
-      weekEl.className = "headline-num";
+      weekEl.className = trioClass(false);
     }
   }
   renderRankLine(city);
@@ -1266,11 +1338,11 @@ function renderPanel() {
   const pctLabel = fmtPctWhole(pct);
   if (pct == null || !pctLabel) {
     headline.textContent = "n/a";
-    headline.className = "headline-num na";
+    headline.className = trioClass(true);
     if (market) market.textContent = "market saturation";
   } else {
     headline.textContent = pctLabel;
-    headline.className = "headline-num";
+    headline.className = trioClass(false);
     if (market) market.textContent = "market saturation";
   }
 
@@ -1310,18 +1382,14 @@ function renderPanel() {
   const current = city.robotaxis_per_100k;
   const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
   if (curEl) curEl.textContent = curText;
-  if (denEl) denEl.textContent = ` / ${satPer100k}`;
+  if (denEl) denEl.textContent = ` / ${satPer100k} per 100k people`;
   if (perWrap) perWrap.classList.toggle("na", current == null || Number.isNaN(Number(current)));
   const perInfo = document.getElementById("per100k-info-text");
   if (perInfo) {
-    perInfo.textContent = `${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) is saturation.`;
+    perInfo.textContent = `${satPer100k.toLocaleString("en-US")} per 100k people (1 per ${ratio} people) is saturation.`;
   }
-  const growEl = document.getElementById("stat-growth");
   const obs = observedWeeklyLabel(city);
-  if (growEl) {
-    growEl.textContent = obs.text;
-    growEl.className = "headline-num" + (obs.text === "n/a" ? " na" : "");
-  }
+  setTrioGrowth(document.getElementById("stat-growth"), obs.text);
   const growInfo = document.getElementById("growth-info-text");
   if (growInfo) {
     if (obs.observed && city.weekly_fleet_growth_note) {
@@ -1366,9 +1434,9 @@ function renderPanel() {
 }
 
 const SAT_MEANING_TEXT =
-  "What saturation means (James Douma’s Chicago model): at about 1 robotaxi per 250 residents, a rider waits about 30–60 seconds at any time of the week, including peak hours, with cars available around the clock.";
+  "The saturation goal is 1 robotaxi per 250 people in the geofence.";
 const SAT_CAVEAT_TEXT =
-  "These are rough numbers: each city’s layout and geography differ from Chicago’s, so the real saturation point may be higher or lower.";
+  "Free interpretation of James Douma’s old Chicago fleet modeling. Not affiliated with, sponsored or endorsed by James Douma. Very rough estimates.";
 
 function setupSatDetail() {
   const btn = $("#btn-sat-detail");
@@ -1499,6 +1567,197 @@ function setOtherFleets(id, infoId, slug) {
   }
 }
 
+
+function fmtIsoDay(iso) {
+  if (!iso) return "n/a";
+  const d = new Date(String(iso) + (String(iso).length <= 10 ? "T00:00:00" : ""));
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const mon = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${d.getDate()} ${mon[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+function historyPointsFor(slug) {
+  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
+    const p = window.growthModel.paramsFor(slug);
+    if (p && Array.isArray(p.points)) {
+      return p.points.filter((pt) => pt && pt.date && pt.in_service != null);
+    }
+  }
+  return [];
+}
+
+function drawCountHistorySpark(host, points) {
+  if (!host) return;
+  host.innerHTML = "";
+  if (!points.length) {
+    const p = document.createElement("p");
+    p.className = "na";
+    p.textContent = "No published in-service count.";
+    host.appendChild(p);
+    return;
+  }
+  if (points.length === 1) {
+    const p = document.createElement("p");
+    p.className = "vmt-method";
+    p.textContent = "Only one published count — not enough points for a sparkline.";
+    host.appendChild(p);
+    return;
+  }
+  const W = 520, H = 88, m = { l: 8, r: 8, t: 10, b: 16 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const xs = points.map((pt) => new Date(pt.date + "T00:00:00").getTime());
+  const ys = points.map((pt) => Number(pt.in_service));
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const y0 = 0, y1 = Math.max(...ys) * 1.08 || 1;
+  const xOf = (t) => m.l + ((t - x0) / Math.max(1, x1 - x0)) * iw;
+  const yOf = (v) => m.t + (1 - (v - y0) / (y1 - y0)) * ih;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
+  const d = points.map((pt, i) => `${i ? "L" : "M"} ${xOf(xs[i]).toFixed(1)} ${yOf(ys[i]).toFixed(1)}`).join(" ");
+  svg.appendChild(svgEl("path", { d, fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  for (let i = 0; i < points.length; i++) {
+    svg.appendChild(svgEl("circle", { cx: xOf(xs[i]).toFixed(1), cy: yOf(ys[i]).toFixed(1), r: 2.4, fill: "var(--accent)" }));
+  }
+  host.appendChild(svg);
+}
+
+function setFact(id, text, na) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle("na", !!na);
+}
+
+function fillFullCardDetails(city) {
+  if (!city) return;
+  const extra = extrasFor(city.slug);
+  const areaEl = document.getElementById("full-stat-area");
+  if (areaEl) {
+    areaEl.textContent = extra.area_sq_mi == null ? "n/a" : `${Math.round(extra.area_sq_mi).toLocaleString("en-US")} sq mi`;
+    areaEl.classList.toggle("na", extra.area_sq_mi == null);
+  }
+  const densEl = document.getElementById("full-stat-density");
+  if (densEl) {
+    const dens = extra.density_per_sq_mi;
+    densEl.textContent = dens == null || Number.isNaN(Number(dens))
+      ? "n/a"
+      : `${Math.round(Number(dens)).toLocaleString("en-US")} / sq mi (est.)`;
+    densEl.classList.toggle("na", dens == null || Number.isNaN(Number(dens)));
+  }
+  const roadEl = document.getElementById("full-stat-roads");
+  if (roadEl) {
+    roadEl.textContent = extra.road_mi == null ? "n/a" : `${Math.round(extra.road_mi).toLocaleString("en-US")} mi`;
+    roadEl.classList.toggle("na", extra.road_mi == null);
+  }
+
+  const parsed = parseRankLabel(city.rank_label);
+  const lead = document.getElementById("full-rank-lead");
+  if (lead) {
+    if (!parsed.parts.length) {
+      lead.textContent = "n/a";
+      lead.className = "na";
+    } else {
+      const primary = parsed.parts[0];
+      const name = primary.name || city.short_name || city.name;
+      lead.textContent = `#${primary.rank} largest US city${name ? ` (${name})` : ""}`;
+      lead.className = "";
+    }
+  }
+  const rankHost = document.getElementById("full-city-ranks");
+  if (rankHost) {
+    rankHost.innerHTML = "";
+    const ranks = extra.ranks || [];
+    if (!ranks.length) {
+      const li = document.createElement("li");
+      li.textContent = "n/a";
+      li.className = "na";
+      rankHost.appendChild(li);
+    } else {
+      for (const r of ranks) {
+        const li = document.createElement("li");
+        li.textContent = r.name ? `#${r.rank} ${r.name}` : `#${r.rank}`;
+        rankHost.appendChild(li);
+      }
+    }
+  }
+
+  const pop = city.residents;
+  const goal = city.douma_goal != null ? Number(city.douma_goal) : null;
+  let n = city.robotaxis;
+  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
+    const gp = window.growthModel.paramsFor(city.slug);
+    if (gp && gp.N0 != null) n = gp.N0;
+    if (gp && gp.K != null) {
+      /* K is the standard Douma goal; keep the card's published goal unless missing */
+    }
+  }
+  const k = goal;
+  setFact("full-douma-pop", pop == null ? "n/a" : fmtInt(pop), pop == null);
+  setFact("full-douma-goal", k == null ? "n/a" : fmtInt(k), k == null);
+  const nowPct = fmtPctWhole(city.pct_of_goal);
+  const nowText = n == null
+    ? "n/a"
+    : (nowPct ? `${fmtInt(n)} · ${nowPct}` : fmtInt(n));
+  setFact("full-douma-now", nowText, n == null);
+  setFact("full-douma-50", k == null ? "n/a" : `${fmtInt(Math.round(k * 0.5))} robotaxis`, k == null);
+  setFact("full-douma-84", k == null ? "n/a" : `${fmtInt(Math.round(k * 0.84))} robotaxis`, k == null);
+
+  const pts = historyPointsFor(city.slug);
+  drawCountHistorySpark(document.getElementById("full-count-spark"), pts);
+  const body = document.getElementById("full-count-history");
+  if (body) {
+    body.innerHTML = "";
+    if (!pts.length) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = '<td colspan="3" class="na">No published in-service count.</td>';
+      body.appendChild(tr);
+    } else {
+      for (const pt of pts) {
+        const tr = document.createElement("tr");
+        const td1 = document.createElement("td");
+        td1.textContent = fmtIsoDay(pt.date);
+        const td2 = document.createElement("td");
+        td2.textContent = fmtInt(pt.in_service);
+        const td3 = document.createElement("td");
+        td3.textContent = pt.note || "n/a";
+        if (!pt.note) td3.className = "na";
+        tr.append(td1, td2, td3);
+        body.appendChild(tr);
+      }
+    }
+  }
+  setOtherFleets("full-stat-other", "full-other-info-text", city.slug);
+
+  const vmtFrac = city.robotaxi_share_of_local_vmt;
+  const vmt = vmtFrac == null ? "n/a" : (fmtPctWhole(vmtFrac * 100) || "n/a");
+  setFact("full-vmt-share", vmt, vmt === "n/a");
+  const method = document.getElementById("full-vmt-method");
+  if (method) {
+    const mi = (state.data && state.data.avg_annual_mi_per_robotaxi) || 49626;
+    method.textContent = vmt === "n/a"
+      ? "n/a — no published robotaxi count or geofence VMT for this city."
+      : `Share is estimated robotaxi miles in the geofence divided by all vehicle miles in the geofence (est.). Robotaxi miles use ${fmtInt(mi)} mi/yr per car, from the Tesla Robotaxi Safety Report, Austin week ending 18 Oct 2026 (437,800 driverless mi ÷ 7 ÷ ~460 cars × 365). Geofence VMT is from FHWA HPMS / VM-2.`;
+  }
+
+  const src = document.getElementById("full-sources");
+  if (src) {
+    src.innerHTML = "";
+    const lines = [
+      "Robotaxi Tracker, retrieved 29 Nov 2026 — in-service counts.",
+      "James Douma, Chicago ride-share model — saturation goal (1 per 250 people).",
+      "Census 2020 blocks clipped to the current fence — residents. Census Vintage 2025 — city ranks.",
+      "Tesla Robotaxi Safety Report, week ending 18 Oct 2026 — miles per car (est.).",
+      "FHWA HPMS / VM-2 — geofence road miles and VMT.",
+      "EwoutH/robotaxi_stats, CC BY 4.0 — geofence outlines.",
+      "OpenStreetMap contributors — basemap.",
+    ];
+    for (const line of lines) {
+      const li = document.createElement("li");
+      li.textContent = line;
+      src.appendChild(li);
+    }
+  }
+}
+
 function renderFullCard() {
   const city = state.cities.find((c) => c.slug === state.selected);
   if (!city) return;
@@ -1514,10 +1773,10 @@ function renderFullCard() {
     const wk = weekSinceSpotted(city);
     if (wk == null) {
       weekEl.textContent = "n/a";
-      weekEl.className = "headline-num na";
+      weekEl.className = trioClass(true);
     } else {
       weekEl.textContent = String(wk);
-      weekEl.className = "headline-num";
+      weekEl.className = trioClass(false);
     }
   }
   const parsed = parseRankLabel(city.rank_label);
@@ -1542,7 +1801,7 @@ function renderFullCard() {
   const headline = document.getElementById("full-stat-pct-goal");
   if (headline) {
     headline.textContent = pctLabel || "n/a";
-    headline.className = "headline-num" + (pctLabel ? "" : " na");
+    headline.className = trioClass(!pctLabel);
   }
   const st = stageAtPct(city.pct_of_goal);
   const stageEl = document.getElementById("full-sat-stage");
@@ -1568,11 +1827,7 @@ function renderFullCard() {
     el50.className = "goal-50" + (city.projected_50pct_date ? "" : " na");
   }
   const obs = observedWeeklyLabel(city);
-  const growEl = document.getElementById("full-stat-growth");
-  if (growEl) {
-    growEl.textContent = obs.text;
-    growEl.className = "full-growth-num" + (obs.text === "n/a" ? " na" : "");
-  }
+  setTrioGrowth(document.getElementById("full-stat-growth"), obs.text);
   const taxiEl = document.getElementById("full-stat-robotaxis");
   if (taxiEl) {
     let n = city.robotaxis;
@@ -1593,9 +1848,9 @@ function renderFullCard() {
   const curEl = document.getElementById("full-stat-per100k-current");
   const denEl = document.getElementById("full-stat-per100k-den");
   if (curEl) curEl.textContent = curText;
-  if (denEl) denEl.textContent = ` / ${satPer100k}`;
+  if (denEl) denEl.textContent = ` / ${satPer100k} per 100k people`;
   const perInfo = document.getElementById("full-per100k-info-text");
-  if (perInfo) perInfo.textContent = `${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) is saturation.`;
+  if (perInfo) perInfo.textContent = `${satPer100k.toLocaleString("en-US")} per 100k people (1 per ${ratio} people) is saturation.`;
   setOtherFleets("full-stat-other", "full-other-info-text", city.slug);
   const extra = extrasFor(city.slug);
   const rankHost = document.getElementById("full-city-ranks");
@@ -1624,6 +1879,7 @@ function renderFullCard() {
     roadEl.textContent = extra.road_mi == null ? "n/a" : `${Math.round(extra.road_mi).toLocaleString("en-US")} mi`;
   }
   renderPlaceLabels(city, "full-map-place-labels");
+  fillFullCardDetails(city);
   if (window.growthModel && typeof window.growthModel.applyToPanel === "function") {
     window.growthModel.applyToPanel(city);
   }
@@ -1886,6 +2142,7 @@ async function init() {
   document.addEventListener("growthmodel:update", () => {
     const city = state.cities.find((c) => c.slug === state.selected);
     if (city) renderSatSpark(city);
+    if (city && document.body.classList.contains("full-card-open")) fillFullCardDetails(city);
     renderCityTiles();
   });
   const lookup = $("#lookup-form");
