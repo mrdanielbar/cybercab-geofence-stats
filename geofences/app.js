@@ -37,6 +37,22 @@ function fmtPct(n, digits = 1) {
   return `${n.toFixed(digits)}%`;
 }
 
+/* Whole-number percentages, standard half-up. Values in (0, 1) show "<1%". */
+function fmtPctWhole(n) {
+  if (n == null || Number.isNaN(Number(n))) return null;
+  const v = Number(n);
+  if (v === 0) return "0%";
+  if (v > 0 && v < 1) return "<1%";
+  return `${Math.round(v)}%`;
+}
+
+function barPosition(pct) {
+  if (pct == null || Number.isNaN(Number(pct)) || Number(pct) <= 0) return 0;
+  const v = Number(pct);
+  if (v < 1) return Math.max(0, Math.min(100, v));
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
 function fmtSharePct(frac) {
   if (frac == null || Number.isNaN(frac)) return null;
   const pct = frac * 100;
@@ -215,21 +231,22 @@ function buildMiniMap() {
   // they stay clear of neighboring pins when the SVG scales (1280 and 375).
   // Texas cluster: San Antonio below-left, Austin right, Fort Worth left, Dallas right.
   const labelOff = {
-    austin:        { dx: 11, dy: 4,  anchor: "start" },
-    "san-antonio": { dx: -11, dy: 16, anchor: "end" },
-    "fort-worth":  { dx: -11, dy: -5, anchor: "end" },
-    dallas:        { dx: 11, dy: -5, anchor: "start" },
-    houston:       { dx: 11, dy: 16, anchor: "start" },
-    miami:         { dx: 11, dy: 14, anchor: "start" },
-    orlando:       { dx: 11, dy: -8, anchor: "start" },
-    tampa:         { dx: -11, dy: 14, anchor: "end" },
-    "bay-area":    { dx: 11, dy: 4,  anchor: "start" },
+    austin:        { dx: 11, dy: 4,   anchor: "start" },
+    "san-antonio": { dx: -11, dy: 16,  anchor: "end" },
+    "fort-worth":  { dx: -11, dy: -14, anchor: "end" },
+    dallas:        { dx: 11, dy: -14,  anchor: "start" },
+    houston:       { dx: 11, dy: 16,   anchor: "start" },
+    miami:         { dx: 11, dy: 14,   anchor: "start" },
+    orlando:       { dx: 11, dy: -14,  anchor: "start" },
+    tampa:         { dx: -11, dy: 14,  anchor: "end" },
+    "bay-area":    { dx: 11, dy: 4,    anchor: "start" },
   };
 
   for (const city of state.cities) {
     const [x, y] = project(city.lon, city.lat);
     const g = document.createElementNS(svgNS, "g");
     g.style.cursor = "pointer";
+    g.setAttribute("class", "pin-group");
     const sel = city.slug === state.selected;
     const circ = document.createElementNS(svgNS, "circle");
     circ.setAttribute("class", sel ? "pin selected" : "pin");
@@ -240,11 +257,21 @@ function buildMiniMap() {
     const label = document.createElementNS(svgNS, "text");
     const off = labelOff[city.slug] || { dx: 11, dy: 4, anchor: "start" };
     label.setAttribute("class", sel ? "pin-label selected" : "pin-label");
-    label.setAttribute("x", (x + off.dx).toFixed(1));
-    label.setAttribute("y", (y + off.dy).toFixed(1));
     label.setAttribute("text-anchor", off.anchor || "start");
-    label.setAttribute("dominant-baseline", "middle");
-    label.textContent = city.short_name;
+    const nameEl = document.createElementNS(svgNS, "tspan");
+    nameEl.setAttribute("class", "pin-name");
+    nameEl.setAttribute("x", (x + off.dx).toFixed(1));
+    nameEl.setAttribute("y", (y + off.dy).toFixed(1));
+    nameEl.setAttribute("dominant-baseline", "middle");
+    nameEl.textContent = city.short_name;
+    const satEl = document.createElementNS(svgNS, "tspan");
+    satEl.setAttribute("class", "pin-sat");
+    satEl.setAttribute("x", (x + off.dx).toFixed(1));
+    satEl.setAttribute("dy", "1.25em");
+    const satPct = fmtPctWhole(city.pct_of_goal);
+    satEl.textContent = satPct ? `sat ${satPct}` : "sat n/a";
+    label.appendChild(nameEl);
+    label.appendChild(satEl);
     const activate = () => selectCity(city.slug, { fromPicker: true });
     g.addEventListener("click", activate);
     g.addEventListener("keydown", (e) => {
@@ -312,14 +339,31 @@ function renderPanel() {
   const pct = city.pct_of_goal;
   const headline = $("#stat-pct-goal");
   const barFill = $("#bar-fill");
-  if (pct == null) {
+  const barDot = $("#bar-dot");
+  const satBar = $("#sat-bar");
+  const market = $("#stat-market-text");
+  const pctLabel = fmtPctWhole(pct);
+  if (pct == null || !pctLabel) {
     headline.textContent = "n/a";
     headline.className = "headline-num na";
     barFill.style.width = "0%";
+    if (barDot) {
+      barDot.hidden = true;
+      barDot.style.left = "0%";
+    }
+    if (market) market.textContent = "market saturation";
+    if (satBar) satBar.setAttribute("aria-label", "Progress toward robotaxi saturation is not available, with a 50 percent marker");
   } else {
-    headline.textContent = fmtPct(pct, 1);
+    headline.textContent = pctLabel;
     headline.className = "headline-num";
-    barFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    const pos = barPosition(pct);
+    barFill.style.width = `${pos}%`;
+    if (barDot) {
+      barDot.hidden = false;
+      barDot.style.left = `${pos}%`;
+    }
+    if (market) market.textContent = "market saturation";
+    if (satBar) satBar.setAttribute("aria-label", `Progress toward robotaxi saturation, ${pctLabel}, with a 50 percent marker`);
   }
 
   const el50 = $("#stat-50-date");
@@ -333,7 +377,8 @@ function renderPanel() {
     }
   }
 
-  const vmt = fmtSharePct(city.robotaxi_share_of_local_vmt);
+  const vmtFrac = city.robotaxi_share_of_local_vmt;
+  const vmt = vmtFrac == null ? null : fmtPctWhole(vmtFrac * 100);
   setStat("stat-vmt", vmt ?? "n/a", !vmt);
   const per = city.robotaxis_per_100k == null ? null : city.robotaxis_per_100k.toFixed(1);
   setStat("stat-per100k", per ?? "n/a", per == null);
@@ -341,11 +386,48 @@ function renderPanel() {
   if (grow == null) {
     setStat("stat-growth", "n/a", true, "no weekly tracker history");
   } else {
-    setStat("stat-growth", `${(grow * 100).toFixed(1)}%/wk (est.)`, false, city.weekly_fleet_growth_note || "");
+    const gLabel = fmtPctWhole(grow * 100) || "n/a";
+    setStat("stat-growth", `${gLabel}/wk (est.)`, false, city.weekly_fleet_growth_note || "");
   }
-  const expl = (state.data && state.data.douma_explainer) || "James Douma's Chicago model: 1 robotaxi per ~250 people = saturation/equilibrium";
   const sub = $("#douma-explainer");
-  if (sub) sub.textContent = expl;
+  if (sub) {
+    sub.textContent = "according to James Douma’s Chicago model (1 robotaxi per ~250 people = saturation/equilibrium)";
+  }
+
+  const setDetail = (id, text, muted) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = muted ? "na" : "";
+  };
+  setDetail("detail-robotaxis", city.robotaxis == null ? "n/a" : fmtInt(city.robotaxis), city.robotaxis == null);
+  setDetail("detail-goal", city.douma_goal == null ? "n/a" : fmtInt(city.douma_goal), city.douma_goal == null);
+  setDetail("detail-residents", city.residents == null ? "n/a" : fmtInt(city.residents), city.residents == null);
+  setDetail(
+    "detail-50",
+    city.projected_50pct_date ? `${city.projected_50pct_date} (est.)` : "n/a",
+    !city.projected_50pct_date
+  );
+  setDetail(
+    "detail-90",
+    city.projected_90pct_date ? `${city.projected_90pct_date} (est.)` : "n/a",
+    !city.projected_90pct_date
+  );
+}
+
+function setupSatDetail() {
+  const btn = $("#btn-sat-detail");
+  const detail = $("#sat-detail");
+  if (!btn || !detail || btn.dataset.bound) return;
+  btn.dataset.bound = "1";
+  const sync = (open) => {
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.setAttribute("aria-label", open ? "Hide saturation details" : "Show saturation details");
+    detail.hidden = !open;
+  };
+  btn.addEventListener("click", () => {
+    sync(btn.getAttribute("aria-expanded") !== "true");
+  });
 }
 
 function setStat(id, text, muted, note) {
@@ -507,6 +589,7 @@ async function init() {
   const hash = decodeURIComponent((location.hash || "").replace(/^#/, ""));
   if (hash && state.cities.some((c) => c.slug === hash)) state.selected = hash;
 
+  setupSatDetail();
   $("#lookup-form").addEventListener("submit", onSubmit);
   $("#btn-locate").addEventListener("click", onLocate);
   $("#status").addEventListener("click", (e) => {
