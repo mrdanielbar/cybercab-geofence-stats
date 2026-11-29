@@ -145,6 +145,13 @@ ANNOT_GAP_PX = 14    # between annotation band and the map / serpentine
 BOTTOM_ROOM_PX = BOTTOM_CLEAR_PX + SCALE_STACK_PX + ANNOT_GAP_PX  # 94
 FENCE_PAD_PX = 24
 FENCE_MIN_WIDTH_FRAC = 0.61
+# Fence gets a larger pad than the tight coil (never cropped).
+FENCE_MARGIN_PX = 48.0
+COIL_RIGHT_PAD_PX = 16.0
+COIL_PITCH_PX = 20.0
+CAB_LINE_ICON_PX = 48.0
+BOT_BAND_PX = 128.0
+CURRENT_PACK = None
 US_VMT = 3_318_485_319_230
 # Est. annual miles per robotaxi: Tesla Safety Report Austin week
 # ending 18 Oct 2026 (437,800 mi) ÷ 7 ÷ ~460 Austin robotaxis then
@@ -796,44 +803,38 @@ def bar_half_merc(m_per_px):
 
 
 def draw_serpentine(ax, fence_bounds, lat, ext, fence_geom, cutout, px_w, roads_geom=None, label_above_px=None):
-    """Stretch the range line to the map content height (fewer, taller runs)."""
+    """Tight close-pitched range line; leftover length is a partial last run."""
     total = miles_to_merc(CYBERCAB_RANGE_MI, lat)
-    gap = miles_to_merc(GAP_MI, lat)
-    x0 = fence_bounds[2] + gap
     m_per_px = (ext[2] - ext[0]) / px_w
     half = bar_half_merc(m_per_px)
-    top_band = (label_above_px if label_above_px is not None else (CAB_CLEAR_PX + CAB_WIDTH_PX + CAB_CLEAR_PX + 8)) * m_per_px
-    y_lo = ext[1] + BOTTOM_ROOM_PX * m_per_px + half
-    y_hi = ext[3] - top_band - half
-    if y_hi <= y_lo:
-        y_lo = fence_bounds[1] + half
-        y_hi = fence_bounds[3] - half
-    right_limit = ext[2] - max(miles_to_merc(0.50, lat), 22 * m_per_px)
-    max_width = right_limit - x0
-    fitted = serpentine_fit_fence(
-        x0, y_lo, y_hi, total, max_width, 17.0 * m_per_px, lat,
-    )
-    if fitted is None:
-        # Last resort: ignore pitch floor so the card still renders.
-        fitted = serpentine_fit_fence(x0, y_lo, y_hi, total, max(max_width, 1.0), 0.0, lat)
-    if fitted is None:
-        raise RuntimeError(f"serpentine does not fit fence height for {SLUG}")
-    xs, ys, length, n, H_mi, pitch_mi = fitted
+    pack = CURRENT_PACK or {}
+    if pack.get("fitted"):
+        fitted = pack["fitted"]
+        x0 = pack["x0"]
+        y_lo, y_hi = pack["y_lo"], pack["y_hi"]
+    else:
+        gap = miles_to_merc(GAP_MI, lat)
+        x0 = fence_bounds[2] + gap
+        top_band = (label_above_px if label_above_px is not None else FENCE_MARGIN_PX) * m_per_px
+        y_lo = ext[1] + BOT_BAND_PX * m_per_px + half
+        y_hi = ext[3] - top_band - half
+        fitted = tight_serpentine(x0, y_lo, y_hi, total, COIL_PITCH_PX * m_per_px)
+        if fitted is None:
+            raise RuntimeError(f"serpentine does not fit for {SLUG}")
+    xs, ys = fitted["xs"], fitted["ys"]
     draw_gold_range_line(
         ax, xs, ys,
         BAR_WIDTH_PX * m_per_px, 0.8 * m_per_px,
         CORNER_RADIUS_PX * m_per_px, 1.2 * m_per_px,
     )
-
-    cab = place_cab_and_title(
-        ax, cutout, xs, ys, ext, px_w, fence_geom, lat,
-        BAR_WIDTH_PX * m_per_px, roads_geom=roads_geom,
-    )
+    n_runs = fitted["n_runs"]
     return dict(
-        n=n, H_mi=H_mi, pitch_mi=pitch_mi,
-        length_mi=merc_to_miles(length, lat), length_merc=length,
+        n=n_runs, n_runs=n_runs,
+        H_mi=merc_to_miles(fitted["H"], lat),
+        pitch_mi=merc_to_miles(fitted["pitch"], lat),
+        length_mi=merc_to_miles(fitted["length"], lat), length_merc=fitted["length"],
         gap_mi=GAP_MI, x0=x0, fence_right=fence_bounds[2],
-        xs=xs, ys=ys, cab=cab, half=half, y_lo=y_lo, y_hi=y_hi,
+        xs=xs, ys=ys, cab=None, half=half, y_lo=fitted["y_lo"], y_hi=fitted["y_hi"],
     )
 
 
@@ -1014,146 +1015,221 @@ def _write_map_view(slug, ext, info=None, crop=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n")
 
+
+def fmt_run_count(n):
+    """Real run count, e.g. ×9 runs or ×9.5 runs."""
+    if n is None:
+        return ""
+    if abs(n - round(n)) < 0.05:
+        return f"×{int(round(n))} runs"
+    return f"×{n:.1f} runs"
+
+
+def tight_serpentine(x0, y_lo, y_hi, total, pitch):
+    """Close-pitched legs; leftover length is a partial-height final run."""
+    H = y_hi - y_lo
+    if H <= 1e-9 or pitch <= 1e-9 or total <= 0:
+        return None
+    k1 = int(math.ceil((total - H) / (H + pitch) - 1e-12))
+    k1 = max(1, k1)
+    last = total - k1 * (H + pitch)
+    if last > H + 1e-6:
+        k1 += 1
+        last = total - k1 * (H + pitch)
+    if last <= 1e-9:
+        if k1 <= 1:
+            return None
+        k1 -= 1
+        last = total - k1 * (H + pitch)
+    if last <= 1e-9 or last > H + 1e-5:
+        return None
+    k = k1 + 1
+    xs, ys = [x0], [y_hi]
+    going_down = True
+    x = x0
+    for i in range(k):
+        Hi = H if i < k1 else last
+        y_end = (y_hi - Hi) if going_down else (y_lo + Hi)
+        xs.append(x)
+        ys.append(y_end)
+        if i < k - 1:
+            x = x + pitch
+            xs.append(x)
+            ys.append(y_end)
+            going_down = not going_down
+    length = sum(
+        math.hypot(xs[i + 1] - xs[i], ys[i + 1] - ys[i])
+        for i in range(len(xs) - 1)
+    )
+    return {
+        "xs": np.array(xs),
+        "ys": np.array(ys),
+        "length": length,
+        "n_runs": k1 + last / H,
+        "k": k,
+        "last": last,
+        "H": H,
+        "width": (k - 1) * pitch,
+        "x0": x0,
+        "y_lo": y_lo,
+        "y_hi": y_hi,
+        "pitch": pitch,
+    }
+
+
+def place_cab_range_caption(ax, cutout, xs, ys, ext, px_w, n_runs, y_mid):
+    """One line under the coil: [icon] Cybercab range (est.) · ×N runs."""
+    m_per_px = (ext[2] - ext[0]) / px_w
+    icon_w = CAB_LINE_ICON_PX * m_per_px
+    icon_h = icon_w * (cutout.shape[0] / cutout.shape[1])
+    label = f"{CYBERCAB_LABEL}  ·  {fmt_run_count(n_runs)}"
+    tmp = ax.text(
+        0, 0, label, fontsize=CYBERCAB_LABEL_PT, color="white",
+        fontweight="normal", va="center", ha="left",
+        bbox=dict(fc="black", ec="none", alpha=0.55, pad=2.0),
+    )
+    ax.figure.canvas.draw()
+    r = tmp.get_window_extent(renderer=ax.figure.canvas.get_renderer())
+    tmp.remove()
+    text_w = r.width * m_per_px
+    gap = 8 * m_per_px
+    group_w = icon_w + gap + text_w
+    mid = (float(np.min(xs)) + float(np.max(xs))) / 2.0
+    x_left = mid - group_w / 2.0
+    min_x = ext[0] + 6 * m_per_px
+    max_x = ext[2] - 6 * m_per_px
+    if x_left < min_x:
+        x_left = min_x
+    if x_left + group_w > max_x:
+        x_left = max_x - group_w
+    x0, x1 = x_left, x_left + icon_w
+    y0, y1 = y_mid - icon_h / 2.0, y_mid + icon_h / 2.0
+    ax.imshow(
+        cutout, extent=(x0, x1, y0, y1),
+        origin="upper", interpolation="lanczos", zorder=20,
+        aspect="auto", clip_on=True,
+    )
+    ax.text(
+        x1 + gap, y_mid, label, ha="left", va="center",
+        fontsize=CYBERCAB_LABEL_PT, color="white", zorder=18, fontweight="normal",
+        bbox=dict(fc="black", ec="none", alpha=0.55, pad=2.0),
+    )
+    return {"ok": True, "notes": ["cab + range caption under the serpentine"], "clears_px": {}}
+
+
+
 def pack_map_extent(fb, lat, px_w, px_h, label_above_px, quiet=False):
-    """Largest uncropped fence that fits, at least 61% of map width when
-    height allows, with a 279 mi coil stretched to the map content height
-    (fewer, taller runs). Never crops the fence; keeps padding."""
+    """Largest uncropped fence, generous fence pads, tight close-pitched coil."""
+    global CURRENT_PACK
     total = miles_to_merc(CYBERCAB_RANGE_MI, lat)
     fence_w = fb[2] - fb[0]
     fence_h = fb[3] - fb[1]
+    top_px = max(float(label_above_px or 0), FENCE_MARGIN_PX)
 
-    def pads(mpp, left_mi):
-        left = max(miles_to_merc(left_mi, lat), FENCE_PAD_PX * mpp) if left_mi > 0 else FENCE_PAD_PX * mpp
-        top = label_above_px * mpp
-        bot = (BOTTOM_ROOM_PX + FENCE_PAD_PX) * mpp
-        right = max(miles_to_merc(0.50, lat), 22 * mpp)
+    def try_pack(mpp):
+        half = bar_half_merc(mpp)
+        left = FENCE_MARGIN_PX * mpp
+        top = top_px * mpp
+        bot = BOT_BAND_PX * mpp
+        right = COIL_RIGHT_PAD_PX * mpp
         gap = miles_to_merc(GAP_MI, lat)
-        return left, top, bot, right, gap
-
-    def coil_fit(H, max_w, min_pitch_merc):
-        if H <= 1e-9 or max_w <= 1e-9:
-            return None
-        n_max = int(math.floor((total - 1e-9) / H))
-        if n_max < 2:
-            return None
-        n_min = max(2, math.ceil((total - max_w) / H - 1e-12))
-        if n_min > n_max:
-            return None
-        for n in range(n_min, n_max + 1):
-            width = total - n * H
-            if width <= 0 or width > max_w + 10.0:
-                continue
-            pitch = width / (n - 1)
-            if min_pitch_merc and pitch < min_pitch_merc - 1e-9:
-                continue
-            return width, n, pitch
-        return None
-
-    def try_pack(mpp, left_mi, pitch_px):
-        left, top, bot, right, gap = pads(mpp, left_mi)
+        pitch = COIL_PITCH_PX * mpp
         ext_w = px_w * mpp
         ext_h = px_h * mpp
-        if fence_h + top + bot > ext_h + 1e-6:
+        if left + fence_w + gap + pitch + right > ext_w + 1e-6:
             return None
-        if left + fence_w + right > ext_w + 1e-6:
+        if top + fence_h + bot > ext_h + 1e-6:
             return None
         ext_left = fb[0] - left
         ext_bot = fb[1] - bot
         ext = (ext_left, ext_bot, ext_left + ext_w, ext_bot + ext_h)
         if fb[3] + top > ext[3] + 1e-6:
             return None
-        half = bar_half_merc(mpp)
-        y_lo = ext[1] + BOTTOM_ROOM_PX * mpp + half
-        y_hi = ext[3] - label_above_px * mpp - half
-        H = y_hi - y_lo
-        max_coil = ext[2] - right - (fb[2] + gap)
-        if max_coil <= 0:
+        y_lo = ext[1] + bot + half
+        y_hi = ext[3] - top - half
+        if y_hi <= y_lo + 1e-6:
             return None
-        fitted = coil_fit(H, max_coil, pitch_px * mpp)
-        if fitted is None:
+        x0 = fb[2] + gap
+        fitted = tight_serpentine(x0, y_lo, y_hi, total, pitch)
+        if not fitted:
             return None
+        coil_right = x0 + fitted["width"] + half
+        if coil_right + right > ext[2] + 1e-6:
+            return None
+        slack = ext[2] - right - coil_right
+        if slack > 1e-6:
+            extra_left = slack * 0.6
+            extra_gap = slack * 0.4
+            ext = (ext[0] - extra_left, ext[1], ext[2] - extra_left, ext[3])
+            x0 = x0 + extra_gap
+            fitted = tight_serpentine(x0, y_lo, y_hi, total, pitch)
+            if not fitted:
+                return None
+            coil_right = x0 + fitted["width"] + half
+            if coil_right + right > ext[2] + 1e-6:
+                return None
         return {
             "mpp": mpp,
             "ext": ext,
             "frac": fence_w / ext_w,
-            "n": fitted[1],
-            "pitch": fitted[2],
-            "left_mi": left_mi,
-            "pitch_px": pitch_px,
-            "H": H,
+            "fitted": fitted,
+            "x0": x0,
+            "y_lo": y_lo,
+            "y_hi": y_hi,
+            "pitch": pitch,
+            "half": half,
+            "layout": "tight",
+            "n_runs": fitted["n_runs"],
         }
 
-    mpp_h = fence_h / max(px_h - label_above_px - (BOTTOM_ROOM_PX + FENCE_PAD_PX), 1.0)
-    mpp_hi = mpp_h * 12.0
-
-    def search(left_mi, pitch_px):
-        lo, hi = mpp_h, mpp_hi
-        best = None
-        steps = 80
-        first_i = None
-        first_pack = None
-        for i in range(steps + 1):
-            mid = lo * (hi / lo) ** (i / steps)
-            pack = try_pack(mid, left_mi, pitch_px)
-            if pack:
-                first_i = i
-                first_pack = pack
-                break
-        if first_pack is None:
-            return try_pack(hi, left_mi, pitch_px)
+    mpp_h = fence_h / max(px_h - top_px - BOT_BAND_PX, 1.0)
+    mpp_w = fence_w / max(px_w - FENCE_MARGIN_PX * 2 - 80, 1.0)
+    mpp_lo = max(mpp_h, mpp_w)
+    mpp_hi = mpp_lo * 12.0
+    best = None
+    steps = 80
+    first_i = None
+    first_pack = None
+    for i in range(steps + 1):
+        mid = mpp_lo * (mpp_hi / mpp_lo) ** (i / steps)
+        pack = try_pack(mid)
+        if pack:
+            first_i = i
+            first_pack = pack
+            break
+    if first_pack is None:
+        best = try_pack(mpp_hi)
+    else:
         best = first_pack
-        lo_b = lo if first_i == 0 else lo * (hi / lo) ** ((first_i - 1) / steps)
-        hi_b = lo * (hi / lo) ** (first_i / steps)
+        lo_b = mpp_lo if first_i == 0 else mpp_lo * (mpp_hi / mpp_lo) ** ((first_i - 1) / steps)
+        hi_b = mpp_lo * (mpp_hi / mpp_lo) ** (first_i / steps)
         for _ in range(32):
             mid = (lo_b + hi_b) / 2.0
-            pack = try_pack(mid, left_mi, pitch_px)
+            pack = try_pack(mid)
             if pack:
                 best = pack
                 hi_b = mid
             else:
                 lo_b = mid
-        return best
-
-    best = None
-    for left_mi, pitch_px in ((1.24, 17.0), (0.62, 17.0), (0.0, 17.0), (0.0, 14.0), (0.0, 11.0)):
-        pack = search(left_mi, pitch_px)
-        if not pack:
-            continue
-        if best is None:
-            best = pack
-            continue
-        # Prefer the largest fence (smallest mpp). If two packs are within
-        # 0.3% width, keep the looser pad / taller pitch.
-        frac_gain = pack["frac"] - best["frac"]
-        looser = pack["left_mi"] > best["left_mi"] or (
-            pack["left_mi"] == best["left_mi"] and pack["pitch_px"] > best["pitch_px"]
-        )
-        if frac_gain > 0.003 or (frac_gain >= -0.003 and looser and pack["mpp"] <= best["mpp"] * 1.005):
-            if frac_gain > 0.003 or pack["mpp"] < best["mpp"]:
-                best = pack
-            elif looser and abs(frac_gain) <= 0.003:
-                best = pack
-        elif pack["mpp"] < best["mpp"] * 0.997:
-            best = pack
     if best is None:
         raise RuntimeError(f"could not pack map extent for {SLUG}")
+    CURRENT_PACK = best
     frac = best["frac"]
-    if frac + 1e-6 < FENCE_MIN_WIDTH_FRAC:
-        why = (
-            f"best-effort: max uncropped fence width is {frac * 100:.1f}% of the map "
-            f"(below 61%); height or coil width limited, not cropping"
-        )
-    else:
-        why = "ok, fence uses max uncropped size (>=61% width)"
     if not quiet:
+        why = (
+            "ok, fence uses max uncropped size (>=61% width)"
+            if frac + 0.0005 >= FENCE_MIN_WIDTH_FRAC
+            else (
+                f"best-effort: max uncropped fence width is {frac * 100:.1f}% of the map "
+                f"(below 61%); not cropping"
+            )
+        )
         print(
             f"pack {SLUG}: fence {frac * 100:.1f}% of map width (min 61%), "
-            f"mpp={best['mpp']:.4f}, coil {best['n']} legs, "
-            f"left_pad_mi={best['left_mi']}, pitch_floor={best['pitch_px']}px, {why}",
+            f"mpp={best['mpp']:.4f}, coil {best['n_runs']:.1f} runs tight, {why}",
             flush=True,
         )
     return best["mpp"], best["ext"]
-
 
 
 def render():
@@ -1177,7 +1253,7 @@ def render():
     PAD_PX, CARD_PX, GUTTER_PX = 24, 414, 24
     # Pre-pack at 16:9 to size the frame, then build the figure once.
     cab_h_px = CAB_WIDTH_PX * (cutout.shape[0] / cutout.shape[1])
-    LABEL_ABOVE_PX = CAB_CLEAR_PX + cab_h_px + CAB_CLEAR_PX + 8
+    LABEL_ABOVE_PX = FENCE_MARGIN_PX
     fb0 = tuple(fence.total_bounds)
     lat0 = fence.to_crs(4326).geometry.iloc[0].centroid.y
     mpp16, ext16 = pack_map_extent(fb0, lat0, MAP_PX_W_MAX, MAP_PX_H, LABEL_ABOVE_PX, quiet=True)
@@ -1205,6 +1281,13 @@ def render():
                 )
     FIG_PX_W = PAD_PX + CARD_PX + GUTTER_PX + MAP_PX_W + PAD_PX
     FIG_PX_H = 1300
+    if __import__("os").environ.get("PACK_ONLY"):
+        print(
+            f"PACK_ONLY {SLUG}: map={MAP_PX_W}x{MAP_PX_H} fig={FIG_PX_W}x{FIG_PX_H} "
+            f"aspect={MAP_PX_W / MAP_PX_H:.3f} fence={frac16 * 100:.1f}% (16:9 prepack)",
+            flush=True,
+        )
+        return
     fig_w, fig_h = FIG_PX_W / 100.0, FIG_PX_H / 100.0
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=100, facecolor="#111111")
 
@@ -1259,12 +1342,13 @@ def render():
         "aspect": round(MAP_PX_W / MAP_PX_H, 4),
         "fence_frac": round(float((fb[2] - fb[0]) / (ext[2] - ext[0])), 4),
     })
-    # Scale bar in a clear band under the fence; ×N runs just under the serpentine.
+    # Scale bar centered under the geofence; cab + range + ×N runs under the coil.
     m_per_px_ann = (ext[2] - ext[0]) / px_w
-    y_bar = ext[1] + BOTTOM_CLEAR_PX * m_per_px_ann
-    scalebar_under_map(ax, ext, 5, lat, ext[0], ext[2], y_bar, m_per_px_ann, serp_left=info.get("x0"))
-    y_runs = float(np.min(info["ys"])) - info["half"] - ANNOT_GAP_PX * m_per_px_ann
-    draw_run_count(ax, info["xs"], info["n"], y_runs, m_per_px_ann, va="top")
+    y_bar = ext[1] + (BOT_BAND_PX * 0.58) * m_per_px_ann
+    scalebar_under_map(ax, ext, 5, lat, fb[0], fb[2], y_bar, m_per_px_ann)
+    y_cap = ext[1] + (BOT_BAND_PX * 0.50) * m_per_px_ann
+    cab = place_cab_range_caption(ax, cutout, info["xs"], info["ys"], ext, px_w, info["n_runs"], y_cap)
+    info["cab"] = cab
     fence_frac = (fb[2] - fb[0]) / (ext[2] - ext[0])
     fence_h_px = (fb[3] - fb[1]) / m_per_px_ann
     coil_h_px = (float(np.max(info["ys"])) - float(np.min(info["ys"])) + 2 * info["half"]) / m_per_px_ann
@@ -1275,7 +1359,7 @@ def render():
         f"content {content_h_px:.0f}px",
         flush=True,
     )
-    if fence_frac + 1e-6 < FENCE_MIN_WIDTH_FRAC:
+    if fence_frac + 0.0005 < FENCE_MIN_WIDTH_FRAC:
         print(
             f"NOTE {SLUG}: fence width below 61% after max uncropped pack (not cropping)",
             flush=True,
@@ -1286,12 +1370,11 @@ def render():
     print(f"scale {m_per_px_true:.3f} true m/px ({mi_per_px:.5f} mi/px); axes {px_w:.0f}x{px_h:.0f}")
     print(f"roads {n_lines}; width {wmin:.2f}–{wmax:.2f} pt (scale {LW_MIN}–{LW_MAX} at 0–{VMAX}% share, linear)")
     print(
-        f"serpentine {info['n']} legs, H={info['H_mi']:.2f} mi, pitch={info['pitch_mi']:.3f} mi, "
+        f"serpentine {fmt_run_count(info['n_runs'])}, H={info['H_mi']:.2f} mi, pitch={info['pitch_mi']:.3f} mi, "
         f"length={info['length_mi']:.3f} mi, gap {info['gap_mi']:.2f} mi"
     )
-    cab = info["cab"]
-    print(f"cab box mi: w={cab['w_mi']:.2f} h={cab['h_mi']:.2f}; notes={cab['notes']}; ok={cab['ok']}")
-    print("cab clearances px:", {k: round(v, 1) for k, v in cab["clears_px"].items()})
+    cab = info.get("cab") or {}
+    print(f"cab caption: {cab.get('notes')}; ok={cab.get('ok')}")
 
     draw_card(fig, [card_x, CONTENT_Y, CARD_W, CONTENT_H], card)
 

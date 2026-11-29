@@ -1615,7 +1615,7 @@ function renderPlaceLabels(city, hostId) {
     for (const other of labels) {
       const dx = other.left - left;
       const dy = (other.top - top) * 1.4;
-      if (dx * dx + dy * dy < 64) return;
+      if (dx * dx + dy * dy < 220) return;
     }
     labels.push({ name, left, top });
   };
