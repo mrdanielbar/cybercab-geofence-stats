@@ -14,6 +14,22 @@ const COLORS = {
   miami: "#FB7185",
   "bay-area": "#9BA3AF",
 };
+const COLORS_LIGHT = {
+  austin: "#8a6508",
+  dallas: "#0b5f99",
+  houston: "#a14a12",
+  "san-antonio": "#0d6b45",
+  "fort-worth": "#5b3dc4",
+  tampa: "#0f7a74",
+  orlando: "#0a6f99",
+  miami: "#c4364c",
+  "bay-area": "#4a525c",
+};
+function cityColor(slug) {
+  const light = document.documentElement.getAttribute("data-theme") === "light";
+  const table = light ? COLORS_LIGHT : COLORS;
+  return table[slug] || COLORS[slug] || "#888";
+}
 
 const T0 = new Date(2026, 10, 29); // 29 Nov 2026
 const WEEK = 7 / 365.25;
@@ -85,7 +101,23 @@ function fmtMonthYear(d) {
 
 function fmtMonYY(d) {
   if (!d || Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("en-US", { month: "short", year: "2-digit" });
+  return d.toLocaleString("en-US", { month: "short", year: "numeric" });
+}
+
+function fmtDayMonYear(d) {
+  if (!d || Number.isNaN(d.getTime())) return "";
+  const day = d.getDate();
+  const mon = d.toLocaleString("en-US", { month: "short" });
+  return `${day} ${mon} ${d.getFullYear()}`;
+}
+
+function lastPublishedDate(city) {
+  const pts = ((city && city.points) || [])
+    .filter((p) => p.in_service != null && p.date)
+    .map((p) => ({ d: parseISO(p.date), n: p.in_service }))
+    .filter((p) => p.d && !Number.isNaN(p.d.getTime()))
+    .sort((a, b) => a.d - b.d);
+  return pts.length ? pts[pts.length - 1].d : null;
 }
 
 function weeksFromT0(d) {
@@ -273,23 +305,34 @@ function ensureSection() {
   return qs("#growth");
 }
 
-function renderAll() {
+function renderAll(opts = {}) {
   if (!ensureSection()) return;
-  renderPicker();
+  const live = !!opts.live;
+  if (!live) {
+    renderPicker();
+    renderSliders();
+    renderTiles();
+    renderTable();
+    renderStageExplainer();
+  }
   renderChart();
-  renderSliders();
-  renderTiles();
-  renderTable();
   renderFleetLine();
-  renderStageExplainer();
   document.dispatchEvent(new CustomEvent("growthmodel:update"));
-  const selected = (window.state && window.state.selected) || (document.getElementById("panel-title") && null);
-  // Re-apply panel hook for the currently shown city.
   const title = qs("#panel-title");
   if (title) {
     const city = model.cities.find((c) => c.name === title.textContent || c.short_name === title.textContent || (c.card && c.card.title === title.textContent));
     if (city) applyToPanel(city.card || city);
   }
+}
+
+function measuredGlobalWeekly() {
+  const ref = model.history && model.history.austin_reference;
+  if (ref && ref.weekly != null) return ref.weekly;
+  return 0.035;
+}
+
+function ratesClose(a, b) {
+  return a != null && b != null && Math.abs(a - b) < 1e-6;
 }
 
 function renderPicker() {
@@ -298,8 +341,25 @@ function renderPicker() {
   host.innerHTML = "";
   const lab = document.createElement("span");
   lab.className = "growth-picker-label";
-  lab.textContent = "Cities (max 3)";
+  lab.textContent = "Cities";
   host.appendChild(lab);
+  const selectable = model.cities.filter((c) => !(c.fit && c.fit.kind === "none"));
+  const allOn = selectable.length > 0 && selectable.every((c) => model.selected.includes(c.slug));
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.className = "growth-select-all";
+  allBtn.textContent = allOn ? "Clear all" : "Select all";
+  allBtn.setAttribute("aria-pressed", allOn ? "true" : "false");
+  allBtn.addEventListener("click", () => {
+    if (allOn) {
+      const fallback = DEFAULT_SELECTED.filter((s) => selectable.some((c) => c.slug === s));
+      model.selected = fallback.length ? fallback.slice() : [selectable[0].slug];
+    } else {
+      model.selected = selectable.map((c) => c.slug);
+    }
+    renderAll();
+  });
+  host.appendChild(allBtn);
   for (const c of model.cities) {
     if (c.fit && c.fit.kind === "none") continue;
     const b = document.createElement("button");
@@ -308,7 +368,7 @@ function renderPicker() {
     b.setAttribute("aria-pressed", model.selected.includes(c.slug) ? "true" : "false");
     const sw = document.createElement("span");
     sw.className = "swatch";
-    sw.style.background = COLORS[c.slug] || "#aaa";
+    sw.style.background = cityColor(c.slug);
     b.appendChild(sw);
     b.appendChild(document.createTextNode(c.short_name));
     b.addEventListener("click", () => toggleCity(c.slug));
@@ -316,7 +376,7 @@ function renderPicker() {
   }
   const hint = document.createElement("span");
   hint.className = "growth-picker-hint";
-  hint.textContent = "Toggle cities to compare. Default: Austin, Dallas, Houston. No limit.";
+  hint.textContent = "Pick cities to compare. Default: Austin, Dallas, Houston.";
   host.appendChild(hint);
 }
 
@@ -375,7 +435,7 @@ function renderSliders() {
       kind: "city",
       slug,
       title: c.short_name,
-      color: COLORS[slug],
+      color: cityColor(slug),
       weekly: w,
       source: src,
       date50: dateForFrac(c, 0.5),
@@ -408,12 +468,17 @@ function sliderCard(opts) {
   if (opts.source && opts.source !== "default" && opts.source !== "none") {
     const tag = document.createElement("span");
     tag.className = "tag " + opts.source;
-    tag.textContent = opts.source === "assumed" ? "assumed" : opts.source;
+    const srcLabel = { assumed: "Assumed", fitted: "Fitted", custom: "Custom" };
+    tag.textContent = srcLabel[opts.source] || opts.source;
+
     who.appendChild(tag);
   }
-  const val = document.createElement("span");
+  const val = document.createElement("button");
+  val.type = "button";
   val.className = "value";
   val.textContent = fmtRate(opts.weekly);
+  val.setAttribute("aria-label", opts.title + " weekly growth rate, click to type");
+  val.title = "Click to type a rate";
   head.appendChild(who);
   head.appendChild(val);
   const input = document.createElement("input");
@@ -421,12 +486,52 @@ function sliderCard(opts) {
   input.min = String(SLIDER_MIN);
   input.max = String(SLIDER_MAX);
   input.step = "0.1";
-  input.value = opts.weekly != null ? (opts.weekly * 100).toFixed(1) : "3.5";
+  input.value = opts.weekly != null ? (opts.weekly * 100).toFixed(1) : (measuredGlobalWeekly() * 100).toFixed(1);
   input.setAttribute("aria-label", opts.title + " weekly growth rate");
-  input.addEventListener("input", () => {
-    const w = parseFloat(input.value) / 100;
+  const applyLive = (w) => {
     val.textContent = fmtRate(w);
     opts.oninput(w);
+    renderAll({ live: true });
+  };
+  input.addEventListener("input", () => {
+    const w = parseFloat(input.value) / 100;
+    if (!Number.isFinite(w)) return;
+    applyLive(w);
+  });
+  input.addEventListener("change", () => renderAll());
+  input.addEventListener("pointerup", () => renderAll());
+  input.addEventListener("touchend", () => renderAll());
+  val.addEventListener("click", () => {
+    const edit = document.createElement("input");
+    edit.type = "number";
+    edit.className = "value-edit";
+    edit.min = String(SLIDER_MIN);
+    edit.max = String(SLIDER_MAX);
+    edit.step = "0.1";
+    edit.inputMode = "decimal";
+    const currentPct = opts.weekly != null ? opts.weekly * 100 : measuredGlobalWeekly() * 100;
+    edit.value = currentPct.toFixed(1);
+    edit.setAttribute("aria-label", opts.title + " weekly growth rate in percent per week");
+    let closed = false;
+    const finish = (apply) => {
+      if (closed) return;
+      closed = true;
+      if (apply) {
+        let n = parseFloat(edit.value);
+        if (!Number.isFinite(n)) { renderSliders(); return; }
+        n = Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, n));
+        opts.oninput(n / 100);
+      }
+      renderAll();
+    };
+    edit.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    });
+    edit.addEventListener("blur", () => finish(true));
+    val.replaceWith(edit);
+    edit.focus();
+    edit.select();
   });
   const meta = document.createElement("p");
   meta.className = "growth-slider-meta";
@@ -435,6 +540,22 @@ function sliderCard(opts) {
   wrap.appendChild(head);
   wrap.appendChild(input);
   wrap.appendChild(meta);
+  if (opts.kind === "global") {
+    const measured = measuredGlobalWeekly();
+    const current = opts.weekly != null ? opts.weekly : measured;
+    if (!ratesClose(current, measured)) {
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.className = "growth-reset growth-reset-data";
+      reset.textContent = "Reset to data";
+      reset.addEventListener("click", () => {
+        model.globalWeekly = measured;
+        model.globalTouched = false;
+        renderAll();
+      });
+      wrap.appendChild(reset);
+    }
+  }
   if (opts.onreset && opts.source === "custom") {
     const reset = document.createElement("button");
     reset.type = "button";
@@ -649,13 +770,17 @@ function setupChartToggles() {
     if (btn.dataset.yscale) {
       model.yScale = btn.dataset.yscale;
       root.querySelectorAll("[data-yscale]").forEach((b) => {
-        b.classList.toggle("is-on", b === btn);
+        const on = b === btn;
+        b.classList.toggle("is-on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
       });
     }
     if (btn.dataset.timeline) {
       model.timeline = btn.dataset.timeline;
       root.querySelectorAll("[data-timeline]").forEach((b) => {
-        b.classList.toggle("is-on", b === btn);
+        const on = b === btn;
+        b.classList.toggle("is-on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
       });
     }
     renderChart();
@@ -726,7 +851,15 @@ function renderChart() {
   for (let w = week0; w <= week1; w += 26) {
     const x = xOfWeek(w);
     add("line", { x1: x, y1: m.t, x2: x, y2: m.t + ih, stroke: th.grid, "stroke-width": 1 });
-    add("text", { x, y: H - 14, fill: th.axis, "font-size": 11, "text-anchor": "middle" }).textContent = w === 0 ? "wk 0" : `wk ${w}`;
+    let tickLabel;
+    if (relative) {
+      tickLabel = w === 0 ? "week 0" : `week ${w}`;
+    } else {
+      const d = new Date(origin.getTime() + w * WEEK_MS);
+      tickLabel = fmtMonthYear(d);
+      if (tickLabel === "n/a") tickLabel = "";
+    }
+    add("text", { x, y: H - 14, fill: th.axis, "font-size": 11, "text-anchor": "middle" }).textContent = tickLabel;
   }
 
   const yTicks = logY
@@ -768,7 +901,7 @@ function renderChart() {
   for (const slug of model.selected) {
     const c = rec(slug);
     if (!c || c.N0 == null || !c.K) continue;
-    const color = COLORS[slug] || "#aaa";
+    const color = cityColor(slug);
     const r = rFor(c);
     const pts = (c.points || []).filter((p) => p.in_service != null);
     if (pts.length) {
@@ -829,7 +962,7 @@ function renderChart() {
   for (const slug of model.selected) {
     const c = rec(slug);
     if (!c || c.N0 == null || !c.K) continue;
-    const color = COLORS[slug] || "#aaa";
+    const color = cityColor(slug);
     for (const th of THRESHOLDS) {
       const hit = findThresholdCrossing(c, th.p);
       if (!hit || !hit.date || hit.date > projEnd) continue;
@@ -867,11 +1000,11 @@ function renderChart() {
         "data-slug": cr.slug, class: "x-dot",
       });
     }
-    const wk = cr.week != null ? `wk ${cr.week}` : "";
+    const wk = cr.week != null ? `week ${cr.week}` : "";
     const base = cr.historic ? wk : `${wk} (est.)`.trim();
-    const mon = fmtMonYY(cr.date);
+    const mon = fmtMonthYear(cr.date);
     const hover = cr.historic
-      ? `${mon}${wk ? ` · ${wk}` : ""} reached`
+      ? `${mon}${wk ? ` · ${wk}` : ""} · reached`
       : `${mon}${wk ? ` · ${wk}` : ""} (est.)`.trim();
     const prefer = crossLabelSide[cr.p];
     let nearRight = cr.x > m.l + iw - 130;
@@ -1018,15 +1151,15 @@ function applyToPanel(city) {
     const wk = days == null || days < 0 || !Number.isFinite(days) ? null : Math.floor(days / 7) + 1;
     return wk;
   })();
-  for (const id of ["week-line", "full-week-line"]) {
+  for (const id of ["stat-week", "full-stat-week"]) {
     const weekEl = document.getElementById(id);
     if (!weekEl) continue;
     if (weekBits == null) {
-      weekEl.textContent = "Week n/a";
-      weekEl.className = "week-line na";
+      weekEl.textContent = "n/a";
+      weekEl.className = "headline-num na";
     } else {
-      weekEl.textContent = `Week ${weekBits}`;
-      weekEl.className = "week-line";
+      weekEl.textContent = String(weekBits);
+      weekEl.className = "headline-num";
     }
   }
   const taxiText = c.N0 == null ? "n/a" : comma(c.N0);
@@ -1034,36 +1167,40 @@ function applyToPanel(city) {
     const taxiEl = document.getElementById(id);
     if (taxiEl) taxiEl.textContent = taxiText;
   }
+  const asOf = lastPublishedDate(c);
+  const asOfText = asOf ? fmtDayMonYear(asOf) : "";
+  for (const id of ["stat-robotaxis-date", "full-stat-robotaxis-date"]) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = asOfText;
+  }
+  const detailTaxi = document.getElementById("detail-robotaxis");
+  if (detailTaxi) {
+    detailTaxi.textContent = c.N0 == null ? "n/a" : (asOfText ? `${taxiText} · ${asOfText}` : taxiText);
+    detailTaxi.className = c.N0 == null ? "na" : "";
+  }
   const meas = measuredWeekly(c);
+  const growText = !meas ? "n/a" : (
+    fmtRate(meas.weekly) + (c.slug === "houston" ? " (fence grew ~10×)" : "")
+  );
   const growDd = document.getElementById("stat-growth");
   if (growDd) {
-    if (!meas) {
-      growDd.className = "headline-num na";
-      growDd.textContent = "n/a";
-    } else {
-      growDd.className = "headline-num";
-      growDd.textContent = fmtRate(meas.weekly);
-    }
+    growDd.className = "headline-num" + (meas ? "" : " na");
+    growDd.textContent = growText;
   }
   const growFull = document.getElementById("full-stat-growth");
   if (growFull) {
-    if (!meas) {
-      growFull.className = "full-growth-num na";
-      growFull.textContent = "n/a";
-    } else {
-      growFull.className = "full-growth-num";
-      growFull.textContent = fmtRate(meas.weekly);
-    }
+    growFull.className = "headline-num" + (meas ? "" : " na");
+    growFull.textContent = growText;
   }
-  const growInfo = document.getElementById("growth-info-text");
-  if (growInfo) {
-    if (!meas) {
-      growInfo.textContent = (c.fit && c.fit.kind === "none")
-        ? "No published in-service count."
-        : "Not enough history for a measured weekly rate.";
-    } else {
-      growInfo.textContent = meas.window + (meas.weekly >= 0.10 ? " — window shown because this rate is double-digit." : "");
-    }
+  const growInfoText = (!meas)
+    ? ((c.fit && c.fit.kind === "none")
+      ? "No published in-service count."
+      : "Not enough history for a measured weekly rate.")
+    : (meas.window + (meas.weekly >= 0.10 ? " — window shown because this rate is double-digit." : "")
+      + (c.slug === "houston" ? " This window includes a roughly 10× geofence expansion." : ""));
+  for (const id of ["growth-info-text", "full-growth-info-text"]) {
+    const growInfo = document.getElementById(id);
+    if (growInfo) growInfo.textContent = growInfoText;
   }
 }
 

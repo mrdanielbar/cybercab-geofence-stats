@@ -332,19 +332,20 @@ function buildMiniMap() {
   land.setAttribute("d", pathFromGeom(state.usOutline.geometry, project));
   svg.appendChild(land);
 
-  // Static offsets for the always-on selected-city label. Hover/focus uses
-  // pickHoverPlacement() instead, so this map is only for the selected pin.
-  const labelOff = {
-    austin:        { dx: 11, dy: 4,   anchor: "start" },
-    "san-antonio": { dx: -11, dy: 16,  anchor: "end" },
-    "fort-worth":  { dx: -11, dy: -14, anchor: "end" },
-    dallas:        { dx: 11, dy: -14,  anchor: "start" },
-    houston:       { dx: 11, dy: 16,   anchor: "start" },
-    miami:         { dx: 11, dy: 14,   anchor: "start" },
-    orlando:       { dx: 11, dy: -14,  anchor: "start" },
-    tampa:         { dx: -11, dy: 14,  anchor: "end" },
-    "bay-area":    { dx: 11, dy: 4,    anchor: "start" },
-  };
+  // Selected-city label uses pickHoverPlacement() so it sits on a free side
+  // and is not covered by a nearby pin (e.g. Houston over Austin at default load).
+  function staticLabelOffset(pin) {
+    const place = pickHoverPlacement(pin, pins, W, H);
+    const gap = 11;
+    const r = pin.r;
+    pin.labelBox = place;
+    switch (place.side) {
+      case "left":  return { dx: -(r + gap), dy: -6, anchor: "end" };
+      case "above": return { dx: 0, dy: -(r + gap + 12), anchor: "middle" };
+      case "below": return { dx: 0, dy: r + gap + 2, anchor: "middle" };
+      default:      return { dx: r + gap, dy: -6, anchor: "start" };
+    }
+  }
 
   const pins = state.cities.map((city) => {
     const [x, y] = project(city.lon, city.lat);
@@ -420,7 +421,7 @@ function buildMiniMap() {
     circ.setAttribute("r", sel ? 7 : 5);
     circ.setAttribute("data-slug", city.slug);
     const label = document.createElementNS(svgNS, "text");
-    const off = labelOff[city.slug] || { dx: 11, dy: 4, anchor: "start" };
+    const off = sel ? staticLabelOffset(pin) : { dx: 11, dy: 4, anchor: "start" };
     label.setAttribute("class", sel ? "pin-label selected" : "pin-label");
     label.setAttribute("text-anchor", off.anchor || "start");
     const nameEl = document.createElementNS(svgNS, "tspan");
@@ -459,6 +460,21 @@ function buildMiniMap() {
     g.appendChild(circ);
     g.appendChild(label);
     svg.appendChild(g);
+  }
+
+  /* Selected pin + label last so they sit above every other pin. */
+  const selectedPin = pins.find((p) => p.sel);
+  if (selectedPin && selectedPin.group) {
+    const box = selectedPin.labelBox;
+    if (box) {
+      for (const other of pins) {
+        if (other.sel) continue;
+        if (circleHitsRect(other.x, other.y, other.r + 2, box.x0, box.y0, box.x1, box.y1)) {
+          other.group.classList.add("is-dim");
+        }
+      }
+    }
+    svg.appendChild(selectedPin.group);
   }
 
   svg.appendChild(hoverG);
@@ -870,41 +886,76 @@ function rankSizeLine(city, parsed) {
 
 
 
+const infoPops = [];
+
+function closeAllInfoPops(except) {
+  for (const item of infoPops) {
+    if (item === except) continue;
+    item.pinned = false;
+    item.sync(false);
+  }
+}
+
+function bindInfoPopovers() {
+  if (bindInfoPopovers.bound) return;
+  bindInfoPopovers.bound = true;
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeAllInfoPops();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    const hit = infoPops.some((item) => item.btn.contains(e.target) || item.pop.contains(e.target));
+    if (!hit) closeAllInfoPops();
+  });
+}
+
 function setupInfoButton(btnId, popId) {
   const btn = document.getElementById(btnId);
   const pop = document.getElementById(popId);
   if (!btn || !pop || btn.dataset.bound) return;
   btn.dataset.bound = "1";
-  let pinned = false;
-  let closeTimer = null;
+  bindInfoPopovers();
+  const item = { btn, pop, pinned: false, sync: null };
   const desktopHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  let closeTimer = null;
   const sync = (open) => {
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     pop.hidden = !open;
   };
+  item.sync = sync;
+  infoPops.push(item);
   const cancelClose = () => { if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; } };
-  const openNow = () => { cancelClose(); sync(true); };
+  const openNow = () => {
+    cancelClose();
+    closeAllInfoPops(item);
+    sync(true);
+  };
   const scheduleClose = () => {
-    if (pinned) return;
+    if (item.pinned) return;
     cancelClose();
     closeTimer = setTimeout(() => {
       closeTimer = null;
-      if (pinned) return;
+      if (item.pinned) return;
       const active = document.activeElement;
       if (active === btn || pop.contains(active)) return;
       sync(false);
     }, 280);
   };
-  btn.addEventListener("click", () => {
-    if (pinned) { pinned = false; sync(false); }
-    else { pinned = true; openNow(); }
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (item.pinned) { item.pinned = false; sync(false); }
+    else { item.pinned = true; openNow(); }
   });
-  btn.addEventListener("focus", openNow);
-  btn.addEventListener("blur", () => { if (!pinned) scheduleClose(); });
+  btn.addEventListener("focus", () => { if (desktopHover()) openNow(); });
+  btn.addEventListener("blur", () => { if (!item.pinned) scheduleClose(); });
   btn.addEventListener("pointerenter", () => { if (desktopHover()) openNow(); });
-  btn.addEventListener("pointerleave", () => { if (desktopHover() && !pinned) scheduleClose(); });
+  btn.addEventListener("pointerleave", () => { if (desktopHover() && !item.pinned) scheduleClose(); });
   pop.addEventListener("pointerenter", () => { if (desktopHover()) { cancelClose(); if (btn.getAttribute("aria-expanded") === "true") openNow(); } });
-  pop.addEventListener("pointerleave", () => { if (desktopHover() && !pinned) scheduleClose(); });
+  pop.addEventListener("pointerleave", () => { if (desktopHover() && !item.pinned) scheduleClose(); });
+}
+
+function setupSatInfo() {
+  setupInfoButton("btn-sat-info", "sat-info-pop");
 }
 
 
@@ -935,7 +986,8 @@ function observedWeeklyLabel(city) {
   if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
     const p = window.growthModel.paramsFor(city.slug);
     if (p && p.source === "fitted" && p.weekly != null) {
-      return { text: `${(p.weekly * 100).toFixed(1)}%/wk`, observed: true, weekly: p.weekly };
+      const tag = city.slug === "houston" ? " (fence grew ~10×)" : "";
+      return { text: `${(p.weekly * 100).toFixed(1)}%/wk${tag}`, observed: true, weekly: p.weekly };
     }
     if (p && (p.source === "none" || p.source === "assumed" || p.weekly == null)) {
       return { text: "n/a", observed: false, weekly: null };
@@ -965,7 +1017,8 @@ function tileGrowthLabel(city) {
     const p = window.growthModel.paramsFor(city.slug);
     if (p && p.source === "none") return { text: "growth n/a", na: true };
     if (p && p.source === "fitted" && p.weekly != null) {
-      return { text: `${(p.weekly * 100).toFixed(1)}%/wk`, na: false };
+      const tag = city.slug === "houston" ? " (fence grew ~10×)" : "";
+      return { text: `${(p.weekly * 100).toFixed(1)}%/wk${tag}`, na: false };
     }
     return { text: "growth n/a", na: true };
   }
@@ -1023,43 +1076,6 @@ function renderCityTiles() {
 
 
 
-
-function setupSatInfo() {
-  const btn = document.getElementById("btn-sat-info");
-  const pop = document.getElementById("sat-info-pop");
-  if (!btn || !pop || btn.dataset.bound) return;
-  btn.dataset.bound = "1";
-  let pinned = false;
-  let closeTimer = null;
-  const desktopHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const sync = (open) => {
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
-    pop.hidden = !open;
-  };
-  const cancelClose = () => { if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; } };
-  const openNow = () => { cancelClose(); sync(true); };
-  const scheduleClose = () => {
-    if (pinned) return;
-    cancelClose();
-    closeTimer = setTimeout(() => {
-      closeTimer = null;
-      if (pinned) return;
-      const active = document.activeElement;
-      if (active === btn || pop.contains(active)) return;
-      sync(false);
-    }, 280);
-  };
-  btn.addEventListener("click", () => {
-    if (pinned) { pinned = false; sync(false); }
-    else { pinned = true; openNow(); }
-  });
-  btn.addEventListener("focus", openNow);
-  btn.addEventListener("blur", () => { if (!pinned) scheduleClose(); });
-  btn.addEventListener("pointerenter", () => { if (desktopHover()) openNow(); });
-  btn.addEventListener("pointerleave", () => { if (desktopHover() && !pinned) scheduleClose(); });
-  pop.addEventListener("pointerenter", () => { if (desktopHover()) { cancelClose(); if (btn.getAttribute("aria-expanded") === "true") openNow(); } });
-  pop.addEventListener("pointerleave", () => { if (desktopHover() && !pinned) scheduleClose(); });
-}
 
 function setupExplainerLink() {
   const a = document.getElementById("stage-explainer-link");
@@ -1207,15 +1223,15 @@ function renderPanel() {
     full.textContent = "Full card";
   }
   $("#panel-title").textContent = city.title;
-  const weekEl = document.getElementById("week-line");
+  const weekEl = document.getElementById("stat-week");
   if (weekEl) {
     const wk = weekSinceSpotted(city);
     if (wk == null) {
-      weekEl.textContent = "Week n/a";
-      weekEl.className = "week-line na";
+      weekEl.textContent = "n/a";
+      weekEl.className = "headline-num na";
     } else {
-      weekEl.textContent = `Week ${wk}`;
-      weekEl.className = "week-line";
+      weekEl.textContent = String(wk);
+      weekEl.className = "headline-num";
     }
   }
   renderRankLine(city);
@@ -1469,11 +1485,16 @@ function renderFullCard() {
   }
   const title = document.getElementById("full-panel-title");
   if (title) title.textContent = city.title;
-  const weekEl = document.getElementById("full-week-line");
+  const weekEl = document.getElementById("full-stat-week");
   if (weekEl) {
     const wk = weekSinceSpotted(city);
-    weekEl.textContent = wk == null ? "Week n/a" : `Week ${wk}`;
-    weekEl.className = "week-line" + (wk == null ? " na" : "");
+    if (wk == null) {
+      weekEl.textContent = "n/a";
+      weekEl.className = "headline-num na";
+    } else {
+      weekEl.textContent = String(wk);
+      weekEl.className = "headline-num";
+    }
   }
   const parsed = parseRankLabel(city.rank_label);
   const ordEl = document.getElementById("full-stat-rank");
@@ -1656,8 +1677,10 @@ function setupFullCard() {
   }
   [
     ["full-btn-rank-info", "full-rank-info-pop"],
+    ["full-btn-week-info", "full-week-info-pop"],
     ["full-btn-douma-info", "full-douma-info-pop"],
     ["full-btn-sat-info", "full-sat-info-pop"],
+    ["full-btn-growth-info", "full-growth-info-pop"],
     ["full-btn-per100k-info", "full-per100k-info-pop"],
     ["full-btn-other-info", "full-other-info-pop"],
   ].forEach(([b, pop]) => setupInfoButton(b, pop));
@@ -1792,6 +1815,15 @@ async function loadJSON(path) {
   return res.json();
 }
 
+function loadBuildStamp() {
+  const el = document.getElementById("build-stamp");
+  if (!el) return;
+  fetch("data/build.json")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (d && d.commit) el.textContent = d.commit; })
+    .catch(() => {});
+}
+
 async function init() {
   setupTheme();
   const data = await loadJSON("data/cards.json");
@@ -1819,12 +1851,14 @@ async function init() {
   setupSatDetail();
   setupSatInfo();
   setupInfoButton("btn-rank-info", "rank-info-pop");
+  setupInfoButton("btn-week-info", "week-info-pop");
   setupInfoButton("btn-douma-info", "douma-info-pop");
   setupInfoButton("btn-growth-info", "growth-info-pop");
   setupInfoButton("btn-per100k-info", "per100k-info-pop");
+  setupInfoButton("btn-other-info", "other-info-pop");
   setupExplainerLink();
   setupFullCard();
-  setupInfoButton("btn-other-info", "other-info-pop");
+  loadBuildStamp();
   document.addEventListener("growthmodel:update", () => {
     const city = state.cities.find((c) => c.slug === state.selected);
     if (city) renderSatSpark(city);
