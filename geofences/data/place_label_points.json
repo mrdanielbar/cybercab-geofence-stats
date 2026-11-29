@@ -1,0 +1,1066 @@
+{
+  "austin": [
+    {
+      "name": "Austin",
+      "lon": -97.68241565099287,
+      "lat": 30.297046,
+      "pop_in_geofence": 797485.6,
+      "rank": 12
+    },
+    {
+      "name": "Pflugerville",
+      "lon": -97.65074263759391,
+      "lat": 30.43226454725,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Rollingwood",
+      "lon": -97.7852986856982,
+      "lat": 30.274819,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Wells Branch",
+      "lon": -97.68076373579436,
+      "lat": 30.437390999999998,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Hornsby Bend",
+      "lon": -97.58780097315028,
+      "lat": 30.2462575,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Sunset Valley",
+      "lon": -97.81457235559796,
+      "lat": 30.226204000000003,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "West Lake Hills",
+      "lon": -97.81285401301298,
+      "lat": 30.290392,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Manor",
+      "lon": -97.57572623885741,
+      "lat": 30.342801667310503,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Lost Creek",
+      "lon": -97.83298661080235,
+      "lat": 30.293166499999998,
+      "pop_in_geofence": null
+    }
+  ],
+  "austin-2026-11-09": [
+    {
+      "name": "Austin",
+      "lon": -97.70944590326442,
+      "lat": 30.2796875,
+      "pop_in_geofence": 845184.4495277293,
+      "rank": 12
+    },
+    {
+      "name": "Pflugerville",
+      "lon": -97.61972903498392,
+      "lat": 30.4232635,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "San Leanna",
+      "lon": -97.81816250736264,
+      "lat": 30.143463,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Rollingwood",
+      "lon": -97.7852986856982,
+      "lat": 30.274819,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Cedar Creek",
+      "lon": -97.56970757930596,
+      "lat": 30.082971742241188,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Barton Creek",
+      "lon": -97.87008358488035,
+      "lat": 30.282715500000002,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Wells Branch",
+      "lon": -97.68076373579436,
+      "lat": 30.437390999999998,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Shady Hollow",
+      "lon": -97.86231973665893,
+      "lat": 30.163376,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Bear Creek",
+      "lon": -97.932610523205,
+      "lat": 30.17915357296969,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Manchaca",
+      "lon": -97.83644129181198,
+      "lat": 30.1370275,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Hornsby Bend",
+      "lon": -97.58956819906685,
+      "lat": 30.24013426550456,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Sunset Valley",
+      "lon": -97.81457235559796,
+      "lat": 30.226204000000003,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "West Lake Hills",
+      "lon": -97.81285401301298,
+      "lat": 30.290392,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Manor",
+      "lon": -97.49999691839655,
+      "lat": 30.357200659640522,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Garfield",
+      "lon": -97.59108011178057,
+      "lat": 30.1981481988674,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Lost Creek",
+      "lon": -97.84643382172536,
+      "lat": 30.3021975,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Bee Cave",
+      "lon": -97.90952442959187,
+      "lat": 30.309040970039717,
+      "pop_in_geofence": null
+    }
+  ],
+  "dallas": [
+    {
+      "name": "Dallas",
+      "lon": -96.844982427743,
+      "lat": 32.845462,
+      "pop_in_geofence": 604089.8624741768,
+      "rank": 9
+    },
+    {
+      "name": "Richardson",
+      "lon": -96.73220447451136,
+      "lat": 32.93914822152548,
+      "pop_in_geofence": 27327.457304803364,
+      "rank": 260
+    },
+    {
+      "name": "Cockrell Hill",
+      "lon": -96.8926781257724,
+      "lat": 32.744140040669556,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Carrollton",
+      "lon": -96.88593253083513,
+      "lat": 32.94706093169043,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Highland Park",
+      "lon": -96.8013329532713,
+      "lat": 32.830543500000005,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Addison",
+      "lon": -96.84727813364049,
+      "lat": 32.9445465,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Farmers Branch",
+      "lon": -96.85891072625077,
+      "lat": 32.93158353422247,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Irving",
+      "lon": -96.91325492080313,
+      "lat": 32.80230446352469,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "University Park",
+      "lon": -96.79243289246753,
+      "lat": 32.850754,
+      "pop_in_geofence": null
+    }
+  ],
+  "fort-worth": [
+    {
+      "name": "Fort Worth",
+      "lon": -97.3285469545682,
+      "lat": 32.76666528942987,
+      "pop_in_geofence": 354363.4670268826,
+      "rank": 10
+    },
+    {
+      "name": "Sansom Park",
+      "lon": -97.4012123100467,
+      "lat": 32.802484,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Edgecliff Village",
+      "lon": -97.32969328454315,
+      "lat": 32.661967000000004,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Watauga",
+      "lon": -97.25898407595118,
+      "lat": 32.85755282915973,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Blue Mound",
+      "lon": -97.33805892252167,
+      "lat": 32.852842499999994,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Haltom City",
+      "lon": -97.27240799895498,
+      "lat": 32.820474000000004,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Lake Worth",
+      "lon": -97.41768291040464,
+      "lat": 32.81093649745502,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "White Settlement",
+      "lon": -97.46100420522012,
+      "lat": 32.7634355,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Benbrook",
+      "lon": -97.42060790477643,
+      "lat": 32.693169,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "North Richland Hills",
+      "lon": -97.2584767207156,
+      "lat": 32.814282,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "River Oaks",
+      "lon": -97.39952359787264,
+      "lat": 32.77851750000001,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Westworth Village",
+      "lon": -97.42526304853533,
+      "lat": 32.760933,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Westover Hills",
+      "lon": -97.4109672104762,
+      "lat": 32.744958499999996,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Saginaw",
+      "lon": -97.34402577565491,
+      "lat": 32.8398935,
+      "pop_in_geofence": null
+    }
+  ],
+  "houston": [
+    {
+      "name": "Houston",
+      "lon": -95.41082761937567,
+      "lat": 29.780983993686597,
+      "pop_in_geofence": 956655.7550960075,
+      "rank": 4
+    },
+    {
+      "name": "Hedwig Village",
+      "lon": -95.51875917926344,
+      "lat": 29.7800505,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Hilshire Village",
+      "lon": -95.48793705271612,
+      "lat": 29.789019,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Bellaire",
+      "lon": -95.46025400574811,
+      "lat": 29.71019,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "West University Place",
+      "lon": -95.43280695047869,
+      "lat": 29.716626499999997,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Hunters Creek Village",
+      "lon": -95.49827856412094,
+      "lat": 29.768756,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Southside Place",
+      "lon": -95.43544735891234,
+      "lat": 29.7093965,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Spring Valley Village",
+      "lon": -95.5030875761152,
+      "lat": 29.7916165,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Bunker Hill Village",
+      "lon": -95.52738019122518,
+      "lat": 29.763419416538476,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Piney Point Village",
+      "lon": -95.51448961791957,
+      "lat": 29.761149,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Jersey Village",
+      "lon": -95.56867192205348,
+      "lat": 29.889083999999997,
+      "pop_in_geofence": null
+    }
+  ],
+  "san-antonio": [
+    {
+      "name": "San Antonio",
+      "lon": -98.51235935699589,
+      "lat": 29.484583999999998,
+      "pop_in_geofence": 979550.121451959,
+      "rank": 7
+    },
+    {
+      "name": "Balcones Heights",
+      "lon": -98.55024317883269,
+      "lat": 29.4918775,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Kirby",
+      "lon": -98.38635961236368,
+      "lat": 29.464395500000002,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Terrell Hills",
+      "lon": -98.44740649031198,
+      "lat": 29.475215,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Shavano Park",
+      "lon": -98.55510815674245,
+      "lat": 29.5801415,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Alamo Heights",
+      "lon": -98.46927082715831,
+      "lat": 29.481999000000002,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Hill Country Village",
+      "lon": -98.49183839435354,
+      "lat": 29.5817335,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Leon Valley",
+      "lon": -98.61654140699505,
+      "lat": 29.495792,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Castle Hills",
+      "lon": -98.51771090926559,
+      "lat": 29.5218215,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Helotes",
+      "lon": -98.66484093296752,
+      "lat": 29.564405779648855,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Olmos Park",
+      "lon": -98.48781551326185,
+      "lat": 29.477007,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Windcrest",
+      "lon": -98.3829290096154,
+      "lat": 29.511226,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Lackland AFB",
+      "lon": -98.6146319007251,
+      "lat": 29.388450312860833,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Hollywood Park",
+      "lon": -98.4857703695098,
+      "lat": 29.597848,
+      "pop_in_geofence": null
+    }
+  ],
+  "tampa": [
+    {
+      "name": "Tampa",
+      "lon": -82.47930920844624,
+      "lat": 27.977153778076172,
+      "pop_in_geofence": 86207.36121453936,
+      "rank": 49
+    },
+    {
+      "name": "Egypt Lake-Leto",
+      "lon": -82.50186625002993,
+      "lat": 28.013374,
+      "pop_in_geofence": null
+    }
+  ],
+  "miami": [
+    {
+      "name": "Miami",
+      "lon": -80.22931680645705,
+      "lat": 25.780996000000002,
+      "pop_in_geofence": 383761.19536350144,
+      "rank": 41
+    },
+    {
+      "name": "Doral",
+      "lon": -80.34648959397276,
+      "lat": 25.797443929897618,
+      "pop_in_geofence": 8217.756784863506,
+      "rank": 455
+    },
+    {
+      "name": "West Miami",
+      "lon": -80.29779795983589,
+      "lat": 25.7555005,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Olympia Heights",
+      "lon": -80.3198958171144,
+      "lat": 25.730864674884693,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Virginia Gardens",
+      "lon": -80.29722978127934,
+      "lat": 25.809630499999997,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Hialeah",
+      "lon": -80.26074664586272,
+      "lat": 25.8093175,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Coral Gables",
+      "lon": -80.2710233460023,
+      "lat": 25.7515925,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "South Miami",
+      "lon": -80.29619447525025,
+      "lat": 25.73335532909377,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Sweetwater",
+      "lon": -80.36467668546123,
+      "lat": 25.7647075,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Coral Terrace",
+      "lon": -80.31165859283178,
+      "lat": 25.748039,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Fountainebleau",
+      "lon": -80.3457880579221,
+      "lat": 25.773399,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Westchester",
+      "lon": -80.3207138535845,
+      "lat": 25.743261,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Miami Springs",
+      "lon": -80.26252590814693,
+      "lat": 25.8064405,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Glenvar Heights",
+      "lon": -80.31054842243243,
+      "lat": 25.7313085,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Brownsville",
+      "lon": -80.25390303866081,
+      "lat": 25.8117175,
+      "pop_in_geofence": null
+    }
+  ],
+  "orlando": [
+    {
+      "name": "Orlando",
+      "lon": -81.25136991654358,
+      "lat": 28.4850445,
+      "pop_in_geofence": 51703.03854201363,
+      "rank": 58
+    },
+    {
+      "name": "Belle Isle",
+      "lon": -81.33091573484519,
+      "lat": 28.475029999999997,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Conway",
+      "lon": -81.32273639593078,
+      "lat": 28.4915855,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Azalea Park",
+      "lon": -81.29181028037641,
+      "lat": 28.516932035675758,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Rio Pinar",
+      "lon": -81.26073883576572,
+      "lat": 28.510428806863672,
+      "pop_in_geofence": null
+    }
+  ],
+  "bay-area": [
+    {
+      "name": "San Jose",
+      "lon": -121.85964063785522,
+      "lat": 37.330971500000004,
+      "pop_in_geofence": 1012492.7789019784,
+      "rank": 13
+    },
+    {
+      "name": "San Francisco",
+      "lon": -122.4465490173379,
+      "lat": 37.7580805,
+      "pop_in_geofence": 873965.0000000115,
+      "rank": 17
+    },
+    {
+      "name": "Oakland",
+      "lon": -122.20988502825651,
+      "lat": 37.7923735,
+      "pop_in_geofence": 440645.99999999994,
+      "rank": 45
+    },
+    {
+      "name": "Fremont",
+      "lon": -121.95593083376531,
+      "lat": 37.532232500000006,
+      "pop_in_geofence": 229790.8538586183,
+      "rank": 106
+    },
+    {
+      "name": "Hayward",
+      "lon": -122.09148616288996,
+      "lat": 37.6256205,
+      "pop_in_geofence": 161349.31741493737,
+      "rank": 172
+    },
+    {
+      "name": "Sunnyvale",
+      "lon": -122.01690612974296,
+      "lat": 37.389675,
+      "pop_in_geofence": 155805.00000001834,
+      "rank": 175
+    },
+    {
+      "name": "Santa Clara",
+      "lon": -121.95999964607986,
+      "lat": 37.371044999999995,
+      "pop_in_geofence": 127646.99999999108,
+      "rank": 220
+    },
+    {
+      "name": "Berkeley",
+      "lon": -122.27836750725032,
+      "lat": 37.877541,
+      "pop_in_geofence": 124320.99999999812,
+      "rank": 250
+    },
+    {
+      "name": "San Mateo",
+      "lon": -122.31085714142978,
+      "lat": 37.5520935,
+      "pop_in_geofence": 105660.99999999962,
+      "rank": 324
+    },
+    {
+      "name": "Daly City",
+      "lon": -122.48350380863505,
+      "lat": 37.680277000000004,
+      "pop_in_geofence": 104900.99999997678,
+      "rank": 337
+    },
+    {
+      "name": "San Leandro",
+      "lon": -122.1652042020034,
+      "lat": 37.7054385,
+      "pop_in_geofence": 91008.00000000215,
+      "rank": 430
+    },
+    {
+      "name": "Redwood City",
+      "lon": -122.20323335746164,
+      "lat": 37.500979948020245,
+      "pop_in_geofence": 84291.9999999995,
+      "rank": 451
+    },
+    {
+      "name": "Mountain View",
+      "lon": -122.09521345764486,
+      "lat": 37.403318,
+      "pop_in_geofence": 82375.9999999995,
+      "rank": 429
+    },
+    {
+      "name": "Milpitas",
+      "lon": -121.88505021146969,
+      "lat": 37.432143499999995,
+      "pop_in_geofence": 80272.99999999756,
+      "rank": 477
+    },
+    {
+      "name": "Alameda",
+      "lon": -122.24608392540145,
+      "lat": 37.76022015079125,
+      "pop_in_geofence": 78279.99999999999,
+      "rank": 498
+    },
+    {
+      "name": "Union City",
+      "lon": -122.04127273936479,
+      "lat": 37.5969475,
+      "pop_in_geofence": 70121.00000000227,
+      "rank": 609
+    },
+    {
+      "name": "Palo Alto",
+      "lon": -122.13452249220498,
+      "lat": 37.409569,
+      "pop_in_geofence": 68484.90596659387,
+      "rank": 578
+    },
+    {
+      "name": "South San Francisco",
+      "lon": -122.40661107718593,
+      "lat": 37.6537595,
+      "pop_in_geofence": 66104.99999999248,
+      "rank": 615
+    },
+    {
+      "name": "Cupertino",
+      "lon": -122.05839303209197,
+      "lat": 37.3095785,
+      "pop_in_geofence": 60287.452537203506,
+      "rank": 705
+    },
+    {
+      "name": "Sausalito",
+      "lon": -122.49388002280328,
+      "lat": 37.8579540682226,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Emeryville",
+      "lon": -122.30024082887016,
+      "lat": 37.83782890968485,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Broadmoor",
+      "lon": -122.48227211524824,
+      "lat": 37.691452,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Ladera",
+      "lon": -122.19902758661499,
+      "lat": 37.399998499999995,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Burbank",
+      "lon": -121.93234140022255,
+      "lat": 37.319461000000004,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Richmond",
+      "lon": -122.31384433333332,
+      "lat": 37.9041045,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Marin City",
+      "lon": -122.51364181362527,
+      "lat": 37.870949,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Brisbane",
+      "lon": -122.40632663360225,
+      "lat": 37.690369827436996,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Los Gatos",
+      "lon": -121.9470333216543,
+      "lat": 37.2322915,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Saratoga",
+      "lon": -122.02940711441929,
+      "lat": 37.267869000000005,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Hillsborough",
+      "lon": -122.35774566825938,
+      "lat": 37.555184499999996,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Cambrian Park",
+      "lon": -121.9313564575343,
+      "lat": 37.257025999999996,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Orinda",
+      "lon": -122.19372017032788,
+      "lat": 37.8562675782556,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Menlo Park",
+      "lon": -122.15956875035965,
+      "lat": 37.462262499999994,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "El Cerrito",
+      "lon": -122.29773320853897,
+      "lat": 37.9084115,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Millbrae",
+      "lon": -122.40268867303325,
+      "lat": 37.5987115,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Pacifica",
+      "lon": -122.48032152503868,
+      "lat": 37.641223999999994,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Monte Sereno",
+      "lon": -121.99017430854141,
+      "lat": 37.239177,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Cherryland",
+      "lon": -122.10507388328165,
+      "lat": 37.677626000000004,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Los Altos",
+      "lon": -122.10882175883981,
+      "lat": 37.367954999999995,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "San Bruno",
+      "lon": -122.42928679267554,
+      "lat": 37.6234865,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Loyola",
+      "lon": -122.09580668429601,
+      "lat": 37.3479515,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Fruitdale",
+      "lon": -121.93517007039449,
+      "lat": 37.3135065,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Ashland",
+      "lon": -122.1149501380113,
+      "lat": 37.6967135,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Strawberry",
+      "lon": -122.50419353701733,
+      "lat": 37.87880071333768,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Alum Rock",
+      "lon": -121.8238190329755,
+      "lat": 37.3692295,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Stanford",
+      "lon": -122.17132854944614,
+      "lat": 37.425046,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "West Menlo Park",
+      "lon": -122.20651984300186,
+      "lat": 37.433077499999996,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Los Altos Hills",
+      "lon": -122.14632188558915,
+      "lat": 37.368001,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Albany",
+      "lon": -122.30451590670847,
+      "lat": 37.890038774199,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "San Lorenzo",
+      "lon": -122.13206230638474,
+      "lat": 37.6743195,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Sunol",
+      "lon": -121.92256131814702,
+      "lat": 37.5588465,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Colma",
+      "lon": -122.45541637524266,
+      "lat": 37.676578500000005,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Foster City",
+      "lon": -122.2637712948732,
+      "lat": 37.5542875,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Newark",
+      "lon": -122.02540920077027,
+      "lat": 37.5212235,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Atherton",
+      "lon": -122.20690319315403,
+      "lat": 37.449298999999996,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Belmont",
+      "lon": -122.29766075827493,
+      "lat": 37.5159595,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Muir Beach",
+      "lon": -122.58070826361025,
+      "lat": 37.861749,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Emerald Lake Hills",
+      "lon": -122.26521666923935,
+      "lat": 37.4658765,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Highlands",
+      "lon": -122.34687848636723,
+      "lat": 37.520303,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "North Fair Oaks",
+      "lon": -122.20173281717439,
+      "lat": 37.4759615,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Fairview",
+      "lon": -122.04725455005826,
+      "lat": 37.67593,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Kensington",
+      "lon": -122.27820796919616,
+      "lat": 37.908275,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Burlingame",
+      "lon": -122.36447673757431,
+      "lat": 37.585975000000005,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "East Palo Alto",
+      "lon": -122.13619658808499,
+      "lat": 37.4681995,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Portola Valley",
+      "lon": -122.20889507079008,
+      "lat": 37.3812985,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Woodside",
+      "lon": -122.26591599565076,
+      "lat": 37.4209585,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Castro Valley",
+      "lon": -122.068958639015,
+      "lat": 37.703124,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Campbell",
+      "lon": -121.94937147905767,
+      "lat": 37.280649499999996,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Baywood Park",
+      "lon": -122.34357449636016,
+      "lat": 37.530640500000004,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "San Carlos",
+      "lon": -122.25955472604792,
+      "lat": 37.498273499999996,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Tamalpais-Homestead Valley",
+      "lon": -122.52956033735377,
+      "lat": 37.866577,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "East Foothills",
+      "lon": -121.81203022345616,
+      "lat": 37.3823185,
+      "pop_in_geofence": null
+    },
+    {
+      "name": "Piedmont",
+      "lon": -122.23221105350524,
+      "lat": 37.8222075,
+      "pop_in_geofence": null
+    }
+  ]
+}

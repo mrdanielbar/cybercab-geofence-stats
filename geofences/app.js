@@ -69,7 +69,7 @@ function setupTheme() {
   window.addEventListener("themechange", () => {
     const city = state.cities && state.cities.find((c) => c.slug === state.selected);
     if (city) renderSatSpark(city);
-    if (city && document.body.classList.contains("full-card-open")) renderFullCard();
+    if (city) renderFullCard();
   });
 }
 
@@ -78,7 +78,7 @@ function cardSrc(city) {
   const suffix =
     CARD_VERSION_OVERRIDE ||
     (state.data && state.data.card_image_suffix) ||
-    "-geofence-v4.12.png";
+    "-geofence-v4.13.png";
   return `${city.card_stem}${suffix}`;
 }
 
@@ -614,11 +614,11 @@ function pendingOr(value, formatted) {
 
 
 const STAGE_BANDS = [
-  { key: "innovators", from: 0, to: 0.025, title: "Innovators", color: "#FF5AD9" },
-  { key: "early-adopters", from: 0.025, to: 0.16, title: "Early adopters", color: "#00E0C0" },
-  { key: "early-majority", from: 0.16, to: 0.50, title: "Early majority", color: "#4D9FFF" },
-  { key: "late-majority", from: 0.50, to: 0.84, title: "Late majority", color: "#FFB020" },
-  { key: "laggards", from: 0.84, to: 1, title: "Laggards", color: "#C5CDD6" },
+  { key: "innovators", from: 0, to: 0.025, title: "Innovators", color: "var(--stage-innovators)" },
+  { key: "early-adopters", from: 0.025, to: 0.16, title: "Early adopters", color: "var(--stage-early-adopters)" },
+  { key: "early-majority", from: 0.16, to: 0.50, title: "Early majority", color: "var(--stage-early-majority)" },
+  { key: "late-majority", from: 0.50, to: 0.84, title: "Late majority", color: "var(--stage-late-majority)" },
+  { key: "laggards", from: 0.84, to: 1, title: "Laggards", color: "var(--stage-laggards)" },
 ];
 
 const SPARK_Y_MARKS = [
@@ -711,10 +711,10 @@ function drawSCurve(host, city, opts) {
   host.innerHTML = "";
   const mini = !!(opts && opts.mini);
   const W = mini ? 360 : 520;
-  const H = mini ? 108 : 170;
+  const H = mini ? 108 : 196;
   const m = mini
     ? { l: 28, r: 6, t: 8, b: 14 }
-    : { l: 38, r: 10, t: 16, b: 32 };
+    : { l: 38, r: 10, t: 16, b: 58 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const tStart = new Date(2026, 5, 1);
   const tEnd = new Date(2033, 0, 1);
@@ -770,10 +770,12 @@ function drawSCurve(host, city, opts) {
     svg.appendChild(lab);
   }
 
+  const yAxis = m.t + ih;
+  const axisLabelY = yAxis + 11;
   if (!mini) {
     for (const [yr, anchor, x] of [[2026, "start", m.l], [2033, "end", m.l + iw]]) {
       const tx = svgEl("text", {
-        x, y: H - 3, fill: themeColor("--chart-axis", "#6b7380"), "font-size": 8, "text-anchor": anchor,
+        x, y: axisLabelY, fill: themeColor("--chart-axis", "#6b7380"), "font-size": 8, "text-anchor": anchor,
       });
       tx.textContent = String(yr);
       svg.appendChild(tx);
@@ -851,7 +853,6 @@ function drawSCurve(host, city, opts) {
     let x50 = null;
     let d50 = null;
     const y50 = yOf(0.5);
-    const yAxis = m.t + ih;
     if (!mini && r != null && N0 < 0.5 * K) {
       const t50 = Math.log((K - N0) / N0) / r;
       d50 = new Date(SPARK_T0.getTime() + t50 * 365.25 * 24 * 3600 * 1000);
@@ -860,24 +861,9 @@ function drawSCurve(host, city, opts) {
     }
     if (!mini && x50 != null && d50) {
       const accent = themeColor("--accent", "#ff2d2d");
-      svg.appendChild(svgEl("line", {
-        x1: x50, y1: y50, x2: x50, y2: yAxis,
-        stroke: accent,
-        "stroke-width": 1.3,
-        "stroke-dasharray": "3 3",
-        "stroke-linecap": "round",
-        fill: "none",
-      }));
-      svg.appendChild(svgEl("circle", {
-        cx: x50, cy: y50, r: 3.5,
-        fill: accent,
-        stroke: "#1a1010",
-        "stroke-width": 1,
-      }));
       const mon = d50.toLocaleString("en-US", { month: "short" });
       const yy = String(d50.getFullYear()).slice(-2);
       const pillText = `50% ${mon} ${yy} est`;
-      const pillY = yAxis + 12;
       const fs = 8;
       const probe = svgEl("text", {
         x: 0, y: 0, "font-size": fs, "font-weight": 700, "text-anchor": "middle",
@@ -895,8 +881,24 @@ function drawSCurve(host, city, opts) {
       const maxX = m.l + iw - 4;
       if (px < minX) px = minX;
       if (px + pw > maxX) px = maxX - pw;
+      const pillTop = axisLabelY + 6;
+      const pillY = pillTop + ph / 2;
+      svg.appendChild(svgEl("line", {
+        x1: x50, y1: y50, x2: x50, y2: pillTop,
+        stroke: accent,
+        "stroke-width": 1.3,
+        "stroke-dasharray": "3 3",
+        "stroke-linecap": "round",
+        fill: "none",
+      }));
+      svg.appendChild(svgEl("circle", {
+        cx: x50, cy: y50, r: 3.5,
+        fill: accent,
+        stroke: "#1a1010",
+        "stroke-width": 1,
+      }));
       svg.appendChild(svgEl("rect", {
-        x: px, y: pillY - ph / 2, width: pw, height: ph, rx: ph / 2, ry: ph / 2,
+        x: px, y: pillTop, width: pw, height: ph, rx: ph / 2, ry: ph / 2,
         fill: accent,
       }));
       const pLab = svgEl("text", {
@@ -1188,8 +1190,8 @@ function setTrioGrowth(el, text) {
   const na = !text || text === "n/a";
   el.className = trioClass(na);
   el.textContent = "";
-  if (na) {
-    el.textContent = "n/a";
+  if (na || text === "growth n/a") {
+    el.textContent = "growth n/a";
     return;
   }
   const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
@@ -1202,7 +1204,13 @@ function setTrioGrowth(el, text) {
   unit.className = "trio-unit";
   unit.textContent = "/wk";
   el.appendChild(unit);
-  if (m[4]) el.appendChild(document.createTextNode(m[4]));
+  const extra = (m[4] || "").trim();
+  if (extra) {
+    const flag = document.createElement("span");
+    flag.className = "trio-flag";
+    flag.textContent = extra;
+    el.appendChild(flag);
+  }
 }
 
 function weekSinceSpotted(city) {
@@ -1216,12 +1224,15 @@ function weekSinceSpotted(city) {
 function observedWeeklyLabel(city) {
   if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
     const p = window.growthModel.paramsFor(city.slug);
-    if (p && p.source === "fitted" && p.weekly != null) {
-      const tag = city.slug === "houston" ? " (fence grew ~10×)" : "";
-      return { text: `${(p.weekly * 100).toFixed(1)}%/wk${tag}`, observed: true, weekly: p.weekly };
+    if (p && p.weekly != null && (p.source === "fitted" || p.source === "custom" || p.source === "global" || p.source === "capped")) {
+      const tag = city.slug === "houston" && p.source !== "custom" ? " (fence grew ~10×)" : "";
+      const cap = p.source === "capped" && p.measuredWeekly != null
+        ? ` (capped; measured ${(p.measuredWeekly * 100).toFixed(1)}%)`
+        : "";
+      return { text: `${(p.weekly * 100).toFixed(1)}%/wk${cap}${tag}`, observed: p.source !== "custom", weekly: p.weekly };
     }
     if (p && (p.source === "none" || p.source === "assumed" || p.weekly == null)) {
-      return { text: "n/a", observed: false, weekly: null };
+      return { text: "growth n/a", observed: false, weekly: null };
     }
   }
   if (city.weekly_fleet_growth == null) return { text: "n/a", observed: false, weekly: null };
@@ -1246,9 +1257,8 @@ function rankLineText(city) {
 function tileGrowthLabel(city) {
   if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
     const p = window.growthModel.paramsFor(city.slug);
-    if (p && p.source === "none") return { text: "growth n/a", na: true };
-    if (p && p.source === "fitted" && p.weekly != null) {
-      const tag = city.slug === "houston" ? " (fence grew ~10×)" : "";
+    if (p && p.weekly != null && (p.source === "fitted" || p.source === "custom" || p.source === "global" || p.source === "capped")) {
+      const tag = city.slug === "houston" && p.source !== "custom" ? " (fence grew ~10×)" : "";
       return { text: `${(p.weekly * 100).toFixed(1)}%/wk${tag}`, na: false };
     }
     return { text: "growth n/a", na: true };
@@ -1444,119 +1454,7 @@ function renderPlaceLabels(city, hostId) {
 function renderPanel() {
   const city = state.cities.find((c) => c.slug === state.selected);
   if (!city) return;
-  const img = $("#card-image");
-  const src = cardSrc(city);
-  img.src = src;
-  img.alt = `${city.title} geofence map`;
-  const full = $("#full-card");
-  if (full) {
-    full.href = `#${city.slug}/full`;
-    full.textContent = "Full card";
-  }
-  $("#panel-title").textContent = city.title;
-  const weekEl = document.getElementById("stat-week");
-  if (weekEl) {
-    const wk = weekSinceSpotted(city);
-    if (wk == null) {
-      weekEl.textContent = "n/a";
-      weekEl.className = trioClass(true);
-    } else {
-      weekEl.textContent = String(wk);
-      weekEl.className = trioClass(false);
-    }
-  }
-  renderRankLine(city);
-
-  const pct = city.pct_of_goal;
-  const headline = $("#stat-pct-goal");
-  const market = $("#stat-market-text");
-  const pctLabel = fmtPctWhole(pct);
-  if (pct == null || !pctLabel) {
-    headline.textContent = "n/a";
-    headline.className = trioClass(true);
-    if (market) market.textContent = "market saturation";
-  } else {
-    headline.textContent = pctLabel;
-    headline.className = trioClass(false);
-    if (market) market.textContent = "market saturation";
-  }
-
-  renderSatSpark(city);
-
-  const goalText = city.projected_50pct_date
-    ? `50% of goal by ${city.projected_50pct_date} (est.)`
-    : "50% of goal date n/a";
-  setGoal50Line(document.getElementById("stat-50-line"), city.projected_50pct_date || null);
-  const el50 = $("#stat-50-date");
-  if (el50) {
-    el50.textContent = goalText;
-    el50.className = "sat-detail-note" + (city.projected_50pct_date ? "" : " na");
-  }
-
-  const taxiEl = document.getElementById("stat-robotaxis");
-  if (taxiEl) {
-    let n = city.robotaxis;
-    if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
-      const p = window.growthModel.paramsFor(city.slug);
-      if (p && p.N0 != null) n = p.N0;
-    }
-    taxiEl.textContent = n == null || Number.isNaN(Number(n)) ? "n/a" : fmtInt(n);
-  }
-  const vmtFrac = city.robotaxi_share_of_local_vmt;
-  const vmt = vmtFrac == null ? null : fmtPctWhole(vmtFrac * 100);
-  setStat("stat-vmt", vmt ?? "n/a", !vmt);
-  const satPer100k = satPer100kGoal(city);
-  const curEl = document.getElementById("stat-per100k-current");
-  const denEl = document.getElementById("stat-per100k-den");
-  const perWrap = curEl && curEl.closest(".metric-per100k");
-  const current = city.robotaxis_per_100k;
-  const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
-  if (curEl) curEl.textContent = curText;
-  if (denEl) denEl.textContent = ` / ${satPer100k} per 100k people`;
-  if (perWrap) perWrap.classList.toggle("na", current == null || Number.isNaN(Number(current)));
-  const obs = observedWeeklyLabel(city);
-  setTrioGrowth(document.getElementById("stat-growth"), obs.text);
-  const growInfo = document.getElementById("growth-info-text");
-  if (growInfo) {
-    if (obs.observed && city.weekly_fleet_growth_note) {
-      growInfo.textContent = city.weekly_fleet_growth_note.replace(/^est\.,\s*/i, "");
-    } else if (obs.observed) {
-      growInfo.textContent = "Observed weekly rate from published in-service counts.";
-    } else {
-      growInfo.textContent = "No published weekly tracker history for this city.";
-    }
-  }
-  const sub = $("#douma-explainer");
-  if (sub) {
-    sub.textContent = "1 robotaxi per ~250 people is saturation.";
-  }
-
-  const setDetail = (id, text, muted) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.textContent = text;
-    el.className = muted ? "na" : "";
-  };
-  setDetail("detail-robotaxis", city.robotaxis == null ? "n/a" : fmtInt(city.robotaxis), city.robotaxis == null);
-  setDetail("detail-goal", city.douma_goal == null ? "n/a" : fmtInt(city.douma_goal), city.douma_goal == null);
-  setDetail("detail-residents", city.residents == null ? "n/a" : fmtInt(city.residents), city.residents == null);
-  setDetail(
-    "detail-50",
-    city.projected_50pct_date ? `${city.projected_50pct_date} (est.)` : "n/a",
-    !city.projected_50pct_date
-  );
-  setDetail(
-    "detail-90",
-    city.projected_90pct_date ? `${city.projected_90pct_date} (est.)` : "n/a",
-    !city.projected_90pct_date
-  );
-
-  setOtherFleets("stat-other", "other-info-text", city.slug);
-  renderPlaceLabels(city);
-
-  if (window.growthModel && typeof window.growthModel.applyToPanel === "function") {
-    window.growthModel.applyToPanel(city);
-  }
+  renderFullCard();
 }
 
 const SAT_MEANING_TEXT =
@@ -1639,6 +1537,7 @@ function setupSatDetail() {
 
 function setStat(id, text, muted, note) {
   const dd = document.getElementById(id);
+  if (!dd) return;
   dd.textContent = text;
   dd.className = muted ? (text === "pending" ? "pending" : "na") : "";
   if (note) {
@@ -1699,7 +1598,7 @@ function setGoal50Line(el, dateLabel) {
   el.className = "goal-50" + (ok ? "" : " na");
   el.textContent = "";
   if (!ok) {
-    el.textContent = "50% of goal date n/a";
+    el.textContent = "50% of goal: n/a";
     return;
   }
   el.append("50% of goal by ");
@@ -1852,13 +1751,16 @@ function fillFullCardDetails(city) {
     }
     areaEl.classList.toggle("na", extra.area_sq_mi == null);
   }
-  const densEl = document.getElementById("full-stat-density");
-  if (densEl) {
+  const densTxt = (() => {
     const dens = extra.density_per_sq_mi;
-    densEl.textContent = dens == null || Number.isNaN(Number(dens))
-      ? "n/a"
-      : `${Math.round(Number(dens)).toLocaleString("en-US")} / sq mi (est.)`;
-    densEl.classList.toggle("na", dens == null || Number.isNaN(Number(dens)));
+    if (dens == null || Number.isNaN(Number(dens))) return null;
+    return `${Math.round(Number(dens)).toLocaleString("en-US")} / sq mi (est.)`;
+  })();
+  for (const id of ["full-stat-density", "full-card-density"]) {
+    const densEl = document.getElementById(id);
+    if (!densEl) continue;
+    densEl.textContent = densTxt || "n/a";
+    densEl.classList.toggle("na", !densTxt);
   }
   const roadEl = document.getElementById("full-stat-roads");
   if (roadEl) {
@@ -1982,7 +1884,7 @@ function renderFullCard() {
   const img = document.getElementById("full-card-image");
   if (img) {
     img.src = cardSrc(city);
-    img.alt = `${city.title} geofence map`;
+    img.alt = `${city.title} geofence map, road traffic of all vehicles (not Tesla miles)`;
   }
   const title = document.getElementById("full-panel-title");
   if (title) title.textContent = city.title;
@@ -2056,8 +1958,10 @@ function renderFullCard() {
   const current = city.robotaxis_per_100k;
   const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
   const curEl = document.getElementById("full-stat-per100k-current");
+  const goalEl = document.getElementById("full-stat-per100k-goal");
   const denEl = document.getElementById("full-stat-per100k-den");
   if (curEl) curEl.textContent = curText;
+  if (goalEl) goalEl.textContent = String(satPer100k);
   if (denEl) denEl.textContent = ` / ${satPer100k} per 100k people`;
   setOtherFleets("full-stat-other", "full-other-info-text", city.slug);
   const extra = extrasFor(city.slug);
@@ -2102,55 +2006,70 @@ function renderFullCard() {
   }
 }
 
-function setViewHash(slug, full) {
+function setViewHash(slug) {
   const url = new URL(location.href);
-  url.hash = full ? `${slug}/full` : (slug || "");
+  url.hash = slug || "";
   history.replaceState(null, "", url);
 }
 
-function openFullCard(opts = {}) {
-  const city = state.cities && state.cities.find((c) => c.slug === state.selected);
-  if (!city) return;
-  renderFullCard();
-  const view = document.getElementById("full-card-view");
-  if (view) view.hidden = false;
-  document.body.classList.add("full-card-open");
-  if (!opts.skipHash) setViewHash(city.slug, true);
-  const back = document.getElementById("full-card-back");
-  if (back && !opts.skipFocus) back.focus();
-  window.scrollTo(0, 0);
+function setupChartSectionCollapse() {
+  const mq = window.matchMedia("(max-width: 800px)");
+  const sync = () => {
+    document.querySelectorAll("details.growth-chart-section").forEach((el) => {
+      el.open = !mq.matches;
+    });
+  };
+  sync();
+  if (typeof mq.addEventListener === "function") mq.addEventListener("change", sync);
+  else if (typeof mq.addListener === "function") mq.addListener(sync);
 }
 
-function closeFullCard(opts = {}) {
-  const view = document.getElementById("full-card-view");
-  if (view) view.hidden = true;
-  document.body.classList.remove("full-card-open");
-  if (!opts.skipHash) setViewHash(state.selected, false);
-  if (!opts.skipScroll) {
-    const el = document.querySelector(".stage");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+
+function cityAccent(slug) {
+  if (slug && window.growthModel && typeof window.growthModel.cityColor === "function") {
+    const c = window.growthModel.cityColor(slug);
+    if (c) return c;
   }
+  return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff2d2d";
 }
+
+function revealJumpTarget(target, opts) {
+  if (!target) return;
+  opts = opts || {};
+  if (target.tagName === "DETAILS") target.open = true;
+  const enclosing = target.closest && target.closest("details");
+  if (enclosing) enclosing.open = true;
+  const color = opts.color || cityAccent(opts.slug || (window.state && state.selected));
+  const pulse = (el) => {
+    if (!el) return;
+    el.style.setProperty("--jump-color", color);
+    el.classList.remove("jump-highlight");
+    void el.offsetWidth;
+    el.classList.add("jump-highlight");
+    const done = () => el.classList.remove("jump-highlight");
+    el.addEventListener("animationend", done, { once: true });
+    window.setTimeout(done, 1800);
+  };
+  pulse(target);
+  (opts.also || []).forEach(pulse);
+  const scrollEl = opts.scrollEl || target;
+  scrollEl.scrollIntoView({ behavior: "smooth", block: opts.block || "start" });
+}
+
+window.revealJumpTarget = revealJumpTarget;
+window.cityAccent = cityAccent;
 
 function setupFullCard() {
   if (setupFullCard.bound) return;
   setupFullCard.bound = true;
-  const open = document.getElementById("full-card");
-  if (open) {
-    open.removeAttribute("target");
-    open.addEventListener("click", (e) => {
-      e.preventDefault();
-      openFullCard();
-    });
-  }
-  const back = document.getElementById("full-card-back");
-  if (back) back.addEventListener("click", () => closeFullCard());
+  setupChartSectionCollapse();
+  const view = document.getElementById("full-card-view");
+  if (view) view.hidden = false;
   const moore = document.getElementById("full-moore-link");
   if (moore) {
     moore.addEventListener("click", (e) => {
       e.preventDefault();
       const slug = state.selected;
-      closeFullCard({ skipScroll: true });
       const url = new URL(location.href);
       if (slug) url.searchParams.set("city", slug);
       url.hash = "growth-explainers";
@@ -2158,8 +2077,7 @@ function setupFullCard() {
       if (window.growthModel && typeof window.growthModel.focusCity === "function") {
         window.growthModel.focusCity(slug, { scrollTo: "growth-explainers" });
       } else {
-        const el = document.getElementById("growth-explainers");
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        revealJumpTarget(document.getElementById("growth-explainers"), { slug });
       }
     });
   }
@@ -2167,9 +2085,17 @@ function setupFullCard() {
   if (hist) {
     hist.addEventListener("click", (e) => {
       e.preventDefault();
-      closeFullCard({ skipScroll: true });
       const el = document.getElementById("history-table");
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!el) return;
+      el.open = true;
+      const slug = state.selected;
+      const rows = slug ? Array.from(el.querySelectorAll(`tr[data-slug="${slug}"]`)) : [];
+      revealJumpTarget(el, {
+        slug,
+        also: rows,
+        scrollEl: rows[0] || el,
+        block: rows[0] ? "center" : "start",
+      });
     });
   }
   [
@@ -2179,6 +2105,8 @@ function setupFullCard() {
     ["full-btn-sat-info", "full-sat-info-pop"],
     ["full-btn-growth-info", "full-growth-info-pop"],
     ["full-btn-per100k-info", "full-per100k-info-pop"],
+    ["full-btn-vmt-info", "full-vmt-info-pop"],
+    ["full-btn-map-info", "full-map-info-pop"],
     ["full-btn-other-info", "full-other-info-pop"],
   ].forEach(([b, pop]) => setupInfoButton(b, pop));
 }
@@ -2191,20 +2119,17 @@ function selectCity(slug, opts = {}) {
     if (!opts.keepStatus) setStatus("");
   }
   if (opts.statusHtml) setStatus(opts.statusHtml, opts.statusKind || "");
-  if (!opts.skipHash) {
-    const url = new URL(location.href);
-    const wasFull = document.body.classList.contains("full-card-open");
-    url.hash = wasFull ? `${slug}/full` : slug;
-    history.replaceState(null, "", url);
+  if (!opts.skipHash) setViewHash(slug);
+  if (opts.fromPicker && window.growthModel && typeof window.growthModel.notePicked === "function") {
+    window.growthModel.notePicked(slug);
   }
   buildChips();
   buildMiniMap();
   renderPanel();
   renderCityTiles();
-  if (document.body.classList.contains("full-card-open")) renderFullCard();
-  if (opts.scrollToCard && !document.body.classList.contains("full-card-open")) {
-    const el = document.querySelector(".stage");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (opts.scrollToCard) {
+    const el = document.getElementById("full-card-view") || document.querySelector(".stage");
+    revealJumpTarget(el, { slug: slug });
   }
 }
 
@@ -2353,13 +2278,14 @@ async function init() {
   setupInfoButton("btn-growth-info", "growth-info-pop");
   setupInfoButton("btn-per100k-info", "per100k-info-pop");
   setupInfoButton("btn-other-info", "other-info-pop");
+  setupInfoButton("btn-overview-info", "overview-info-pop");
   setupExplainerLink();
   setupFullCard();
   loadBuildStamp();
   document.addEventListener("growthmodel:update", () => {
     const city = state.cities.find((c) => c.slug === state.selected);
     if (city) renderSatSpark(city);
-    if (city && document.body.classList.contains("full-card-open")) fillFullCardDetails(city);
+    if (city) fillFullCardDetails(city);
     renderCityTiles();
   });
   const lookup = $("#lookup-form");
@@ -2376,14 +2302,11 @@ async function init() {
     if (view.slug && view.slug !== state.selected) {
       selectCity(view.slug, { fromPicker: true, skipHash: true });
     }
-    if (view.full) openFullCard({ skipHash: true });
-    else closeFullCard({ skipHash: true });
   });
 
   buildChips();
   buildMiniMap();
   renderPanel();
-  if (boot.full) openFullCard({ skipHash: true });
 }
 
 init().catch((err) => {

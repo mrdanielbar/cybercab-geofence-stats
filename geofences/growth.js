@@ -35,6 +35,9 @@ const T0 = new Date(2026, 10, 29); // 29 Nov 2026
 const WEEK = 7 / 365.25;
 const SLIDER_MIN = 0.5;
 const SLIDER_MAX = 40;
+/* Default applied weekly rate is capped here when the measured rate is higher.
+ * The user can still drag or type above the cap; Reset to data returns to it. */
+const DEFAULT_WEEKLY_CAP = 0.12;
 const DEFAULT_SELECTED = ["austin", "dallas", "houston"];
 const MAX_SELECTED = Infinity;
 
@@ -66,6 +69,8 @@ const model = {
   ready: false,
   yScale: "linear",         // linear | log
   timeline: "absolute",     // absolute (shared calendar) | relative (weeks since first sighting)
+  chartHoverSlug: null,
+  lastPickedSlug: null,
 };
 
 function qs(sel, root) { return (root || document).querySelector(sel); }
@@ -101,7 +106,9 @@ function fmtMonthYear(d) {
 
 function fmtMonYY(d) {
   if (!d || Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("en-US", { month: "short", year: "numeric" });
+  const mon = d.toLocaleString("en-US", { month: "short" });
+  const yy = String(d.getFullYear()).slice(-2);
+  return `${mon} ${yy}`;
 }
 
 function fmtDayMonYear(d) {
@@ -216,26 +223,89 @@ function fmtShort(iso) {
   return `${d} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1]} ${y}`;
 }
 
+/* Real elapsed weeks between the first and last published in-service
+ * counts. Not the display week number (floor(days/7)+1). */
+const GROWTH_AS_OF = new Date(2026, 10, 29);
+const LOW_SAMPLE_FLAG = "<5 weeks of data, low confidence";
+
+function sampleWeeks(city) {
+  const first = firstSighting(city);
+  const last = lastPublishedDate(city);
+  if (!first || !last) return null;
+  const w = weeksBetween(first, last);
+  return w == null || Number.isNaN(w) ? null : w;
+}
+
+function displayWeekCount(city) {
+  const d0 = firstSighting(city);
+  if (!d0) return null;
+  const days = (GROWTH_AS_OF - d0) / 86400000;
+  if (days < 0 || !Number.isFinite(days)) return null;
+  return Math.floor(days / 7) + 1;
+}
+
+function hasLowSampleConfidence(city) {
+  const w = displayWeekCount(city);
+  if (w == null) return false;
+  return w < 5;
+}
+
+function hasMeasuredRate(city) {
+  return !!(city && measuredWeekly(city));
+}
+
+function isUserSetRate(city) {
+  return !!(city && model.custom[city.slug] != null);
+}
+
+function measuredExceedsCap(city) {
+  const meas = measuredWeekly(city);
+  return !!(meas && meas.weekly > DEFAULT_WEEKLY_CAP);
+}
+
+function usingCappedDefault(city) {
+  if (!city) return false;
+  if (model.custom[city.slug] != null || model.globalTouched) return false;
+  return measuredExceedsCap(city);
+}
+
+function fmtAppliedRateLabel(city) {
+  const applied = appliedWeekly(city);
+  if (applied == null) return "growth n/a";
+  let s = fmtRate(applied);
+  const meas = measuredWeekly(city);
+  if (usingCappedDefault(city) && meas) {
+    s += ` (capped; measured ${(meas.weekly * 100).toFixed(1)}%)`;
+  }
+  if (city.slug === "houston" && !isUserSetRate(city)) s += " (fence grew ~10×)";
+  return s;
+}
+
 function defaultWeekly(city) {
   const meas = measuredWeekly(city);
-  if (meas) return meas.weekly;
-  if (city.fit && city.fit.kind === "assumed") return model.history.austin_reference.weekly;
+  if (meas) {
+    return meas.weekly > DEFAULT_WEEKLY_CAP ? DEFAULT_WEEKLY_CAP : meas.weekly;
+  }
   return null;
 }
 
 function appliedWeekly(city) {
-  if (city.fit && city.fit.kind === "none") return null;
+  if (!city || (city.fit && city.fit.kind === "none")) return null;
   if (model.custom[city.slug] != null) return model.custom[city.slug];
+  // n/a cities: only this city's own slider or typed rate counts. The global
+  // default slider never projects them.
+  if (!hasMeasuredRate(city)) return null;
   if (model.globalTouched) return model.globalWeekly;
   return defaultWeekly(city);
 }
 
 function appliedSource(city) {
-  if (city.fit && city.fit.kind === "none") return "none";
+  if (!city || (city.fit && city.fit.kind === "none")) return "none";
   if (model.custom[city.slug] != null) return "custom";
+  if (!hasMeasuredRate(city)) return "none";
   if (model.globalTouched) return "global";
+  if (usingCappedDefault(city)) return "capped";
   if (city.fit && city.fit.kind === "fitted") return "fitted";
-  if (city.fit && city.fit.kind === "assumed") return "assumed";
   return "none";
 }
 
@@ -388,6 +458,7 @@ function toggleCity(slug) {
   } else {
     if (model.selected.length >= MAX_SELECTED) return;
     model.selected.push(slug);
+    notePicked(slug);
   }
   renderAll();
 }
@@ -412,7 +483,7 @@ function renderSliders() {
     weekly: model.globalWeekly,
     source: model.globalTouched ? "custom" : "default",
     date50: fleetDateForFrac(0.5),
-    note: "Applies to every city without a custom slider. Fitted cities keep their own rate until this slider is moved.",
+    note: "Applies to fitted cities that do not have their own slider. It does not project cities with n/a growth.",
     oninput: (w) => {
       model.globalWeekly = w;
       model.globalTouched = true;
@@ -425,19 +496,27 @@ function renderSliders() {
     const w = appliedWeekly(c);
     const meas = measuredWeekly(c);
     let note;
-    if (src === "assumed") note = "Austin fallback rate — not enough history.";
-    else if (src === "fitted" && meas) note = meas.note || meas.window;
+    if (usingCappedDefault(c) && meas) {
+      note = `Capped default ${fmtRate(DEFAULT_WEEKLY_CAP)}; measured ${fmtRate(meas.weekly)}.`;
+    } else if (src === "fitted" && meas) note = meas.note || meas.window;
     else if (src === "global") note = "following the default slider.";
     else if (src === "custom") note = "custom rate for this city.";
+    else if (!hasMeasuredRate(c)) note = "No fitted rate. Drag or type a weekly rate to add a projection.";
     else note = "";
+    if (hasLowSampleConfidence(c)) {
+      note = (note ? note + " " : "") + LOW_SAMPLE_FLAG + ".";
+    }
     const card = sliderCard({
       kind: "city",
       slug,
       title: c.short_name,
       color: cityColor(slug),
       weekly: w,
-      source: src,
+      source: usingCappedDefault(c) ? "capped" : src,
       date50: dateForFrac(c, 0.5),
+      rateLabel: fmtAppliedRateLabel(c),
+      measuredWeekly: meas ? meas.weekly : null,
+      cappedDefault: usingCappedDefault(c),
       note,
       oninput: (val) => {
         model.custom[slug] = val;
@@ -446,7 +525,7 @@ function renderSliders() {
         delete model.custom[slug];
         renderAll();
       },
-      fallback: !meas ? "austin" : null,
+      unprojected: !hasMeasuredRate(c),
     });
     host.appendChild(card);
   }
@@ -530,7 +609,10 @@ function syncSliderReadouts(activeInput) {
       date50 = dateForFrac(c, 0.5);
     }
     if (input !== activeInput && weekly != null) input.value = (weekly * 100).toFixed(1);
-    if (valEl && !valEl.matches(".value-edit") && weekly != null) valEl.textContent = fmtRate(weekly);
+    if (valEl && !valEl.matches(".value-edit") && weekly != null) {
+      const recCity = slug && slug !== "global" ? rec(slug) : null;
+      valEl.textContent = recCity ? fmtAppliedRateLabel(recCity) : fmtRate(weekly);
+    }
     if (meta) {
       const d50 = date50 ? fmtMonthYear(date50) : "n/a";
       const dateSpan = meta.querySelector(".date");
@@ -554,10 +636,10 @@ function sliderCard(opts) {
   sw.style.background = opts.color;
   who.appendChild(sw);
   who.appendChild(document.createTextNode(opts.title));
-  if (opts.source && opts.source !== "default" && opts.source !== "none") {
+  if (opts.source && opts.source !== "default" && opts.source !== "none" && opts.source !== "global") {
     const tag = document.createElement("span");
     tag.className = "tag " + opts.source;
-    const srcLabel = { assumed: "Assumed", fitted: "Fitted", custom: "Custom" };
+    const srcLabel = { fitted: "Fitted", custom: "Custom", capped: "Capped" };
     tag.textContent = srcLabel[opts.source] || opts.source;
 
     who.appendChild(tag);
@@ -565,7 +647,7 @@ function sliderCard(opts) {
   const val = document.createElement("button");
   val.type = "button";
   val.className = "value";
-  val.textContent = fmtRate(opts.weekly);
+  val.textContent = opts.rateLabel || (opts.weekly != null ? fmtRate(opts.weekly) : "growth n/a");
   val.setAttribute("aria-label", opts.title + " weekly growth rate, click to type");
   val.title = "Click to type a rate";
   head.appendChild(who);
@@ -656,19 +738,17 @@ function sliderCard(opts) {
     const reset = document.createElement("button");
     reset.type = "button";
     reset.className = "growth-reset";
-    const assumed = opts.fallback === "austin";
-    reset.textContent = assumed ? "Reset to data" : "Reset";
-    reset.title = assumed
-      ? "Return to the Austin fallback rate (not enough history for a measured rate)."
-      : "Return to this city's measured or assumed rate.";
+    const unprojected = !!opts.unprojected;
+    const meas = opts.measuredWeekly;
+    const willCap = meas != null && meas > DEFAULT_WEEKLY_CAP;
+    reset.textContent = unprojected || willCap ? "Reset to data" : "Reset";
+    reset.title = unprojected
+      ? "Clear this city's rate. Growth stays n/a until you set one."
+      : willCap
+        ? `Return to the capped default (${fmtRate(DEFAULT_WEEKLY_CAP)}; measured ${fmtRate(meas)}).`
+        : "Return to this city's measured rate.";
     reset.addEventListener("click", opts.onreset);
     wrap.appendChild(reset);
-    if (assumed) {
-      const hint = document.createElement("p");
-      hint.className = "growth-slider-meta";
-      hint.textContent = "Reset returns to the Austin fallback rate (not enough history).";
-      wrap.appendChild(hint);
-    }
   }
   return wrap;
 }
@@ -730,6 +810,32 @@ function labeledChartSlug() {
   return model.selected[0] || null;
 }
 
+function notePicked(slug) {
+  if (slug && rec(slug)) model.lastPickedSlug = slug;
+}
+
+function todayColorSlug() {
+  if (model.chartHoverSlug && model.selected.includes(model.chartHoverSlug)) {
+    return model.chartHoverSlug;
+  }
+  if (model.lastPickedSlug && model.selected.includes(model.lastPickedSlug)) {
+    return model.lastPickedSlug;
+  }
+  return model.selected[0] || null;
+}
+
+function syncTodayMark(svg) {
+  if (!svg) return;
+  const g = svg.querySelector(".today-mark");
+  if (!g) return;
+  const slug = todayColorSlug();
+  const color = slug ? cityColor(slug) : chartTheme().axis;
+  const line = g.querySelector(".today-line");
+  const lab = g.querySelector(".today-label");
+  if (line) line.setAttribute("stroke", color);
+  if (lab) lab.setAttribute("fill", color);
+}
+
 function syncCrossingLabels(svg) {
   if (!svg) return;
   const slug = labeledChartSlug();
@@ -745,6 +851,7 @@ function paramsFor(slug) {
     N0: c.N0,
     K: c.K,
     weekly: appliedWeekly(c),
+    measuredWeekly: (measuredWeekly(c) || {}).weekly,
     r: rFor(c),
     source: appliedSource(c),
     points: c.points || [],
@@ -754,6 +861,7 @@ function paramsFor(slug) {
 
 function focusCity(slug, opts) {
   if (slug && rec(slug)) {
+    notePicked(slug);
     if (!model.selected.includes(slug)) {
       if (model.selected.length >= MAX_SELECTED) model.selected.pop();
       model.selected.unshift(slug);
@@ -765,7 +873,11 @@ function focusCity(slug, opts) {
   const id = opts && opts.scrollTo;
   if (id) {
     const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (typeof window.revealJumpTarget === "function") {
+      window.revealJumpTarget(el, { slug: slug, color: slug ? cityColor(slug) : undefined });
+    } else if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   }
 }
 
@@ -776,7 +888,8 @@ function applyExplainerDeepLink() {
   if (slug) focusCity(slug, hash ? { scrollTo: hash } : null);
   else if (hash === "growth-explainers") {
     const el = document.getElementById("growth-explainers");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (typeof window.revealJumpTarget === "function") window.revealJumpTarget(el);
+    else if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
 
@@ -912,11 +1025,18 @@ function setupChartExpand() {
   }, true);
 }
 
+function parkToggles() {
+  const toggles = qs("#growth-toggles");
+  const slot = chartExpanded() ? qs("#growth-chart-frame-toggles") : qs("#growth-toggles-home");
+  if (toggles && slot && toggles.parentElement !== slot) slot.appendChild(toggles);
+}
+
 function openChartFrame() {
   const frame = qs("#growth-chart-frame");
   if (!frame) return;
   document.body.classList.add("growth-chart-expanded");
   frame.hidden = false;
+  parkToggles();
   const back = qs("#growth-chart-back");
   if (back) back.focus();
   renderChart();
@@ -926,6 +1046,7 @@ function closeChartFrame() {
   const frame = qs("#growth-chart-frame");
   document.body.classList.remove("growth-chart-expanded");
   if (frame) frame.hidden = true;
+  parkToggles();
   renderChart();
 }
 
@@ -963,6 +1084,7 @@ function bindChartHover(svg, histPts, wrap, W, H) {
     tip.textContent = "";
     model.chartHoverSlug = null;
     syncCrossingLabels(svg);
+    syncTodayMark(svg);
   };
   const highlight = (slug) => {
     svg.classList.add("is-hovering");
@@ -971,10 +1093,10 @@ function bindChartHover(svg, histPts, wrap, W, H) {
     });
     model.chartHoverSlug = slug;
     syncCrossingLabels(svg);
+    syncTodayMark(svg);
   };
   const showTip = (pt, ev) => {
-    const week = pt.week != null ? `week ${pt.week}` : "";
-    tip.textContent = week ? `${pt.label} · ${week}` : pt.label;
+    tip.textContent = pt.tip || pt.label || "";
     tip.hidden = false;
     const wr = wrap.getBoundingClientRect();
     let left = ev.clientX - wr.left + 14;
@@ -1016,13 +1138,17 @@ function bindChartHover(svg, histPts, wrap, W, H) {
 function renderChart() {
   setupChartToggles();
   setupChartExpand();
+  parkToggles();
   const expanded = chartExpanded();
   const host = expanded ? qs("#growth-chart-frame-plot") : qs("#growth-chart");
   const wrap = expanded ? qs("#growth-chart-frame") : qs(".growth-chart-wrap");
   if (!host) return;
   const W = expanded ? 1400 : 1040, H = expanded ? 760 : 460;
-  const m = { l: 58, r: 88, t: 18, b: 40 };
+  const m = { l: 58, r: 96, t: 18, b: 72 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const yAxis = m.t + ih;
+  const axisLabelY = yAxis + 14;
+  const fiftyLabelTop = axisLabelY + 10;
   const calEnd = new Date(2033, 0, 1);
   const origin = selectedOrigin();
   const relative = model.timeline === "relative";
@@ -1089,7 +1215,7 @@ function renderChart() {
       tickLabel = fmtMonthYear(d);
       if (tickLabel === "n/a") tickLabel = "";
     }
-    add("text", { x, y: H - 14, fill: th.axis, "font-size": 11, "text-anchor": "middle" }).textContent = tickLabel;
+    add("text", { x, y: axisLabelY, fill: th.axis, "font-size": 11, "text-anchor": "middle" }).textContent = tickLabel;
   }
 
   const yTicks = logY
@@ -1128,7 +1254,8 @@ function renderChart() {
 
   const projEnd = calEnd;
   const histPts = [];
-  const yAxis = m.t + ih;
+  const endLabels = [];
+  const hoverPts = [];
 
   for (const slug of model.selected) {
     const c = rec(slug);
@@ -1164,12 +1291,12 @@ function renderChart() {
         const cy = yOf(p.in_service / c.K);
         add("circle", { cx: x.toFixed(1), cy: cy.toFixed(1), r: 10, fill: "transparent", class: "growth-pt-hit" }, series);
         add("circle", { cx: x.toFixed(1), cy: cy.toFixed(1), r: 2.4, fill: color, class: "growth-pt" }, series);
-        histPts.push({
-          slug, x, y: cy,
-          date: dt,
-          week: pointWeekNumber(c, dt),
-          label: fmtDayMonYear(dt),
-        });
+        const wk = pointWeekNumber(c, dt);
+        const tip = [c.short_name, fmtMonthYear(dt), wk != null ? `week ${wk}` : ""]
+          .filter(Boolean).join(" · ");
+        const pt = { slug, name: c.short_name, x, y: cy, date: dt, week: wk, label: fmtDayMonYear(dt), tip };
+        histPts.push(pt);
+        hoverPts.push(pt);
       }
     }
     if (r != null) {
@@ -1206,6 +1333,24 @@ function renderChart() {
           class: "growth-proj",
         }, series);
       }
+      if (segs.length) {
+        const lastSeg = segs[segs.length - 1];
+        endLabels.push({
+          slug, name: c.short_name, color, x: lastSeg.x, y: lastSeg.y, na: false,
+        });
+      }
+    }
+    if (!endLabels.some((e) => e.slug === slug)) {
+      const lastPt = histPts.filter((pt) => pt.slug === slug).slice(-1)[0];
+      if (lastPt) {
+        endLabels.push({
+          slug, name: c.short_name, color, x: lastPt.x, y: lastPt.y, na: true,
+        });
+      } else {
+        endLabels.push({
+          slug, name: c.short_name, color, x: m.l + iw, y: yOf((c.N0 || 0) / c.K), na: true,
+        });
+      }
     }
   }
 
@@ -1213,6 +1358,8 @@ function renderChart() {
   for (const slug of model.selected) {
     const c = rec(slug);
     if (!c || c.N0 == null || !c.K) continue;
+    // #54: n/a cities have no projection, no 50% crossing, and no Moore lines.
+    if (rFor(c) == null) continue;
     const color = cityColor(slug);
     const series = svg.querySelector(`.city-series[data-slug="${slug}"]`);
     for (const thd of THRESHOLDS) {
@@ -1228,74 +1375,239 @@ function renderChart() {
         x, y,
         week: w == null ? null : Math.round(w),
       });
-      add("line", {
-        x1: x, y1: y, x2: x, y2: yAxis,
-        stroke: color, "stroke-width": "1.15", "stroke-dasharray": "3 3",
-        "stroke-opacity": "0.85", "stroke-linecap": "round",
-        class: "moore-drop", "data-slug": slug,
-      }, series || svg);
+      if (thd.p !== 0.50) {
+        add("line", {
+          x1: x, y1: y, x2: x, y2: yAxis,
+          stroke: color, "stroke-width": "1.15", "stroke-dasharray": "3 3",
+          "stroke-opacity": "0.85", "stroke-linecap": "round",
+          class: "moore-drop", "data-slug": slug,
+        }, series || svg);
+      }
     }
   }
 
-  const crossLabelDy = { 0.025: 10, 0.135: -11, 0.16: 12, 0.34: 3, 0.50: 3, 0.84: 3, 0.99: -2 };
-  const crossLabelSide = { 0.025: "right", 0.16: "left", 0.50: "right" };
-
   for (const cr of marks) {
     const series = svg.querySelector(`.city-series[data-slug="${cr.slug}"]`) || svg;
+    const is50 = cr.p === 0.50;
+    const rDot = is50 ? 4.8 : (cr.historic ? 3.2 : 3.4); // 50% dot is ~2× the 2.4 hist points
     if (cr.historic) {
-      add("circle", { cx: cr.x, cy: cr.y, r: 3.2, fill: cr.color, class: "x-dot", "data-slug": cr.slug }, series);
+      add("circle", { cx: cr.x, cy: cr.y, r: rDot, fill: cr.color, class: "x-dot" + (is50 ? " x-dot-50" : ""), "data-slug": cr.slug }, series);
     } else {
       add("circle", {
-        cx: cr.x, cy: cr.y, r: 3.4, fill: "none", stroke: cr.color, "stroke-width": 1.4,
-        class: "x-dot", "data-slug": cr.slug,
+        cx: cr.x, cy: cr.y, r: rDot,
+        fill: is50 ? cr.color : "none",
+        stroke: cr.color,
+        "stroke-width": is50 ? 1.2 : 1.4,
+        class: "x-dot" + (is50 ? " x-dot-50" : ""),
+        "data-slug": cr.slug,
       }, series);
     }
     const wk = cr.week != null ? `week ${cr.week}` : "";
-    const base = cr.historic ? wk : `${wk} (est.)`.trim();
     const mon = fmtMonthYear(cr.date);
-    const hover = cr.historic
-      ? `${mon}${wk ? ` · ${wk}` : ""} · reached`
-      : `${mon}${wk ? ` · ${wk}` : ""} (est.)`.trim();
-    const prefer = crossLabelSide[cr.p];
-    let nearRight = cr.x > m.l + iw - 130;
-    if (prefer === "left") nearRight = cr.x > m.l + 140;
-    else if (prefer === "right") nearRight = cr.x > m.l + iw - 130;
-    if (nearRight && cr.x < m.l + 140) nearRight = false;
-    const lab = add("text", {
-      x: nearRight ? cr.x - 7 : cr.x + 7,
-      y: cr.y + (crossLabelDy[cr.p] || 3),
+    const tip = [cr.name, mon, wk].filter(Boolean).join(" · ") + (cr.historic ? "" : " (est.)");
+    hoverPts.push({ slug: cr.slug, name: cr.name, x: cr.x, y: cr.y, week: cr.week, tip });
+  }
+
+  // 13:07: 50% drop to the time axis and "MMM YY est" labels below axis ticks, city color, no collisions.
+  const fiftyMarks = marks.filter((cr) => cr.p === 0.50).sort((a, b) => a.x - b.x);
+  const fiftyLabs = [];
+  const fs50 = 10;
+  for (const cr of fiftyMarks) {
+    const text = `${fmtMonYY(cr.date)} est`;
+    const tw = text.length * 6.1;
+    fiftyLabs.push({ cr, text, tw, x: cr.x });
+  }
+  const minGap = 8;
+  for (let i = 1; i < fiftyLabs.length; i++) {
+    const prev = fiftyLabs[i - 1];
+    const lab = fiftyLabs[i];
+    const prevRight = prev.x + prev.tw / 2;
+    const thisLeft = lab.x - lab.tw / 2;
+    if (thisLeft < prevRight + minGap) {
+      lab.x = prevRight + minGap + lab.tw / 2;
+    }
+  }
+  if (fiftyLabs.length) {
+    const last = fiftyLabs[fiftyLabs.length - 1];
+    const maxX = m.l + iw + m.r - 4;
+    if (last.x + last.tw / 2 > maxX) {
+      last.x = maxX - last.tw / 2;
+      for (let i = fiftyLabs.length - 2; i >= 0; i--) {
+        const nxt = fiftyLabs[i + 1];
+        const lab = fiftyLabs[i];
+        const nxtLeft = nxt.x - nxt.tw / 2;
+        if (lab.x + lab.tw / 2 + minGap > nxtLeft) {
+          lab.x = nxtLeft - minGap - lab.tw / 2;
+        }
+      }
+    }
+  }
+  for (const lab of fiftyLabs) {
+    const cr = lab.cr;
+    const series = svg.querySelector(`.city-series[data-slug="${cr.slug}"]`) || svg;
+    // Dotted drop in the city's color down to the time axis, then through to the label.
+    add("line", {
+      x1: cr.x, y1: cr.y, x2: cr.x, y2: fiftyLabelTop,
+      stroke: cr.color, "stroke-width": "1.35", "stroke-dasharray": "3 3",
+      "stroke-opacity": "0.95", "stroke-linecap": "round",
+      class: "fifty-drop", "data-slug": cr.slug,
+    }, series);
+    const t = add("text", {
+      x: lab.x, y: fiftyLabelTop + fs50,
       fill: cr.color,
-      "font-size": 9,
-      "font-weight": 650,
-      "text-anchor": nearRight ? "end" : "start",
+      "font-size": fs50,
+      "font-weight": 700,
+      "text-anchor": "middle",
+      class: "fifty-axis-label",
       "data-slug": cr.slug,
-      class: "x-label",
       "paint-order": "stroke",
       stroke: th.halo,
       "stroke-width": 3,
       "stroke-linejoin": "round",
-      "data-base": base,
-      "data-hover": hover,
     }, series);
-    lab.textContent = base;
+    t.textContent = lab.text;
   }
-  syncCrossingLabels(svg);
+  // Non-50% Moore drops already go to yAxis. Hide duplicate 50% drops from the generic loop
+  // by not drawing those generic 50% drops — we drew them above to the label.
 
   svg.addEventListener("click", (e) => {
     const series = e.target && e.target.closest && e.target.closest(".city-series");
     const slug = (series && series.getAttribute("data-slug")) || (e.target && e.target.getAttribute && e.target.getAttribute("data-slug"));
     if (slug) {
+      notePicked(slug);
       if (!model.selected.includes(slug)) {
         if (model.selected.length >= MAX_SELECTED) model.selected.pop();
         model.selected.push(slug);
         renderAll();
+      } else {
+        syncTodayMark(svg);
       }
     }
   });
 
+  const lowFlags = [];
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (!c || !hasLowSampleConfidence(c)) continue;
+    lowFlags.push({ slug, name: c.short_name, color: cityColor(slug) });
+  }
+  if (lowFlags.length) {
+    let y = m.t + 12;
+    const x = m.l + 8;
+    for (const f of lowFlags) {
+      const lab = add("text", {
+        x, y,
+        fill: f.color,
+        "font-size": "11",
+        "font-weight": "650",
+        "text-anchor": "start",
+        class: "growth-low-conf",
+        "data-slug": f.slug,
+        "paint-order": "stroke",
+        stroke: th.halo,
+        "stroke-width": "3",
+        "stroke-linejoin": "round",
+      });
+      lab.textContent = `${f.name}: ${LOW_SAMPLE_FLAG}`;
+      y += 14;
+    }
+  }
+
+  if (!relative) {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const wToday = weeksBetween(origin, today);
+    const xToday = wToday == null ? null : xOfWeek(wToday);
+    if (xToday != null && xToday >= m.l - 1 && xToday <= m.l + iw + 1) {
+      const tg = add("g", { class: "today-mark", "pointer-events": "none", "aria-label": "Today" });
+      add("line", {
+        class: "today-line",
+        x1: String(xToday), x2: String(xToday),
+        y1: String(m.t), y2: String(m.t + ih),
+        "stroke-width": "1.35",
+        "stroke-linecap": "round",
+      }, tg);
+      const nearRight = xToday > m.l + iw - 48;
+      const tLab = add("text", {
+        class: "today-label",
+        x: String(nearRight ? xToday - 5 : xToday + 5),
+        y: String(m.t + 11),
+        "font-size": "10",
+        "font-weight": "650",
+        "text-anchor": nearRight ? "end" : "start",
+      }, tg);
+      tLab.textContent = "today";
+      syncTodayMark(svg);
+    }
+  }
+
+  // End-of-curve labels in the city's color; n/a cities get "(n/a)".
+  endLabels.sort((a, b) => a.y - b.y);
+  const minEndGap = 13;
+  for (let i = 1; i < endLabels.length; i++) {
+    if (endLabels[i].y - endLabels[i - 1].y < minEndGap) {
+      endLabels[i].y = endLabels[i - 1].y + minEndGap;
+    }
+  }
+  for (const lab of endLabels) {
+    const text = lab.na ? `${lab.name} (n/a)` : lab.name;
+    const x = Math.min(lab.x, m.l + iw) - 4;
+    const t = add("text", {
+      x, y: lab.y - 6,
+      fill: lab.color,
+      "font-size": 11,
+      "font-weight": 700,
+      "text-anchor": "end",
+      class: "city-end-label",
+      "data-slug": lab.slug,
+      "paint-order": "stroke",
+      stroke: th.halo,
+      "stroke-width": 3.5,
+      "stroke-linejoin": "round",
+    });
+    t.textContent = text;
+  }
+
+  // In-chart legend (#23), top-right inside the plot.
+  {
+    const items = [];
+    for (const slug of model.selected) {
+      const c = rec(slug);
+      if (!c || c.N0 == null || !c.K) continue;
+      const na = rFor(c) == null;
+      items.push({ slug, name: na ? `${c.short_name} (n/a)` : c.short_name, color: cityColor(slug) });
+    }
+    if (items.length) {
+      const sw = 12, rowH = 16, pad = 8;
+      let maxChars = 0;
+      for (const it of items) maxChars = Math.max(maxChars, it.name.length);
+      const boxW = pad * 2 + sw + 6 + maxChars * 6.4;
+      const boxH = pad * 2 + items.length * rowH - 2;
+      const x = m.l + iw - boxW - 2;
+      const y = m.t + 4;
+      const g = add("g", { class: "chart-legend", "pointer-events": "none" });
+      add("rect", {
+        x, y, width: boxW, height: boxH, rx: 5,
+        fill: "var(--bg-2)", "fill-opacity": "0.9",
+        stroke: "var(--line)", "stroke-width": 0.7,
+      }, g);
+      items.forEach((it, i) => {
+        const iy = y + pad + i * rowH + 6;
+        add("line", {
+          x1: x + pad, y1: iy, x2: x + pad + sw, y2: iy,
+          stroke: it.color, "stroke-width": 2.4, "stroke-linecap": "round",
+        }, g);
+        add("text", {
+          x: x + pad + sw + 5, y: iy + 4,
+          fill: it.color, "font-size": 11, "font-weight": 650,
+        }, g).textContent = it.name;
+      });
+    }
+  }
+
   host.innerHTML = "";
   host.appendChild(svg);
-  bindChartHover(svg, histPts, wrap || host, W, H);
+  bindChartHover(svg, hoverPts, wrap || host, W, H);
 }
 
 function parseISO(iso) {
@@ -1322,6 +1634,7 @@ function renderTable() {
     const pts = c.points || [];
     if (!pts.length) {
       const tr = document.createElement("tr");
+      tr.dataset.slug = c.slug;
       tr.innerHTML = `<td>${c.short_name}</td><td>—</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">${(c.fit && c.fit.note) || "no published in-service count"}</td>`;
       host.appendChild(tr);
       continue;
@@ -1330,6 +1643,7 @@ function renderTable() {
       const prev = i ? pts[i - 1] : null;
       const g = prev ? periodWeekly(prev, p) : null;
       const tr = document.createElement("tr");
+      tr.dataset.slug = c.slug;
       const y = p.model_y == null ? `<td class="na">n/a</td>` : `<td>${comma(p.model_y)}</td>`;
       const cc = p.cybercab == null ? `<td class="na">n/a</td>` : `<td>${comma(p.cybercab)}</td>`;
       const rate = g ? `${(g.weekly * 100).toFixed(1)}%/wk over ${g.days}d` : "—";
@@ -1352,8 +1666,8 @@ function setTrioGrowth(el, text) {
   const na = !text || text === "n/a";
   el.className = trioClass(na);
   el.textContent = "";
-  if (na) {
-    el.textContent = "n/a";
+  if (na || text === "growth n/a") {
+    el.textContent = "growth n/a";
     return;
   }
   const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
@@ -1366,7 +1680,13 @@ function setTrioGrowth(el, text) {
   unit.className = "trio-unit";
   unit.textContent = "/wk";
   el.appendChild(unit);
-  if (m[4]) el.appendChild(document.createTextNode(m[4]));
+  const extra = (m[4] || "").trim();
+  if (extra) {
+    const flag = document.createElement("span");
+    flag.className = "trio-flag";
+    flag.textContent = extra;
+    el.appendChild(flag);
+  }
 }
 
 function applyToPanel(city) {
@@ -1379,7 +1699,7 @@ function applyToPanel(city) {
   const date50 = (c.N0 != null && d50) ? fmtMonthYear(d50) : null;
   const goalText = date50
     ? `50% of goal by ${date50} (est.)`
-    : "50% of goal date n/a";
+    : "50% of goal: n/a";
   if (typeof window.setGoal50Line === "function") {
     window.setGoal50Line(document.getElementById("stat-50-line"), date50);
     window.setGoal50Line(document.getElementById("full-stat-50-line"), date50);
@@ -1440,11 +1760,15 @@ function applyToPanel(city) {
     detailTaxi.className = c.N0 == null ? "na" : "";
   }
   const meas = measuredWeekly(c);
-  const growText = !meas ? "n/a" : (
-    fmtRate(meas.weekly) + (c.slug === "houston" ? " (fence grew ~10×)" : "")
-  );
+  const growText = fmtAppliedRateLabel(c);
   setTrioGrowth(document.getElementById("stat-growth"), growText);
   setTrioGrowth(document.getElementById("full-stat-growth"), growText);
+  const flag = document.getElementById("full-data-flag");
+  if (flag) {
+    const low = hasLowSampleConfidence(c);
+    flag.hidden = !low;
+    flag.textContent = low ? LOW_SAMPLE_FLAG : "";
+  }
   const growInfoText = (!meas)
     ? ((c.fit && c.fit.kind === "none")
       ? "No published in-service count."
@@ -1462,6 +1786,8 @@ window.growthModel = {
   paramsFor,
   firstSighting,
   focusCity,
+  notePicked,
+  cityColor,
   getDate50: (slug) => { const c = rec(slug); return c ? dateForFrac(c, 0.5) : null; },
   fmtMonthYear,
 };

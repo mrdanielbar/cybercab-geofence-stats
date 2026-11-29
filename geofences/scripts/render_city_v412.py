@@ -395,43 +395,128 @@ def scalebar_under_map(ax, ext, miles, lat, map_left, map_right, y0, m_per_px, c
     return x0, x1, y0
 
 
-def draw_run_count(ax, xs, n, y0, m_per_px, color="white"):
+def draw_run_count(ax, xs, n, y0, m_per_px, color="white", va="top"):
     """Label back-and-forth runs under the serpentine when there are more than four."""
     if n is None or n <= 4:
         return
     cx = (float(min(xs)) + float(max(xs))) / 2.0
     ax.text(
-        cx, y0 + 5 * m_per_px, f"×{n} runs",
-        ha="center", va="bottom", fontsize=SCALE_LABEL_PT, color=color, zorder=14,
+        cx, y0, f"×{n} runs",
+        ha="center", va=va, fontsize=SCALE_LABEL_PT, color=color, zorder=14,
         fontweight="normal",
         bbox=dict(fc="black", ec="none", alpha=0.45, pad=1.6),
     )
 
 
-def draw_place_labels(ax, slug, ext):
-    """Ghosted municipality name at the card's official lon/lat, ~40% opacity."""
-    cards_path = ROOT / "geofences" / "data" / "cards.json"
-    if not cards_path.exists():
-        return
+PLACE_LABEL_PRIORITY = {
+    "bay-area": ["San Francisco", "Oakland", "San Jose", "Palo Alto"],
+}
+
+def _load_place_label_points(slug):
+    """Census 2020 place representative points, clipped to the current fence."""
+    path = ROOT / "geofences" / "data" / "place_label_points.json"
+    if not path.exists():
+        return []
     try:
-        cities = json.loads(cards_path.read_text()).get("cities") or []
+        data = json.loads(path.read_text())
     except Exception:
+        return []
+    return list(data.get(slug) or [])
+
+
+def draw_place_labels(ax, slug, ext, bar_geom=None, m_per_px=None):
+    """Small, legible labels for the main cities inside the fence.
+
+    Coordinates are representative points of Census 2020 place polygons
+    clipped to the geofence (same places as the card meta). Labels are
+    nudged or dropped so they do not overlap each other or the range line.
+    """
+    from matplotlib import patheffects as _pe
+
+    raw = _load_place_label_points(slug)
+    if not raw:
         return
-    city = next((c for c in cities if c.get("slug") == slug), None)
-    if not city or city.get("lon") is None or city.get("lat") is None:
+    # Use the unfiltered meta majors (e.g. Doral in Miami) plus any
+    # explicitly requested names such as Palo Alto.
+    majors = {m["name"]: m for m in (META.get("majors") or [])}
+    priority = PLACE_LABEL_PRIORITY.get(slug) or []
+    cands = []
+    for rec in raw:
+        name = rec.get("name")
+        if not name or name.lower() == "bay area":
+            continue
+        if name not in majors and name not in priority:
+            continue
+        cands.append(rec)
+    if not cands:
         return
-    name = city.get("short_name") or city.get("name") or city.get("title")
-    if not name or name.lower() == "bay area":
-        return
-    g = gpd.GeoSeries.from_xy([float(city["lon"])], [float(city["lat"])], crs=4326).to_crs(3857)
-    x, y = float(g.x.iloc[0]), float(g.y.iloc[0])
-    if not (ext[0] < x < ext[2] and ext[1] < y < ext[3]):
-        return
-    ax.text(
-        x, y, name,
-        ha="center", va="center", fontsize=11, color=(0.95, 0.95, 0.96, 0.40),
-        zorder=11, fontweight="normal", clip_on=True,
-    )
+
+    def sort_key(rec):
+        name = rec["name"]
+        pri = priority.index(name) if name in priority else len(priority) + 1
+        pop = rec.get("pop_in_geofence") or (majors.get(name) or {}).get("pop_in_geofence") or 0
+        return (pri, -pop)
+
+    cands.sort(key=sort_key)
+
+    if m_per_px is None:
+        # Fallback; caller should pass the axes scale.
+        m_per_px = (ext[2] - ext[0]) / 1314.0
+    fs = 10
+    # Keep labels off the very edge and out of the bottom scale-bar band.
+    pad = 14 * m_per_px
+    placed = []
+
+    def box_for(x, y, text):
+        w = 0.58 * fs * max(len(text), 1) * m_per_px
+        h = 1.25 * fs * m_per_px
+        return shapely_box(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+
+    def ok(box, x, y):
+        if x < ext[0] + pad or x > ext[2] - pad or y < ext[1] + pad or y > ext[3] - pad:
+            return False
+        if bar_geom is not None and not bar_geom.is_empty and box.intersects(bar_geom):
+            return False
+        for other in placed:
+            if box.intersects(other["box"]):
+                return False
+        return True
+
+    # Try the natural point, then a tight ring of nudges.
+    nudge_px = [
+        (0, 0),
+        (0, 16), (0, -16), (18, 0), (-18, 0),
+        (16, 16), (16, -16), (-16, 16), (-16, -16),
+        (0, 32), (0, -32), (32, 0), (-32, 0),
+        (28, 20), (28, -20), (-28, 20), (-28, -20),
+    ]
+    for rec in cands:
+        g = gpd.GeoSeries.from_xy([float(rec["lon"])], [float(rec["lat"])], crs=4326).to_crs(3857)
+        x0, y0 = float(g.x.iloc[0]), float(g.y.iloc[0])
+        chosen = None
+        for dx, dy in nudge_px:
+            x, y = x0 + dx * m_per_px, y0 + dy * m_per_px
+            box = box_for(x, y, rec["name"])
+            if ok(box, x, y):
+                chosen = (x, y, box)
+                break
+        if not chosen:
+            print(f"place label skipped (overlap): {rec['name']}", flush=True)
+            continue
+        x, y, box = chosen
+        placed.append({"name": rec["name"], "x": x, "y": y, "box": box})
+
+    for lab in placed:
+        ax.text(
+            lab["x"], lab["y"], lab["name"],
+            ha="center", va="center",
+            fontsize=fs, fontweight=600,
+            color=(1, 1, 1, 0.92),
+            zorder=13, clip_on=True,
+            path_effects=[_pe.withStroke(linewidth=2.6, foreground=(0.05, 0.05, 0.07, 0.75))],
+        )
+    if placed:
+        print("place labels:", ", ".join(l["name"] for l in placed), flush=True)
 
 
 def serpentine_path(x0, y_lo, total_merc, max_width_merc, max_height_merc, lat):
@@ -457,6 +542,43 @@ def serpentine_path(x0, y_lo, total_merc, max_width_merc, max_height_merc, lat):
             going_down = not going_down
     length = sum(math.hypot(xs[i + 1] - xs[i], ys[i + 1] - ys[i]) for i in range(len(xs) - 1))
     return np.array(xs), np.array(ys), length, n, merc_to_miles(H, lat), merc_to_miles(pitch, lat)
+
+
+def serpentine_fit_fence(x0, y_lo, y_hi, total_merc, max_width_merc, min_pitch_merc, lat):
+    """279 mi serpentine whose vertical edges sit exactly at y_lo and y_hi."""
+    H = y_hi - y_lo
+    if H <= 1e-9 or max_width_merc <= 1e-9:
+        return None
+    n_max = int(math.floor((total_merc - 1e-9) / H))
+    if n_max < 2:
+        return None
+    n_min = max(2, math.ceil((total_merc - max_width_merc) / H - 1e-12))
+    if n_min > n_max:
+        return None
+    for n in range(n_min, n_max + 1):
+        width = total_merc - n * H
+        if width <= 0 or width > max_width_merc + 1e-9:
+            continue
+        pitch = width / (n - 1)
+        if min_pitch_merc and pitch < min_pitch_merc - 1e-9:
+            continue
+        xs, ys = [x0], [y_hi]
+        going_down = True
+        x = x0
+        for i in range(n):
+            ys.append(y_lo if going_down else y_hi)
+            xs.append(x)
+            if i < n - 1:
+                x = x + pitch
+                xs.append(x)
+                ys.append(y_lo if going_down else y_hi)
+                going_down = not going_down
+        length = sum(math.hypot(xs[i + 1] - xs[i], ys[i + 1] - ys[i]) for i in range(len(xs) - 1))
+        return (
+            np.array(xs), np.array(ys), length, n,
+            merc_to_miles(H, lat), merc_to_miles(pitch, lat),
+        )
+    return None
 
 
 def plot_heat_roads(ax, segs):
@@ -633,22 +755,31 @@ def draw_gold_range_line(ax, xs, ys, width_merc, outline_merc, radius_merc, spac
     )
 
 
+def bar_half_merc(m_per_px):
+    """Visual half-width of the metal bar, including the dark outline."""
+    return (BAR_WIDTH_PX / 2.0 + 0.8) * m_per_px
+
+
 def draw_serpentine(ax, fence_bounds, lat, ext, fence_geom, cutout, px_w, roads_geom=None):
+    """Pin the range line so its top/bottom edges match the fence bbox."""
     total = miles_to_merc(CYBERCAB_RANGE_MI, lat)
     gap = miles_to_merc(GAP_MI, lat)
     x0 = fence_bounds[2] + gap
     m_per_px = (ext[2] - ext[0]) / px_w
+    half = bar_half_merc(m_per_px)
+    y_lo = fence_bounds[1] + half
+    y_hi = fence_bounds[3] - half
     right_limit = ext[2] - max(miles_to_merc(0.50, lat), 22 * m_per_px)
-    max_width = max(right_limit - x0, miles_to_merc(1.0, lat))
-    _, cab_h = cab_size(cutout, m_per_px)
-    title_w, title_h = measure_title_merc(ax, m_per_px)
-    # Room above the bars for the car + title with 15 px gaps (car cannot fit in the 1.38 mi gap).
-    label_room = (2 * CAB_CLEAR_PX + BAR_WIDTH_PX / 2.0 + 2.0) * m_per_px + max(cab_h, title_h)
-    y_lo = ext[1] + BOTTOM_ROOM_PX * m_per_px
-    max_height = (ext[3] - label_room) - y_lo
-    xs, ys, length, n, H_mi, pitch_mi = serpentine_path(
-        x0, y_lo, total, max_width, max_height, lat
+    max_width = right_limit - x0
+    fitted = serpentine_fit_fence(
+        x0, y_lo, y_hi, total, max_width, 17.0 * m_per_px, lat,
     )
+    if fitted is None:
+        # Last resort: ignore pitch floor so the card still renders.
+        fitted = serpentine_fit_fence(x0, y_lo, y_hi, total, max(max_width, 1.0), 0.0, lat)
+    if fitted is None:
+        raise RuntimeError(f"serpentine does not fit fence height for {SLUG}")
+    xs, ys, length, n, H_mi, pitch_mi = fitted
     draw_gold_range_line(
         ax, xs, ys,
         BAR_WIDTH_PX * m_per_px, 0.8 * m_per_px,
@@ -663,7 +794,7 @@ def draw_serpentine(ax, fence_bounds, lat, ext, fence_geom, cutout, px_w, roads_
         n=n, H_mi=H_mi, pitch_mi=pitch_mi,
         length_mi=merc_to_miles(length, lat), length_merc=length,
         gap_mi=GAP_MI, x0=x0, fence_right=fence_bounds[2],
-        xs=xs, ys=ys, cab=cab,
+        xs=xs, ys=ys, cab=cab, half=half, y_lo=y_lo, y_hi=y_hi,
     )
 
 
@@ -837,48 +968,42 @@ def render():
     fb = tuple(fence.total_bounds)
     lat = fence.to_crs(4326).iloc[0].centroid.y
     ext = fit_extent(ax, fb, pad=0.08)
-    ext = shift_extent_left(ext, fb, lat, left_pad_mi=1.24)  # 1.7 − 0.46 so the wider gap still fits at the same scale
-    # Zoom out (true scale kept) until the 279 mi serpentine fits with bars at least MIN_PITCH_PX apart.
-    # Small geofences (Orlando, Tampa, Miami) and the huge Bay Area need this; Austin/Dallas-size ones get z = 1.
-    MIN_PITCH_PX, LABEL_ROOM_PX = 17.0, 106.0
+    ext = shift_extent_left(ext, fb, lat, left_pad_mi=1.24)
+    # Zoom out (true scale kept) until a 279 mi serpentine can span the fence
+    # bbox exactly, with room above for the cab + "Cybercab range (est.)" and
+    # room below for ×N runs and the 5 mi scale bar. The whole fence stays in view.
+    MIN_PITCH_PX = 17.0
+    cab_h_px = CAB_WIDTH_PX * (cutout.shape[0] / cutout.shape[1])
+    LABEL_ABOVE_PX = CAB_CLEAR_PX + cab_h_px + CAB_CLEAR_PX + 8
     px_w0 = ax.get_position().width * fig.get_figwidth() * fig.dpi
     ext0, z = ext, 1.0
-    cy = (ext0[1] + ext0[3]) / 2
-    while z < 6.0:
+    left0 = ext0[0]
+    total = miles_to_merc(CYBERCAB_RANGE_MI, lat)
+    e = ext0
+    while z < 8.0:
         w0, h0 = (ext0[2] - ext0[0]) * z, (ext0[3] - ext0[1]) * z
-        e = (ext0[0], cy - h0 / 2, ext0[0] + w0, cy + h0 / 2)
+        # Pin the left edge so the fence keeps its left pad; extra room goes right and is split in y
+        # around the fence so top/bottom annotation bands can grow.
+        e = (left0, (fb[1] + fb[3]) / 2 - h0 / 2, left0 + w0, (fb[1] + fb[3]) / 2 + h0 / 2)
         mpp = (e[2] - e[0]) / px_w0
+        half = bar_half_merc(mpp)
         x0_ = fb[2] + miles_to_merc(GAP_MI, lat)
         wid = (e[2] - max(miles_to_merc(0.50, lat), 22 * mpp)) - x0_
-        hgt = (e[3] - LABEL_ROOM_PX * mpp) - (e[1] + BOTTOM_ROOM_PX * mpp)
-        if wid > 0 and hgt > 0:
-            _, _, _, n_, _, p_ = serpentine_path(x0_, 0, miles_to_merc(CYBERCAB_RANGE_MI, lat), wid, hgt, lat)
-            if miles_to_merc(p_, lat) / mpp >= MIN_PITCH_PX:
-                break
+        y_lo = fb[1] + half
+        y_hi = fb[3] - half
+        fitted = (
+            serpentine_fit_fence(x0_, y_lo, y_hi, total, wid, MIN_PITCH_PX * mpp, lat)
+            if wid > 0 and y_hi > y_lo else None
+        )
+        top_ok = e[3] - fb[3] >= LABEL_ABOVE_PX * mpp
+        bot_ok = fb[1] - e[1] >= (BOTTOM_ROOM_PX + FENCE_PAD_PX) * mpp
+        left_ok = fb[0] - e[0] >= FENCE_PAD_PX * mpp - 1e-6
+        fence_in = e[1] < fb[1] and e[3] > fb[3] and e[0] < fb[0] and e[2] > fb[2]
+        if fitted and top_ok and bot_ok and left_ok and fence_in:
+            break
         z += 0.02
     ext = e
     print(f"zoom-out factor {z:.2f}", flush=True)
-    # Reserve a clear band under the scale bar / run count, plus 24 px around the
-    # fence, without stretching y alone (keep true mi/px). First shift unused top
-    # margin down; if that is not enough, zoom out equally in x and y, pinning the top.
-    px_w_est = ax.get_position().width * fig.get_figwidth() * fig.dpi
-    ar = (ext[2] - ext[0]) / (ext[3] - ext[1])
-    mpp = (ext[2] - ext[0]) / px_w_est
-    need_bottom = (BOTTOM_ROOM_PX + FENCE_PAD_PX) * mpp
-    have_bottom = fb[1] - ext[1]
-    if have_bottom < need_bottom:
-        deficit = need_bottom - have_bottom
-        top_have = ext[3] - fb[3]
-        steal = min(deficit, max(0.0, top_have - FENCE_PAD_PX * mpp))
-        ext = (ext[0], ext[1] - steal, ext[2], ext[3] - steal)
-        have_bottom = fb[1] - ext[1]
-        if have_bottom < need_bottom:
-            remaining = need_bottom - have_bottom
-            new_h = (ext[3] - ext[1]) + remaining
-            new_w = new_h * ar
-            ext = (ext[0], ext[3] - new_h, ext[0] + new_w, ext[3])
-            z = (ext[2] - ext[0]) / (ext0[2] - ext0[0])
-            print(f"bottom-room zoom {z:.2f} (extra {remaining / mpp:.0f} px)", flush=True)
     ax.set_xlim(ext[0], ext[2])
     ax.set_ylim(ext[1], ext[3])
     ax.set_aspect("equal")
@@ -891,12 +1016,25 @@ def render():
     fence.plot(ax=ax, facecolor="none", edgecolor="#d0d0d0", linewidth=1.6, zorder=12)
     roads_union = segs.geometry.unary_union if len(segs) else None
     info = draw_serpentine(ax, fb, lat, ext, fence_geom, cutout, px_w, roads_geom=roads_union)
-    draw_place_labels(ax, SLUG, ext)
-    # Scale bar sits in a clear band under the map; run count under the serpentine.
-    y_bar = ext[1] + BOTTOM_CLEAR_PX * ( (ext[2] - ext[0]) / px_w )
+    bar_keepout = None
+    if info.get("xs") is not None and info.get("half") is not None:
+        from shapely.geometry import LineString as _LS
+        mpp = (ext[2] - ext[0]) / px_w
+        bar_keepout = _LS(list(zip(info["xs"], info["ys"]))).buffer(info["half"] + 8 * mpp)
+    draw_place_labels(ax, SLUG, ext, bar_geom=bar_keepout, m_per_px=(ext[2] - ext[0]) / px_w)
+    # Scale bar in a clear band under the fence; ×N runs just under the serpentine.
     m_per_px_ann = (ext[2] - ext[0]) / px_w
+    y_bar = ext[1] + BOTTOM_CLEAR_PX * m_per_px_ann
     scalebar_under_map(ax, ext, 5, lat, ext[0], info["x0"], y_bar, m_per_px_ann)
-    draw_run_count(ax, info["xs"], info["n"], y_bar, m_per_px_ann)
+    y_runs = float(np.min(info["ys"])) - info["half"] - ANNOT_GAP_PX * m_per_px_ann
+    draw_run_count(ax, info["xs"], info["n"], y_runs, m_per_px_ann, va="top")
+    top_px = (float(np.max(info["ys"])) + info["half"] - fb[3]) / m_per_px_ann
+    bot_px = (float(np.min(info["ys"])) - info["half"] - fb[1]) / m_per_px_ann
+    print(f"serpentine/fence alignment: top {top_px:+.2f} px, bottom {bot_px:+.2f} px", flush=True)
+    if abs(top_px) > 3 or abs(bot_px) > 3:
+        raise RuntimeError(
+            f"serpentine/fence alignment off by more than 3 px (top {top_px:+.2f}, bottom {bot_px:+.2f})"
+        )
 
     m_per_px_true = ((ext[2] - ext[0]) / px_w) * math.cos(math.radians(lat))
     mi_per_px = m_per_px_true / 1609.344
@@ -919,7 +1057,7 @@ def render():
     foot = (
         "Sources: Tesla; FHWA (VM-2, HM-20, HPMS 2024); Census 2020 & Vintage 2025.  "
         f"Geofence © EwoutH/robotaxi_stats, CC BY 4.0 ({FENCE_DATE}).  Basemap © OpenStreetMap contributors.  "
-        "Heat is ordinary traffic, not Tesla miles.  Range line: 279 mi at true scale, Tesla “279 mi (EPA est.).”  "
+        "Range line: 279 mi at true scale, Tesla “279 mi (EPA est.).”  "
         + (f"Robotaxi count: {RT:,} (est.), Robotaxi Tracker, 28 Nov 2026.  " if RT else "Robotaxi count: n/a (not listed by Robotaxi Tracker).  ") + "Robotaxi VMT est. from Tesla Safety Report week to 18 Oct 2026, annualized.  Method in the README."
     )
     fig.text(
