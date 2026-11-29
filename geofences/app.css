@@ -271,6 +271,13 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 .minimap .pin.selected { fill: var(--accent); stroke: #fff; }
 .minimap .pin-label-group { cursor: pointer; pointer-events: auto; }
+/* Selected city's name + sat stay visible. Other names appear on hover
+   or keyboard focus only (explorer README; 13:43 was a stay-on-hover bug,
+   not an always-on rule). 14:39 box style still applies when shown. */
+.minimap .pin-label-group:not(.selected):not(.is-hover) {
+  visibility: hidden;
+  pointer-events: none;
+}
 .minimap .pin-label-bg {
   fill: var(--map-hover-bg);
   stroke: var(--map-hover-stroke);
