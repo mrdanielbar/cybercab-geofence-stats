@@ -4,9 +4,9 @@ Stats and map cards for Tesla’s Robotaxi / Cybercab service areas in Austin an
 
 The heat on the map is **ordinary traffic** (FHWA HPMS 2024), not Tesla miles.
 
-![Austin geofence card, v4.10](mockups/austin-geofence-v4.10.png)
+![Austin geofence card, v4.11](geofences/austin-2026-11-09-geofence-v4.11.png)
 
-The map uses the Austin geofence **in effect on 18 Oct 2026** (valid 31 Aug–23 Oct 2026; 264 sq mi). A later outline, dated 9 Nov 2026, is much larger (443 sq mi, 9.0 billion annual miles) and is in the history tables, not on this card. Earlier and later mockups are in `mockups/`.
+The map uses the current Austin geofence, dated **9 Nov 2026** (443 sq mi, 9.01 billion annual miles). An earlier outline, in effect on 18 Oct 2026 (valid 31 Aug–23 Oct 2026; 264 sq mi), is in [`geofences/austin-geofence-v4.11.png`](geofences/austin-geofence-v4.11.png) and in the table below. Earlier mockups remain in `mockups/`. v4.10 cards are kept in `geofences/` under the slug filenames.
 
 **Changelog (29 Nov 2026):** Added the v4.4 render scripts and placement-variant mockups (Cybercab cutout on the range line).
 
@@ -23,6 +23,8 @@ The map uses the Austin geofence **in effect on 18 Oct 2026** (valid 31 Aug–23
 **Changelog (29 Nov 2026, v4.10):** v4.10 is the hero card. Robotaxi count and robotaxi VMT % of US sit in two equal columns, with same-size numbers and a half-size “(est.)”. The VMT shares are rounded to 1 significant digit: **0.001%** in Austin and **0.0004%** in Dallas.
 
 **Changelog (29 Nov 2026, all geofences):** Added [`geofences/`](geofences/) with v4.10 cards for every current service area, plus `render_city_v410.py` and `compute_city_card.py`. The README hero is still the 18 Oct Austin card.
+
+**Changelog (29 Nov 2026, v4.11):** v4.11 is the hero card — the current **9 Nov 2026** Austin outline. The robotaxi VMT % of US column is replaced by the Douma goal (1 robotaxi per 240 residents) and % of that goal. v4.11 cards for every service area are in [`geofences/`](geofences/); v4.10 files are kept. Render scripts live in `geofences/scripts/`.
 
 ## Austin card metrics
 
@@ -68,23 +70,24 @@ Place-level coverage is in `data/dallas_city_coverage.csv`. The heat map uses th
 
 ## All geofences
 
-Current service-area cards, in the same v4.10 design, live in [`geofences/`](geofences/). Each filename is the area slug (`geofences/houston.png`, and so on). The README hero above is unchanged: it is still the **18 Oct 2026** Austin outline (`mockups/austin-geofence-v4.10.png`, also `geofences/austin.png`). The current Austin outline, dated 9 Nov 2026, is much larger and is in the table below.
+v4.11 cards for every current service area live in [`geofences/`](geofences/), named `<slug>-geofence-v4.11.png`. The README hero above is the **9 Nov 2026** Austin outline. The earlier **18 Oct 2026** Austin card is [`geofences/austin-geofence-v4.11.png`](geofences/austin-geofence-v4.11.png). v4.10 cards are kept in the same folder under the slug filenames (`geofences/houston.png`, and so on).
 
 A city is named in a card title when it is a major incorporated place (Vintage 2025 population ≥ 50,000) with more than 10% of the city’s population **and** at least 10,000 residents inside the geofence. Ranks are of the incorporated city, not of the geofence population. Combined stats are for the whole geofence. The Bay Area has no Robotaxi Tracker fleet count, so its robotaxi figures are n/a.
 
-Robotaxi counts (est.) are from [Robotaxi Tracker](https://robotaxitracker.com/), 28 Nov 2026. Robotaxi VMT % of US uses the same 49,626 mi/yr per car estimate as the Austin and Dallas cards, rounded to 1 significant digit.
+Robotaxi counts (est.) are from [Robotaxi Tracker](https://robotaxitracker.com/), 28 Nov 2026. The Douma goal (est.) is 1 robotaxi per 240 residents inside the geofence, chosen from James Douma’s public Chicago model of about 10,000 cars for about 2.7 million people.
 
-| City | Fence date | Area (sq mi) | Road mi | Annual VMT | VMT % US | Pop % US | Rank | Robotaxis (est.) | Robotaxi VMT % US |
-|---|---:|---:|---:|---:|---:|---:|---|---:|---:|
-| [Austin](geofences/austin-2026-11-09.png) | 9 Nov 2026 | 443 | 3,850 | 9.01 B | 0.271% | 0.298% | #12 | 778 | 0.001% |
-| [San Francisco Bay Area](geofences/bay-area.png) | 20 Apr 2026 | 1,096 | 9,990 | 28.42 B | 0.857% | 1.465% | #13 San Jose / #17 San Francisco / #45 Oakland +16 | n/a | n/a |
-| [Dallas / Richardson](geofences/dallas.png) | 25 Nov 2026 | 150 | 2,534 | 7.84 B | 0.236% | 0.215% | #9 Dallas / #260 Richardson | 252 | 0.0004% |
-| [Fort Worth](geofences/fort-worth.png) | 2 Nov 2026 | 145 | 2,324 | 5.45 B | 0.164% | 0.138% | #10 | 43 | 0.00006% |
-| [Houston](geofences/houston.png) | 26 Oct 2026 | 257 | 4,119 | 12.55 B | 0.378% | 0.378% | #4 | 163 | 0.0002% |
-| [Miami](geofences/miami.png) | 16 Nov 2026 | 59 | 1,105 | 4.21 B | 0.127% | 0.160% | #41 | 17 | 0.00003% |
-| [Orlando](geofences/orlando.png) | 27 Jul 2026 | 26 | 196 | 0.82 B | 0.025% | 0.027% | #58 | 13 | 0.00002% |
-| [San Antonio](geofences/san-antonio.png) | 9 Nov 2026 | 274 | 4,116 | 10.26 B | 0.309% | 0.314% | #7 | 64 | 0.0001% |
-| [Tampa](geofences/tampa.png) | 27 Jul 2026 | 24 | 503 | 1.40 B | 0.042% | 0.032% | #49 | 26 | 0.00004% |
+| City | Fence date | Area (sq mi) | Road mi | Annual VMT | VMT % US | Pop % US | Rank | Residents | Robotaxis (est.) | Douma goal | % of goal |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|
+| [Austin](geofences/austin-2026-11-09-geofence-v4.11.png) | 9 Nov 2026 | 443 | 3,850 | 9.01 B | 0.271% | 0.298% | #12 | 988,628 | 778 | 4,119 | 18.9% |
+| [Austin (18 Oct)](geofences/austin-geofence-v4.11.png) | 18 Oct 2026 | 264 | 2,906 | 7.71 B | 0.232% | 0.241% | #12 | 797,486 | 778 | 3,323 | 23.4% |
+| [San Francisco Bay Area](geofences/bay-area-geofence-v4.11.png) | 20 Apr 2026 | 1,096 | 9,990 | 28.42 B | 0.857% | 1.465% | #13 San Jose / #17 San Francisco / #45 Oakland +16 | 4,854,625 | n/a | 20,228 | n/a |
+| [Dallas / Richardson](geofences/dallas-geofence-v4.11.png) | 25 Nov 2026 | 150 | 2,534 | 7.84 B | 0.236% | 0.215% | #9 Dallas / #260 Richardson | 713,445 | 252 | 2,973 | 8.5% |
+| [Fort Worth](geofences/fort-worth-geofence-v4.11.png) | 2 Nov 2026 | 145 | 2,324 | 5.45 B | 0.164% | 0.138% | #10 | 457,281 | 43 | 1,905 | 2.3% |
+| [Houston](geofences/houston-geofence-v4.11.png) | 26 Oct 2026 | 257 | 4,119 | 12.55 B | 0.378% | 0.378% | #4 | 1,252,013 | 163 | 5,217 | 3.1% |
+| [Miami](geofences/miami-geofence-v4.11.png) | 16 Nov 2026 | 59 | 1,105 | 4.21 B | 0.127% | 0.160% | #41 | 530,186 | 17 | 2,209 | 0.8% |
+| [Orlando](geofences/orlando-geofence-v4.11.png) | 27 Jul 2026 | 26 | 196 | 0.82 B | 0.025% | 0.027% | #58 | 90,268 | 13 | 376 | 3.5% |
+| [San Antonio](geofences/san-antonio-geofence-v4.11.png) | 9 Nov 2026 | 274 | 4,116 | 10.26 B | 0.309% | 0.314% | #7 | 1,039,289 | 64 | 4,330 | 1.5% |
+| [Tampa](geofences/tampa-geofence-v4.11.png) | 27 Jul 2026 | 24 | 503 | 1.40 B | 0.042% | 0.032% | #49 | 107,585 | 26 | 448 | 5.8% |
 
 ## Estimated or placeholder
 
@@ -92,11 +95,11 @@ Robotaxi counts (est.) are from [Robotaxi Tracker](https://robotaxitracker.com/)
 - **Robotaxis in the Dallas geofence** is an estimate: **252**, from the same [Robotaxi Tracker](https://robotaxitracker.com/) snapshot, 28 Nov 2026.
 - **Robotaxi share of US VMT** is an estimate: **49,626 mi/yr per car**, from Tesla’s Robotaxi Safety Report for the Austin week ending 18 Oct 2026 (437,800 driverless miles ÷ 7 ÷ ~460 cars × 365). The ~460 late-Oct fleet is interpolated from [Robotaxi Tracker](https://robotaxitracker.com/) (265 on 30 Sep, 674 on 31 Oct). Applied to the 28 Nov counts, that is **0.001%** (0.00116%) of US VMT in Austin (778 cars) and **0.0004%** (0.00038%) in Dallas (252 cars). National denominator: FHWA VM-2 2025, 3,318,485,319,230 miles. Sources: https://www.tesla.com/robotaxi/safety and https://robotaxitracker.com/miles.
 - **Cybercab range** is an estimate: Tesla’s invited-buyer configurator figure, “279 mi (EPA est.),” reported 19 Nov 2026. It is not the unadjusted EPA CSI figure (418.226 mi, May 2026).
-- Some outlines were **traced from published maps**, not exact app polygons. See the `source` column in `data/austin_geofence_history.csv` and `data/dallas_current.geojson`. The 18 Oct 2026 Austin outline used on the hero card is an exact app polygon (`exact = True`). The 25 Nov 2026 Dallas outline is a traced Tesla map (`exact = False`).
+- Some outlines were **traced from published maps**, not exact app polygons. See the `source` column in `data/austin_geofence_history.csv` and `data/dallas_current.geojson`. The 18 Oct 2026 Austin outline is an exact app polygon (`exact = True`). The current 9 Nov 2026 Austin outline used on the hero card is a traced Tesla map (`exact = False`). The 25 Nov 2026 Dallas outline is a traced Tesla map (`exact = False`).
 
 ## Method
 
-1. **Geofence polygon.** Taken from [EwoutH/robotaxi_stats](https://github.com/EwoutH/robotaxi_stats) (`tesla_service_areas.geojson`), which combines [Robotaxi Tracker](https://github.com/Robotaxi-Tracker/robotaxi-service-areas) (CC BY 4.0) exact app polygons with traces from Tesla map images (AV Map, MIT). Version selected = valid on 18 Oct 2026 (Austin `valid_from` 31 Aug 2026).
+1. **Geofence polygon.** Taken from [EwoutH/robotaxi_stats](https://github.com/EwoutH/robotaxi_stats) (`tesla_service_areas.geojson`), which combines [Robotaxi Tracker](https://github.com/Robotaxi-Tracker/robotaxi-service-areas) (CC BY 4.0) exact app polygons with traces from Tesla map images (AV Map, MIT). The original Austin card used the version valid on 18 Oct 2026 (Austin `valid_from` 31 Aug 2026). The current hero uses the 9 Nov 2026 Austin outline.
 2. **Area.** Polygon area in the local UTM zone (EPSG:32614), converted with 1,609.344 m = 1 mi.
 3. **Population.** 2020 Census PL 94-171 block counts (P1), area-weighted into the polygon (intersection area / block area) in EPSG:5070. Austin uses TIGER/Line 2020 tabulation blocks for Travis, Williamson, Bastrop, and Hays Counties; Dallas uses Dallas County blocks. City ranks are Vintage 2025 incorporated-place estimates, not the geofence population.
 4. **Road miles and VMT.** FHWA HPMS 2024 (BTS NTAD GDB, data as of 31 Dec 2024), clipped to the polygon. VMT = AADT × clipped length × 365. HPMS stores one centerline per route with two-way AADT, so divided highways are not double-counted.
@@ -128,14 +131,16 @@ Render the current card from the processed inputs already in `data/` (no HPMS do
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python3 render_austin_v410.py
+python3 geofences/scripts/render_city_v411.py austin-2026-11-09
 ```
 
-`python3 render_austin_v410.py` writes the current hero, `mockups/austin-geofence-v4.10.png`, and needs `assets/cybercab-cutout.png`.
+`python3 geofences/scripts/render_city_v411.py <slug>` writes the current v4.11 card, `geofences/<slug>-geofence-v4.11.png`, and needs `assets/cybercab-cutout.png`. The hero is `python3 geofences/scripts/render_city_v411.py austin-2026-11-09`. The 18 Oct Austin card is `python3 geofences/scripts/render_city_v411.py austin`. Other slugs: `bay-area`, `dallas`, `fort-worth`, `houston`, `miami`, `orlando`, `san-antonio`, `tampa`.
+
+`python3 render_austin_v410.py` writes the previous hero, `mockups/austin-geofence-v4.10.png`.
 
 `python3 render_dallas_v410.py` writes `mockups/dallas-geofence-v4.10.png` from the Dallas processed inputs already in `data/`.
 
-`python3 render_city_v410.py <slug>` writes `geofences/<slug>.png` for any area with processed inputs in `data/` (for example `python3 render_city_v410.py houston`). Slugs: `austin-2026-11-09`, `bay-area`, `dallas`, `fort-worth`, `houston`, `miami`, `orlando`, `san-antonio`, `tampa`.
+`python3 geofences/scripts/render_city_v410.py <slug>` (or `python3 render_city_v410.py <slug>` at the repo root) writes the earlier `geofences/<slug>.png` v4.10 cards.
 
 `python3 render_austin_v49.py` rebuilds the previous hero. `python3 render_dallas_v49.py` rebuilds the v4.9 Dallas card. `python3 render_austin_v48.py` rebuilds v4.8. `python3 render_dallas_v48.py` rebuilds the v4.8 Dallas card. `python3 render_austin_v47.py` rebuilds v4.7. `render_austin_v46.py` and `render_austin_v45.py` rebuild earlier cards. `python3 render_austin_v44.py` writes `mockups/austin-geofence-v4.4.png`. `python3 render_austin_v44_variants.py` writes the start / middle / end placements and a side-by-side compare.
 
@@ -154,10 +159,13 @@ python3 compute_city_card.py houston Houston TX
 
 | Path | Role |
 |---|---|
-| `render_austin_v410.py` | Builds the current hero Austin card (v4.10, 18 Oct outline) |
+| `geofences/scripts/render_city_v411.py` | Builds the current v4.11 cards, including the hero (9 Nov Austin) |
+| `geofences/scripts/render_city_v410.py` | Builds v4.10 cards into `geofences/<slug>.png` (copy of the repo-root script) |
+| `geofences/scripts/compute_city_card.py` | Rebuilds a city’s card CSV, coverage, polygon, meta, and clipped segments |
+| `render_austin_v410.py` | Builds the previous hero Austin card (v4.10, 18 Oct outline) in `mockups/` |
 | `render_dallas_v410.py` | Builds the Dallas / Richardson v4.10 card in `mockups/` |
-| `render_city_v410.py` | Builds any current-area card into `geofences/<slug>.png` |
-| `compute_city_card.py` | Rebuilds a city’s card CSV, coverage, polygon, meta, and clipped segments |
+| `render_city_v410.py` | Repo-root copy: builds v4.10 cards into `geofences/<slug>.png` |
+| `compute_city_card.py` | Repo-root copy: rebuilds a city’s processed inputs |
 | `render_austin_v49.py` | Previous Austin hero (v4.9 layout) |
 | `render_dallas_v49.py` | Dallas / Richardson v4.9 card |
 | `render_austin_v48.py` | v4.8 layout |
@@ -172,9 +180,11 @@ python3 compute_city_card.py houston Houston TX
 | `compute_austin_history.py` | Rebuilds the Austin history CSV and SQLite database |
 | `compute_dallas_card.py` | Rebuilds the Dallas card CSV, coverage table, polygon, and clipped segments |
 | `scripts/download_raw.sh` | Fetches HPMS 2024 and Census TIGER blocks into `raw/` |
-| `mockups/austin-geofence-v4.10.png` | Hero image (Austin, 18 Oct 2026 outline) |
-| `mockups/dallas-geofence-v4.10.png` | Dallas / Richardson card |
-| `geofences/<slug>.png` | Current v4.10 card for each service area |
+| `geofences/austin-2026-11-09-geofence-v4.11.png` | Hero image (Austin, 9 Nov 2026 outline) |
+| `geofences/<slug>-geofence-v4.11.png` | Current v4.11 card for each service area |
+| `geofences/<slug>.png` | Earlier v4.10 card for each service area |
+| `mockups/austin-geofence-v4.10.png` | Previous hero (Austin, 18 Oct 2026 outline) |
+| `mockups/dallas-geofence-v4.10.png` | Dallas / Richardson v4.10 card |
 | `mockups/austin-geofence-v4.9.png` | Previous Austin hero |
 | `mockups/dallas-geofence-v4.9.png` | Dallas / Richardson v4.9 card |
 | `mockups/austin-geofence-v4.8.png` | v4.8 card |
@@ -187,7 +197,9 @@ python3 compute_city_card.py houston Houston TX
 | `mockups/austin-geofence-v4.4-{start,middle,end,compare}.png` | v4.4 placement variants |
 | `mockups/austin-geofence-v4.2.png`, `v4.1.png`, `v4.png` | Prior layouts |
 | `assets/cybercab-cutout.png` | Cutout used from v4.4 onward |
-| `data/austin_card.csv` | Numbers drawn on the Austin card |
+| `data/austin_card.csv` | Numbers drawn on the 18 Oct Austin card |
+| `data/austin_current.geojson` | 18 Oct 2026 Austin geofence (valid 31 Aug–23 Oct 2026) |
+| `data/austin_meta.json` | Title, rank, and robotaxi count for the 18 Oct Austin card |
 | `data/dallas_card.csv` | Numbers drawn on the Dallas / Richardson card |
 | `data/dallas_city_coverage.csv` | Share of each intersecting city’s population inside the Dallas geofence |
 | `data/dallas_current.geojson` | Current Dallas geofence (25 Nov 2026) |
