@@ -41,6 +41,8 @@ html[data-theme="dark"] {
   --map-hover-sat: #e6e8eb;
   --card-crop-bg: #111;
   --map-place: rgba(243, 244, 246, 0.40);
+  --map-pin-secondary: #6aa8dc;
+  --map-pin-secondary-stroke: #0c0e11;
 }
 html[data-theme="light"] {
   color-scheme: light;
@@ -69,6 +71,8 @@ html[data-theme="light"] {
   --map-hover-sat: #3a414b;
   --card-crop-bg: #e8eaee;
   --map-place: rgba(243, 244, 246, 0.40);
+  --map-pin-secondary: #2f6fa8;
+  --map-pin-secondary-stroke: #f3f4f6;
   --stage-innovators: #9B0068;
   --stage-early-adopters: #0A6B5C;
   --stage-early-majority: #0B5C9E;
@@ -270,6 +274,50 @@ button:disabled { opacity: 0.55; cursor: default; }
   transition: transform 190ms ease-out;
 }
 .minimap .pin.selected { fill: var(--accent); stroke: #fff; }
+.minimap .pin.secondary {
+  fill: var(--map-pin-secondary);
+  stroke: var(--map-pin-secondary-stroke);
+  stroke-width: 1.1;
+}
+.minimap .pin.secondary.selected {
+  fill: var(--map-pin-secondary);
+  stroke: #fff;
+  stroke-width: 1.4;
+}
+.us-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0 10px 8px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 550;
+  line-height: 1.3;
+}
+.us-map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.us-map-legend-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+.us-map-legend-swatch.main {
+  width: 10px;
+  height: 10px;
+  background: #d0d4d8;
+  border: 1.2px solid #0c0e11;
+}
+.us-map-legend-swatch.secondary {
+  background: var(--map-pin-secondary);
+  border: 1.1px solid var(--map-pin-secondary-stroke);
+}
 .minimap .pin-label-group { cursor: pointer; pointer-events: auto; }
 /* Selected city's name + sat stay visible. Other names appear on hover
    or keyboard focus only. Selected and hover use the earlier no-frame
@@ -620,17 +668,6 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 .douma .explainer { color: var(--muted); font-size: 0.82rem; margin: 0 0 12px; }
 
-.sat-spark-wrap {
-  margin: 2px 0 4px;
-  position: relative;
-}
-.sat-spark-jump { cursor: pointer; }
-.sat-spark-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.sat-spark, .sat-info-spark {
-  width: 100%;
-  height: auto;
-  display: block;
-}
 .sat-spark-meta {
   display: flex;
   align-items: baseline;
@@ -2013,7 +2050,6 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 .card-sec .panel-top { margin: 0; }
 .card-sec .stat-trio { margin: 0 0 8px; }
 .card-sec .data-confidence-flag { margin: 0 0 8px; }
-.card-sec .sat-spark-wrap { margin: 0 0 6px; }
 .card-sec .goal-50 { margin: 0; }
 .card-sec .panel-metrics { margin: 0; column-gap: 14px; row-gap: 6px; }
 @media (max-width: 320px) {
@@ -2033,7 +2069,6 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 .stage:not(.full-stage) .card-sec + .card-sec { margin-top: 14px; }
 .stage:not(.full-stage) .card-sec .stat-trio { margin: 0 0 4px; }
 .stage:not(.full-stage) .card-sec .data-confidence-flag { margin: 0 0 4px; }
-.stage:not(.full-stage) .card-sec .sat-spark-wrap { margin: 0 0 4px; }
 .stage:not(.full-stage) .panel-top { margin: 0 0 4px; }
 .stage:not(.full-stage) .trio-stage { margin-top: 4px; }
 .stage:not(.full-stage) .trio-flag { margin-top: 2px; }

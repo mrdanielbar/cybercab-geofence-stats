@@ -295,9 +295,13 @@ function pathFromGeom(geom, project) {
 
 
 function hoverLabelSize(city) {
-  const satPct = fmtPctWhole(city.pct_of_goal);
+  const nameW = String((city && (city.short_name || city.name)) || "").length * 8.4;
+  /* Map-only secondary cities have no saturation figure. */
+  if (city && city.secondaryOnly) {
+    return { w: nameW + 18, h: 20, sat: "" };
+  }
+  const satPct = fmtPctWhole(city && city.pct_of_goal);
   const sat = satPct ? `sat ${satPct}` : "sat n/a";
-  const nameW = String(city.short_name || city.name).length * 8.4;
   const satW = sat.length * 5.4;
   return { w: Math.max(nameW, satW) + 18, h: 34, sat };
 }
@@ -345,6 +349,15 @@ function pickHoverPlacement(pin, pins, W, H) {
   return scored[0];
 }
 
+/* Secondary overview dots: smaller, bluish. Bay Area keeps its city card
+   and only the US-map pin uses this style. LA and Phoenix are map-only. */
+const SECONDARY_DOTS = [
+  { slug: "bay-area" },
+  { slug: "los-angeles", short_name: "Los Angeles", name: "Los Angeles", lon: -118.2437, lat: 34.0522 },
+  { slug: "phoenix", short_name: "Phoenix", name: "Phoenix", lon: -112.0740, lat: 33.4484 },
+];
+const SECONDARY_SLUGS = new Set(SECONDARY_DOTS.map((d) => d.slug));
+
 function buildMiniMap() {
   const host = $("#minimap");
   host.innerHTML = "";
@@ -369,6 +382,14 @@ function buildMiniMap() {
     const [x, y] = albers(c.lon, c.lat);
     bump(x, y);
   }
+  for (const d of SECONDARY_DOTS) {
+    const city = (state.cities || []).find((c) => c.slug === d.slug);
+    const lon = city ? city.lon : d.lon;
+    const lat = city ? city.lat : d.lat;
+    if (lon == null || lat == null) continue;
+    const [x, y] = albers(lon, lat);
+    bump(x, y);
+  }
   const dx = maxX - minX || 1, dy = maxY - minY || 1;
   const scale = Math.min((W - pad * 2) / dx, (H - pad * 2) / dy);
   const project = (lon, lat) => {
@@ -390,8 +411,21 @@ function buildMiniMap() {
   const pins = state.cities.map((city) => {
     const [x, y] = project(city.lon, city.lat);
     const sel = city.slug === state.selected;
-    return { city, slug: city.slug, x, y, r: sel ? 7 : 5, sel };
+    const secondary = SECONDARY_SLUGS.has(city.slug);
+    return {
+      city, slug: city.slug, x, y, sel, secondary, hasCard: true,
+      r: secondary ? (sel ? 4 : 3) : (sel ? 7 : 5),
+    };
   });
+  for (const d of SECONDARY_DOTS) {
+    if (pins.some((p) => p.slug === d.slug)) continue;
+    if (d.lon == null || d.lat == null) continue;
+    const [x, y] = project(d.lon, d.lat);
+    pins.push({
+      city: { ...d, pct_of_goal: null, secondaryOnly: true },
+      slug: d.slug, x, y, r: 3, sel: false, secondary: true, hasCard: false,
+    });
+  }
 
   // Every city uses the same boxed label: name and "sat X%" share a center
   // x (text-anchor middle). Selected / hover is emphasis only (weight +
@@ -478,10 +512,15 @@ function buildMiniMap() {
     g.setAttribute("class", "pin-group" + (sel ? " selected" : ""));
     pin.group = g;
     const circ = document.createElementNS(svgNS, "circle");
-    circ.setAttribute("class", sel ? "pin selected" : "pin");
+    const pinClass = [
+      "pin",
+      sel ? "selected" : "",
+      pin.secondary ? "secondary" : "",
+    ].filter(Boolean).join(" ");
+    circ.setAttribute("class", pinClass);
     circ.setAttribute("cx", x.toFixed(1));
     circ.setAttribute("cy", y.toFixed(1));
-    circ.setAttribute("r", sel ? 7 : 5);
+    circ.setAttribute("r", String(pin.r));
     circ.setAttribute("data-slug", city.slug);
     const hit = document.createElementNS(svgNS, "circle");
     hit.setAttribute("class", "pin-hit");
@@ -490,7 +529,10 @@ function buildMiniMap() {
     hit.setAttribute("r", "22");
     hit.setAttribute("fill", "transparent");
     pin.hit = hit;
-    const activate = () => selectCity(city.slug, { fromPicker: true, scrollToCard: true });
+    const activate = () => {
+      if (!pin.hasCard) return;
+      selectCity(city.slug, { fromPicker: true, scrollToCard: true });
+    };
     g.style.touchAction = "none";
     g.style.cursor = "pointer";
     g.addEventListener("keydown", (e) => {
@@ -504,9 +546,15 @@ function buildMiniMap() {
     });
     g.addEventListener("focus", () => showHover(pin));
     g.addEventListener("blur", () => hideHover(pin));
-    g.setAttribute("tabindex", "0");
-    g.setAttribute("role", "button");
-    g.setAttribute("aria-label", city.name);
+    if (pin.hasCard) {
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("role", "button");
+    } else {
+      g.setAttribute("role", "img");
+    }
+    g.setAttribute("aria-label", pin.secondary
+      ? (pin.hasCard ? `${city.name}, secondary city` : `${city.name}, secondary city, no geofence card`)
+      : city.name);
     g.appendChild(hit);
     g.appendChild(circ);
     svg.appendChild(g);
@@ -538,17 +586,19 @@ function buildMiniMap() {
     const nameEl = document.createElementNS(svgNS, "tspan");
     nameEl.setAttribute("class", "pin-name");
     nameEl.setAttribute("x", box.cx.toFixed(1));
-    nameEl.setAttribute("y", (box.cy - 5).toFixed(1));
+    nameEl.setAttribute("y", (box.sat ? box.cy - 5 : box.cy + 4).toFixed(1));
     nameEl.setAttribute("text-anchor", "middle");
     nameEl.textContent = pin.city.short_name;
-    const satEl = document.createElementNS(svgNS, "tspan");
-    satEl.setAttribute("class", "pin-sat");
-    satEl.setAttribute("x", box.cx.toFixed(1));
-    satEl.setAttribute("dy", "1.25em");
-    satEl.setAttribute("text-anchor", "middle");
-    satEl.textContent = box.sat || (fmtPctWhole(pin.city.pct_of_goal) ? `sat ${fmtPctWhole(pin.city.pct_of_goal)}` : "sat n/a");
     label.appendChild(nameEl);
-    label.appendChild(satEl);
+    if (box.sat) {
+      const satEl = document.createElementNS(svgNS, "tspan");
+      satEl.setAttribute("class", "pin-sat");
+      satEl.setAttribute("x", box.cx.toFixed(1));
+      satEl.setAttribute("dy", "1.25em");
+      satEl.setAttribute("text-anchor", "middle");
+      satEl.textContent = box.sat;
+      label.appendChild(satEl);
+    }
     lg.appendChild(bg);
     lg.appendChild(label);
     lg.addEventListener("pointerenter", () => showHover(pin));
@@ -559,6 +609,7 @@ function buildMiniMap() {
     });
     lg.addEventListener("pointerdown", (e) => {
       if (e.button != null && e.button !== 0) return;
+      if (!pin.hasCard) return;
       e.preventDefault();
       e.stopPropagation();
       selectCity(pin.slug, { fromPicker: true, scrollToCard: true });
@@ -633,6 +684,8 @@ function buildMiniMap() {
     } catch (err) { /* ignore */ }
     if (!slug || (ptr != null && e.pointerId !== ptr)) return;
     const up = pinSlugAt(e.clientX, e.clientY) || slug;
+    const pin = pins.find((p) => p.slug === up);
+    if (!pin || !pin.hasCard) return;
     selectCity(up, { fromPicker: true, scrollToCard: true });
   });
   svg.addEventListener("pointercancel", () => {
@@ -641,6 +694,11 @@ function buildMiniMap() {
   });
 
   host.appendChild(svg);
+  const legend = document.createElement("div");
+  legend.className = "us-map-legend";
+  legend.innerHTML = '<span class="us-map-legend-item"><span class="us-map-legend-swatch main" aria-hidden="true"></span>Robotaxi geofence</span>'
+    + '<span class="us-map-legend-item"><span class="us-map-legend-swatch secondary" aria-hidden="true"></span>Secondary city</span>';
+  host.appendChild(legend);
   const sizeHits = () => {
     const w = svg.getBoundingClientRect().width || W;
     const r = Math.max(10, (14 * W) / w);
@@ -685,15 +743,6 @@ const STAGE_BANDS = [
   { key: "laggards", from: 0.84, to: 1, title: "Laggards", color: "var(--stage-laggards)" },
 ];
 
-const SPARK_Y_MARKS = [
-  { p: 0.025, label: "2.5%", kind: "boundary", title: "innovators", dy: 10 },
-  { p: 0.135, label: "13.5%", kind: "mark", title: "early adopters", dy: -8 },
-  { p: 0.16,  label: "16%", kind: "chasm", title: "chasm", dy: 3 },
-  { p: 0.50,  label: "50%", kind: "fifty", title: "early mass adoption" },
-  { p: 0.84,  label: "84%", kind: "boundary", title: "late majority" },
-  { p: 0.99,  label: "99%", kind: "laggards", title: "laggards" },
-];
-
 const COUNT_MARKS = [
   { p: 0.025, title: "innovators" },
   { p: 0.135, title: "early adopters" },
@@ -706,8 +755,6 @@ const COUNT_MARKS = [
 
 const RANK_SOURCE = "Source: Census Vintage 2025, 1 July 2025";
 const PLACE_POP = {"Alameda": 76876, "Albany": 19195, "Austin": 1002632, "Belmont": 28752, "Benbrook": 24279, "Berkeley": 121911, "Burlingame": 31929, "Campbell": 42490, "Carrollton": 134562, "Coral Gables": 49578, "Cupertino": 58333, "Dallas": 1329491, "Daly City": 101261, "Doral": 81634, "East Palo Alto": 28872, "El Cerrito": 26121, "Farmers Branch": 38320, "Fort Worth": 1028117, "Foster City": 32411, "Fremont": 226442, "Haltom City": 45542, "Hayward": 157113, "Hialeah": 230968, "Houston": 2397315, "Irving": 257076, "Los Altos": 30965, "Los Gatos": 32576, "Manor": 23070, "Menlo Park": 32713, "Miami": 489812, "Millbrae": 22869, "Milpitas": 78596, "Mountain View": 85438, "Newark": 47895, "North Richland Hills": 70843, "Oakland": 440838, "Orlando": 333888, "Pacifica": 36890, "Palo Alto": 67609, "Pflugerville": 68316, "Redwood City": 82178, "Richardson": 118542, "Richmond": 114861, "Saginaw": 26706, "San Antonio": 1548422, "San Bruno": 42305, "San Carlos": 29261, "San Francisco": 826079, "San Jose": 989814, "San Leandro": 85353, "San Mateo": 103337, "Santa Clara": 133446, "Saratoga": 30418, "South San Francisco": 64941, "Sunnyvale": 156577, "Sweetwater": 20828, "Tampa": 413554, "Union City": 65282, "University Park": 25323, "Watauga": 22981};
-
-const SPARK_T0 = new Date(2026, 10, 29);
 
 function stageColorAt(p) {
   for (const b of STAGE_BANDS) {
@@ -725,347 +772,12 @@ function stageAtPct(pct) {
   return STAGE_BANDS[STAGE_BANDS.length - 1];
 }
 
-function logisticN(t, N0, K, r) {
-  if (!K || N0 == null || N0 <= 0 || r == null) return N0;
-  return K / (1 + ((K - N0) / N0) * Math.exp(-r * t));
-}
-
-function rFromWeekly(weekly, N0, K) {
-  if (weekly == null || !K || N0 == null || N0 <= 0 || N0 >= K) return null;
-  const inst = (K - N0) / K;
-  if (inst <= 0) return null;
-  return Math.log(1 + weekly) * (365.25 / 7) / inst;
-}
-
-function sparkParams(city) {
-  if (!city) return null;
-  let N0 = city.robotaxis != null ? Number(city.robotaxis) : null;
-  let K = city.douma_goal != null ? Number(city.douma_goal) : null;
-  let weekly = city.weekly_fleet_growth != null ? Number(city.weekly_fleet_growth) : null;
-  let source = weekly != null ? "card" : "none";
-  let points = [];
-  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
-    const p = window.growthModel.paramsFor(city.slug);
-    if (p) {
-      if (p.N0 != null) N0 = p.N0;
-      if (p.K != null) K = p.K;
-      weekly = p.weekly;
-      source = p.source || source;
-      points = p.points || [];
-    }
-  }
-  const r = rFromWeekly(weekly, N0, K);
-  return { N0, K, weekly, r, source, points };
-}
-
-function yearsBetween(a, b) {
-  return (b - a) / (365.25 * 24 * 3600 * 1000);
-}
-
 function svgEl(tag, attrs) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v != null && v !== false) el.setAttribute(k, String(v));
   }
   return el;
-}
-
-function drawSCurve(host, city, opts) {
-  if (!host) return;
-  host.innerHTML = "";
-  const mini = !!(opts && opts.mini);
-  const cssW = host.getBoundingClientRect().width;
-  const W = (opts && opts.width) || (cssW >= 160 ? Math.round(cssW) : (mini ? 360 : 520));
-  const H = mini
-    ? Math.max(130, Math.round(W * 0.40))
-    : Math.max(150, Math.round(W * 0.48));
-  const m = mini
-    ? { l: 52, r: 8, t: 10, b: 16 }
-    : (opts && opts.compactCard)
-      ? { l: 52, r: 10, t: 10, b: 32 }
-      : { l: 56, r: 10, t: 14, b: 22 };
-  const iw = W - m.l - m.r, ih = H - m.t - m.b;
-  const tStart = new Date(2026, 5, 1);
-  const tEnd = new Date(2033, 0, 1);
-  const xOf = (d) => m.l + ((d - tStart) / (tEnd - tStart)) * iw;
-  const yOf = (p) => m.t + (1 - Math.max(0, Math.min(1, p))) * ih;
-
-  const svg = svgEl("svg", {
-    viewBox: `0 0 ${W} ${H}`,
-    role: "img",
-    "aria-hidden": mini ? "true" : null,
-  });
-  host.appendChild(svg);
-
-  const params = sparkParams(city);
-  const goal = city && city.douma_goal != null ? Number(city.douma_goal) : null;
-
-  for (const b of STAGE_BANDS) {
-    const y1 = yOf(b.to), y0 = yOf(b.from);
-    const bandH = Math.max(0.5, y0 - y1);
-    const rect = svgEl("rect", {
-      x: m.l, y: y1, width: iw, height: bandH,
-      fill: b.color, "fill-opacity": 0.10,
-    });
-    svg.appendChild(rect);
-    if (!mini) {
-      if (opts && opts.currentStageOnly) {
-        const st = stageAtPct(city && city.pct_of_goal);
-        if (!st || st.key !== b.key) continue;
-      }
-      const fs = bandH >= 22 ? 10 : (bandH >= 12 ? 8 : 7);
-      const lab = svgEl("text", {
-        x: m.l + iw / 2,
-        y: y1 + bandH / 2,
-        fill: b.color,
-        "font-size": fs,
-        "font-weight": 650,
-        "text-anchor": "middle",
-        "dominant-baseline": "middle",
-        "paint-order": "stroke",
-        stroke: themeColor("--bg-2", "#111"),
-        "stroke-width": 3,
-        "stroke-linejoin": "round",
-      });
-      lab.textContent = `${b.title} stage`;
-      svg.appendChild(lab);
-    }
-  }
-
-  const yFont = mini ? 8 : 9;
-  /* Place labels in share order (high share = smaller y). Do not apply
-     per-mark dy before packing — it inverted 13.5% above 16%. */
-  const yLabItems = SPARK_Y_MARKS.map((mk) => ({
-    mk,
-    y: yOf(mk.p) + 3,
-  }));
-  yLabItems.sort((a, b) => a.y - b.y);
-  const yGap = yFont + 3;
-  const yTop = yFont + 1;
-  const yBot = H - 3;
-  let prevY = -Infinity;
-  for (const it of yLabItems) {
-    if (it.y < yTop) it.y = yTop;
-    if (it.y < prevY + yGap) it.y = prevY + yGap;
-    prevY = it.y;
-  }
-  if (yLabItems.length && yLabItems[yLabItems.length - 1].y > yBot) {
-    yLabItems[yLabItems.length - 1].y = yBot;
-    for (let i = yLabItems.length - 2; i >= 0; i--) {
-      const ceiling = yLabItems[i + 1].y - yGap;
-      if (yLabItems[i].y > ceiling) yLabItems[i].y = ceiling;
-    }
-    if (yLabItems[0].y < yTop) {
-      const n = yLabItems.length;
-      const span = Math.max(0, yBot - yTop);
-      for (let i = 0; i < n; i++) yLabItems[i].y = yTop + (n === 1 ? 0 : (span * i) / (n - 1));
-    }
-  }
-
-  for (const mk of SPARK_Y_MARKS) {
-    const y = yOf(mk.p);
-    const isChasm = mk.kind === "chasm";
-    const isFifty = mk.kind === "fifty";
-    if (mk.kind !== "mark") {
-      const line = svgEl("line", {
-        x1: m.l, y1: y, x2: m.l + iw, y2: y,
-        stroke: isChasm ? "#E6B84A" : isFifty ? themeColor("--chart-fifty", "#c5cad1") : themeColor("--chart-axis", "#8b949e"),
-        "stroke-width": isChasm ? 1.15 : isFifty ? 1 : 0.6,
-        "stroke-dasharray": isChasm ? "3 2" : null,
-        "stroke-opacity": isChasm ? 0.85 : isFifty ? 0.7 : 0.35,
-      });
-      svg.appendChild(line);
-    }
-  }
-  for (const it of yLabItems) {
-    const mk = it.mk;
-    const isChasm = mk.kind === "chasm";
-    const isFifty = mk.kind === "fifty";
-    const tip = goal != null
-      ? `${mk.title} · ${fmtInt(Math.round(goal * mk.p))} robotaxis`
-      : mk.title;
-    const lab = svgEl("text", {
-      x: m.l - 4,
-      y: it.y,
-      fill: isChasm ? "#E6B84A" : isFifty ? themeColor("--chart-fifty", "#c5cad1") : themeColor("--chart-axis", "#8b949e"),
-      "font-size": yFont,
-      "text-anchor": "end",
-      "font-weight": isChasm || isFifty ? 650 : 400,
-    });
-    lab.textContent = mk.label;
-    lab.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "title")).textContent = tip;
-    svg.appendChild(lab);
-  }
-
-  const axisTitleX = mini ? 10 : 11;
-  const axisTitleY = m.t + ih / 2;
-  const axisTitle = svgEl("text", {
-    x: axisTitleX,
-    y: axisTitleY,
-    fill: themeColor("--chart-axis", "#6b7380"),
-    "font-size": mini ? 8 : 9,
-    "font-weight": 650,
-    "text-anchor": "middle",
-    transform: `rotate(-90 ${axisTitleX} ${axisTitleY})`,
-  });
-  axisTitle.textContent = "Adoption (%)";
-  svg.appendChild(axisTitle);
-
-  const yAxis = m.t + ih;
-  const axisLabelY = yAxis + 11;
-  if (!mini) {
-    for (const [yr, anchor, x] of [[2026, "start", m.l], [2033, "end", m.l + iw]]) {
-      const tx = svgEl("text", {
-        x, y: axisLabelY, fill: themeColor("--chart-axis", "#6b7380"), "font-size": 8, "text-anchor": anchor,
-      });
-      tx.textContent = String(yr);
-      svg.appendChild(tx);
-    }
-  }
-
-  const hist = ((params && params.points) || []).filter((p) => p.in_service != null && p.date);
-  const K = (params && params.K) || (city && city.douma_goal != null ? Number(city.douma_goal) : null);
-  const N0 = (params && params.N0 != null)
-    ? params.N0
-    : (hist.length ? Number(hist[hist.length - 1].in_service) : (city && city.robotaxis));
-  const r = params && params.r;
-  const canHist = !!(hist.length && K);
-  const canProj = !!(K && N0 != null && N0 > 0 && r != null);
-  if (canHist || canProj) {
-    const lastDate = hist.length
-      ? new Date(hist[hist.length - 1].date + "T00:00:00")
-      : SPARK_T0;
-
-    const sampleProj = (from, to, steps) => {
-      const segs = [];
-      for (let i = 0; i <= steps; i++) {
-        const u = i / steps;
-        const dt = new Date(from.getTime() + u * (to - from));
-        const t = yearsBetween(SPARK_T0, dt);
-        const N = logisticN(Math.max(0, t), N0, K, r);
-        segs.push({ x: xOf(dt), y: yOf(N / K), p: N / K, u });
-      }
-      return segs;
-    };
-
-    if (canHist) {
-      for (let i = 0; i < hist.length - 1; i++) {
-        const a = hist[i], b = hist[i + 1];
-        const da = new Date(a.date + "T00:00:00");
-        const db = new Date(b.date + "T00:00:00");
-        const pa = a.in_service / K, pb = b.in_service / K;
-        const mid = (pa + pb) / 2;
-        const path = svgEl("line", {
-          x1: xOf(da), y1: yOf(pa), x2: xOf(db), y2: yOf(pb),
-          stroke: stageColorAt(mid), "stroke-width": mini ? 1.6 : 2.1,
-          "stroke-linecap": "round", fill: "none",
-        });
-        svg.appendChild(path);
-      }
-      for (const p of hist) {
-        const dt = new Date(p.date + "T00:00:00");
-        const share = p.in_service / K;
-        svg.appendChild(svgEl("circle", {
-          cx: xOf(dt), cy: yOf(share), r: mini ? 2.2 : 2.6,
-          fill: stageColorAt(share),
-          stroke: "#1a1010",
-          "stroke-width": 0.7,
-        }));
-      }
-    }
-
-    if (r != null) {
-      const segs = sampleProj(lastDate, tEnd, mini ? 40 : 70);
-      for (let i = 0; i < segs.length - 1; i++) {
-        const a = segs[i], b = segs[i + 1];
-        const fade = 0.7 * (1 - a.u) + 0.10 * a.u;
-        if (!mini) {
-          const band = 2.4 + a.u * 4;
-          svg.appendChild(svgEl("line", {
-            x1: a.x, y1: a.y, x2: b.x, y2: b.y,
-            stroke: stageColorAt(a.p), "stroke-width": band,
-            "stroke-opacity": (fade * 0.18).toFixed(3),
-            "stroke-linecap": "round",
-          }));
-        }
-        svg.appendChild(svgEl("line", {
-          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
-          stroke: stageColorAt(a.p), "stroke-width": mini ? 1.5 : 1.9,
-          "stroke-opacity": fade.toFixed(3),
-          "stroke-dasharray": "4 3",
-          "stroke-linecap": "round",
-        }));
-      }
-    }
-
-    if (canProj) {
-      const est = svgEl("text", {
-        x: m.l + iw - 2,
-        y: m.t + 10,
-        fill: themeColor("--chart-axis", "#6b7380"),
-        "font-size": mini ? 7 : 8,
-        "font-weight": 650,
-        "text-anchor": "end",
-      });
-      est.textContent = "dashed = est.";
-      svg.appendChild(est);
-    }
-
-    const nowShare = N0 / K;
-    const nowX = xOf(lastDate > SPARK_T0 ? lastDate : SPARK_T0);
-    const nowY = yOf(nowShare);
-    svg.appendChild(svgEl("circle", {
-      cx: nowX, cy: nowY, r: mini ? 3 : 3.6,
-      fill: "var(--accent)", stroke: "#1a1010", "stroke-width": 1,
-    }));
-
-    let x50 = null;
-    let d50 = null;
-    const y50 = yOf(0.5);
-    if (!mini && r != null && N0 < 0.5 * K) {
-      const t50 = Math.log((K - N0) / N0) / r;
-      d50 = new Date(SPARK_T0.getTime() + t50 * 365.25 * 24 * 3600 * 1000);
-      if (d50 >= tStart && d50 <= tEnd) x50 = xOf(d50);
-      else d50 = null;
-    }
-    if (!mini && x50 != null && d50) {
-      const accent = themeColor("--accent", "#ff2d2d");
-      const mon = d50.toLocaleString("en-US", { month: "short" });
-      const yy = String(d50.getFullYear()).slice(-2);
-      svg.appendChild(svgEl("line", {
-        x1: x50, y1: y50, x2: x50, y2: yAxis,
-        stroke: accent,
-        "stroke-width": 1.3,
-        "stroke-dasharray": "3 3",
-        "stroke-linecap": "round",
-        fill: "none",
-      }));
-      svg.appendChild(svgEl("circle", {
-        cx: x50, cy: y50, r: 3.5,
-        fill: accent,
-        stroke: "#1a1010",
-        "stroke-width": 1,
-      }));
-      const dateLab = svgEl("text", {
-        x: x50,
-        y: axisLabelY + (opts && opts.compactCard ? 11 : 0),
-        fill: accent,
-        "font-size": opts && opts.compactCard ? 8 : 8,
-        "font-weight": 650,
-        "text-anchor": "middle",
-      });
-      dateLab.textContent = `${mon} ${yy} est`;
-      svg.appendChild(dateLab);
-    }
-  } else if (!mini) {
-    const msg = svgEl("text", {
-      x: m.l + iw / 2, y: m.t + ih / 2,
-      fill: themeColor("--chart-axis", "#6b7380"), "font-size": 9, "text-anchor": "middle",
-    });
-    msg.textContent = "no published in-service count";
-    svg.appendChild(msg);
-  }
-
 }
 
 function renderStageCounts(city) {
@@ -1088,54 +800,8 @@ function renderStageCounts(city) {
   }
 }
 
-function bindSparkResize() {
-  if (bindSparkResize._bound || typeof ResizeObserver !== "function") return;
-  bindSparkResize._bound = true;
-  let timer = 0;
-  const ro = new ResizeObserver(() => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      const city = state.cities && state.cities.find((c) => c.slug === state.selected);
-      if (city) renderSatSpark(city);
-    }, 50);
-  });
-  for (const id of ["sat-spark", "sat-info-spark", "full-sat-spark"]) {
-    const el = document.getElementById(id);
-    if (el) ro.observe(el);
-  }
-}
-
-function bindSatSparkJump() {
-  const host = document.getElementById("sat-spark");
-  if (!host || host.dataset.jumpBound) return;
-  host.dataset.jumpBound = "1";
-  host.classList.add("sat-spark-jump");
-  host.setAttribute("tabindex", "0");
-  host.setAttribute("role", "link");
-  host.setAttribute("aria-label", "Estimated adoption S-curve. Open the S-curve chart.");
-  const go = () => {
-    const target = document.getElementById("growth-chart-section") || document.getElementById("growth");
-    if (!target) return;
-    if (typeof revealJumpTarget === "function") revealJumpTarget(target);
-    else target.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-  host.addEventListener("click", go);
-  host.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
-  });
-}
-
 function renderSatSpark(city) {
-  bindSparkResize();
-  const host = document.getElementById("sat-spark");
-  const mini = document.getElementById("sat-info-spark");
-  const fullSpark = document.getElementById("full-sat-spark");
-  const spark = document.getElementById("sat-spark");
-  if (host) drawSCurve(host, city, { mini: false, currentStageOnly: true, compactCard: true });
-  if (mini) drawSCurve(mini, city, { mini: true });
-  if (fullSpark) drawSCurve(fullSpark, city, { mini: false });
-  bindSatSparkJump();
-  renderStageCounts(city);
+  /* Mini card S-curve removed (16:52). Keep the stage name only. */
   const st = stageAtPct(city && city.pct_of_goal);
   for (const id of ["sat-spark-stage", "full-sat-stage"]) {
     const stageEl = document.getElementById(id);
@@ -1149,16 +815,6 @@ function renderSatSpark(city) {
       stageEl.className = "sat-stage-label";
       stageEl.style.color = st.color;
     }
-  }
-  if (spark) {
-    const pct = city ? fmtPctWhole(city.pct_of_goal) : null;
-    const name = city ? (city.short_name || city.name) : "";
-    spark.setAttribute(
-      "aria-label",
-      pct && st
-        ? `Estimated adoption S-curve for ${name}, currently ${pct} (${st.title})`
-        : `Estimated adoption S-curve for ${name || "this city"} is not available`
-    );
   }
 }
 
