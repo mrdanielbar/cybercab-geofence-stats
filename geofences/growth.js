@@ -92,6 +92,7 @@ const model = {
   chartHoverMark: null,
   lastPickedSlug: null,
   zoom: { lo: 0, hi: 1 },
+  yZoom: { lo: 0, hi: 0.85 },
 };
 
 function qs(sel, root) { return (root || document).querySelector(sel); }
@@ -344,8 +345,10 @@ function displayWeekCount(city) {
 window.LOW_SAMPLE_FLAG = LOW_SAMPLE_FLAG;
 window.hasLowSampleConfidence = hasLowSampleConfidence;
 function hasLowSampleConfidence(city) {
-  /* Span of published in-service counts, not weeks since first sighting. */
-  const w = sampleWeeks(city);
+  /* Span of published in-service counts, not weeks since first sighting.
+     Resolve through rec() so a card object without `points` still works. */
+  const c = (city && (city.points || city.fit)) ? city : (rec(city && (city.slug || city)) || city);
+  const w = sampleWeeks(c);
   if (w == null) return false;
   return w < 5;
 }
@@ -654,10 +657,7 @@ function renderPicker() {
     b.addEventListener("click", () => toggleCity(c.slug));
     host.appendChild(b);
   }
-  const hint = document.createElement("span");
-  hint.className = "growth-picker-hint";
-  hint.textContent = "Pick cities to compare. Default: Austin, Dallas, Houston.";
-  host.appendChild(hint);
+
 }
 
 function toggleCity(slug) {
@@ -817,7 +817,9 @@ function syncSliderReadouts(activeInput) {
       const dateSpan = meta.querySelector(".date");
       if (dateSpan) {
         dateSpan.textContent = date50
-          ? `50% by ${fmtMonthYear(date50)} (est.)`
+          ? (slug === "global"
+            ? `50% (Austin) by ${fmtMonthYear(date50)} (est.)`
+            : `50% by ${fmtMonthYear(date50)} (est.)`)
           : "50% of adoption goal: n/a";
       }
       const dbl = meta.querySelector(".growth-slider-doubling");
@@ -955,7 +957,9 @@ function sliderCard(opts) {
   const meta = document.createElement("p");
   meta.className = "growth-slider-meta";
   const d50 = opts.date50
-    ? `50% by ${fmtMonthYear(opts.date50)} (est.)`
+    ? (opts.kind === "global"
+      ? `50% (Austin) by ${fmtMonthYear(opts.date50)} (est.)`
+      : `50% by ${fmtMonthYear(opts.date50)} (est.)`)
     : "50% of adoption goal: n/a";
   const dateSpan = document.createElement("span");
   dateSpan.className = "date";
@@ -1618,12 +1622,21 @@ function ensureChartParts(host) {
     host.innerHTML = "";
     box = document.createElement("div");
     box.className = "growth-chart-stack";
-    box.innerHTML = '<div class="growth-chart-legend"></div><div class="growth-chart-plot"></div><div class="growth-chart-scrubber" role="group" aria-label="Time zoom"></div><p class="growth-low-conf-line" hidden></p>';
+    box.innerHTML = '<div class="growth-chart-legend"></div><div class="growth-chart-y-scrubber" role="group" aria-label="Share zoom"></div><div class="growth-chart-plot"></div><div class="growth-chart-scrubber" role="group" aria-label="Time zoom"></div><p class="growth-low-conf-line" hidden></p>';
     host.appendChild(box);
+  } else if (!box.querySelector(".growth-chart-y-scrubber")) {
+    const yEl = document.createElement("div");
+    yEl.className = "growth-chart-y-scrubber";
+    yEl.setAttribute("role", "group");
+    yEl.setAttribute("aria-label", "Share zoom");
+    const plotEl = box.querySelector(".growth-chart-plot");
+    if (plotEl) box.insertBefore(yEl, plotEl);
+    else box.appendChild(yEl);
   }
   return {
     legend: box.querySelector(".growth-chart-legend"),
     plot: box.querySelector(".growth-chart-plot"),
+    yScrub: box.querySelector(".growth-chart-y-scrubber"),
     scrub: box.querySelector(".growth-chart-scrubber"),
     low: box.querySelector(".growth-low-conf-line"),
   };
@@ -1838,6 +1851,181 @@ function renderScrubber(el, opts) {
   el.appendChild(svg);
 }
 
+const DEFAULT_Y_ZOOM = { lo: 0, hi: 0.85 };
+
+function clampYZoom(lo, hi) {
+  lo = Math.max(0, Math.min(1, lo));
+  hi = Math.max(0, Math.min(1, hi));
+  const minSpan = 0.05;
+  if (hi - lo < minSpan) {
+    const mid = (lo + hi) / 2;
+    lo = Math.max(0, mid - minSpan / 2);
+    hi = Math.min(1, lo + minSpan);
+    lo = Math.max(0, hi - minSpan);
+  }
+  model.yZoom.lo = lo;
+  model.yZoom.hi = hi;
+}
+
+function renderYScrubber(el, opts) {
+  if (!el) return;
+  const cssH = Math.round(el.getBoundingClientRect().height || (opts && opts.H) || 300);
+  const W = 44;
+  const H = Math.max(120, cssH);
+  const pad = { l: 8, r: 8, t: 10, b: 10 };
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const yOfS = (s) => pad.t + (1 - s) * ih;
+  if (!model.yZoom) model.yZoom = { lo: DEFAULT_Y_ZOOM.lo, hi: DEFAULT_Y_ZOOM.hi };
+  clampYZoom(model.yZoom.lo, model.yZoom.hi);
+  const lo = model.yZoom.lo, hi = model.yZoom.hi;
+  if (model._yScrubLive) {
+    const svg = el.querySelector("svg.growth-y-scrubber");
+    if (svg) {
+      const brush = svg.querySelector(".growth-scrub-brush");
+      const handles = svg.querySelectorAll(".growth-scrub-handle");
+      const top = yOfS(hi);
+      const bot = yOfS(lo);
+      if (brush) {
+        brush.setAttribute("y", String(top));
+        brush.setAttribute("height", String(Math.max(2, bot - top)));
+      }
+      if (handles[0]) handles[0].setAttribute("y", String(bot - 7));
+      if (handles[1]) handles[1].setAttribute("y", String(top - 7));
+      const dims = svg.querySelectorAll("rect[fill='rgba(0,0,0,0.35)']");
+      if (dims[0]) {
+        dims[0].setAttribute("y", String(pad.t));
+        dims[0].setAttribute("height", String(Math.max(0, top - pad.t)));
+      }
+      if (dims[1]) {
+        dims[1].setAttribute("y", String(bot));
+        dims[1].setAttribute("height", String(Math.max(0, pad.t + ih - bot)));
+      }
+      return;
+    }
+  }
+  el.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("class", "growth-y-scrubber");
+  svg.setAttribute("role", "slider");
+  svg.setAttribute("aria-label", "Drag handles to zoom the share axis");
+  const add = (tag, attrs, parent) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
+    (parent || svg).appendChild(node);
+    return node;
+  };
+  add("rect", { x: pad.l, y: pad.t, width: iw, height: ih, rx: 3, fill: "var(--bg-3, #1a1d22)", stroke: "var(--line)", "stroke-width": 0.8 });
+  const weekMax = opts.weekMax;
+  const calEnd = new Date(2033, 0, 1);
+  const xOfT = (t) => pad.l + t * iw;
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (!c || c.N0 == null || !c.K) continue;
+    const color = cityColor(slug);
+    const pts = (c.points || []).filter((p) => p.in_service != null);
+    const tOfDate = (date) => {
+      const w = chartWeekOf(c, date, opts.origin);
+      if (w == null) return null;
+      return w / weekMax;
+    };
+    const d = [];
+    const push = (date, share) => {
+      const t = tOfDate(date);
+      if (t == null) return;
+      d.push(`${d.length ? "L" : "M"} ${xOfT(Math.max(0, Math.min(1, t))).toFixed(1)} ${yOfS(Math.max(0, Math.min(1, share))).toFixed(1)}`);
+    };
+    for (const p of pts) {
+      const dt = parseISO(p.date);
+      if (dt) push(dt, p.in_service / c.K);
+    }
+    const r = rFor(c);
+    if (r != null) {
+      const last = pts.length ? parseISO(pts[pts.length - 1].date) : (opts.origin || T0);
+      if (last) {
+        for (let i = 1; i <= 40; i++) {
+          const u = i / 40;
+          const dt = new Date(last.getTime() + u * (calEnd - last));
+          const N = logisticN(Math.max(0, yearsBetween(T0, dt)), c.N0, c.K, r);
+          push(dt, N / c.K);
+        }
+      }
+    }
+    if (d.length > 1) add("path", { d: d.join(" "), fill: "none", stroke: color, "stroke-width": 1.2, "stroke-opacity": 0.85 });
+  }
+  const top = yOfS(hi);
+  const bot = yOfS(lo);
+  add("rect", { x: pad.l, y: pad.t, width: iw, height: Math.max(0, top - pad.t), fill: "rgba(0,0,0,0.35)", "pointer-events": "none" });
+  add("rect", { x: pad.l, y: bot, width: iw, height: Math.max(0, pad.t + ih - bot), fill: "rgba(0,0,0,0.35)", "pointer-events": "none" });
+  add("rect", {
+    class: "growth-scrub-brush",
+    x: pad.l, y: top, width: iw, height: Math.max(2, bot - top), rx: 2,
+  });
+  const handle = (s, which) => add("rect", {
+    class: "growth-scrub-handle",
+    "data-handle": which,
+    x: pad.l - 2, y: yOfS(s) - 7, width: iw + 4, height: 14, rx: 2,
+  });
+  handle(lo, "lo");
+  handle(hi, "hi");
+  const tFromEvent = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const y = ev.clientY - r.top;
+    const u = (y / r.height) * H;
+    return Math.max(0, Math.min(1, 1 - (u - pad.t) / ih));
+  };
+  let mode = null, startT = 0, startLo = lo, startHi = hi;
+  const apply = () => { renderChart(); };
+  svg.addEventListener("pointerdown", (ev) => {
+    if (ev.button != null && ev.button !== 0) return;
+    const t = tFromEvent(ev);
+    const target = ev.target;
+    const which = target && target.getAttribute && target.getAttribute("data-handle");
+    ev.preventDefault();
+    model._yScrubLive = true;
+    try { svg.setPointerCapture(ev.pointerId); } catch (err) {}
+    if (which === "lo" || which === "hi") {
+      mode = which;
+    } else if (t >= model.yZoom.lo && t <= model.yZoom.hi) {
+      mode = "pan";
+      startT = t;
+      startLo = model.yZoom.lo;
+      startHi = model.yZoom.hi;
+    } else {
+      const span = model.yZoom.hi - model.yZoom.lo;
+      mode = "jump";
+      clampYZoom(t - span / 2, t + span / 2);
+      apply();
+      mode = "pan";
+      startT = t;
+      startLo = model.yZoom.lo;
+      startHi = model.yZoom.hi;
+    }
+  });
+  svg.addEventListener("pointermove", (ev) => {
+    if (!mode) return;
+    const t = tFromEvent(ev);
+    if (mode === "lo") clampYZoom(t, model.yZoom.hi);
+    else if (mode === "hi") clampYZoom(model.yZoom.lo, t);
+    else if (mode === "pan") {
+      const dt = t - startT;
+      clampYZoom(startLo + dt, startHi + dt);
+    }
+    apply();
+  });
+  const end = () => { mode = null; model._yScrubLive = false; };
+  svg.addEventListener("pointerup", end);
+  svg.addEventListener("pointercancel", end);
+  svg.addEventListener("dblclick", (ev) => {
+    ev.preventDefault();
+    clampYZoom(DEFAULT_Y_ZOOM.lo, DEFAULT_Y_ZOOM.hi);
+    apply();
+  });
+  el.appendChild(svg);
+}
+
+
 function placePackedEndLabels(endLabels, m, iw, ih, font) {
   /* City names live in a gutter to the right of the plot (and of the
      right-axis goal counts). Nothing inside the plot covers a curve. */
@@ -1902,7 +2090,7 @@ function renderChart() {
   const compact = pageNarrow;
   const W = cssW > 0 ? Math.max(compact ? 320 : cssW, cssW) : (expanded ? (compact ? 400 : 1400) : (compact ? 400 : 1040));
   const H = expanded ? (compact ? Math.max(400, Math.round(W * 0.92)) : 760) : (compact ? Math.max(360, Math.round(W * 0.88)) : 460);
-  const m = compact ? { l: 56, r: 132, t: 28, b: 128 } : { l: 66, r: 168, t: 22, b: 116 };
+  const m = compact ? { l: 56, r: 96, t: 28, b: 128 } : { l: 66, r: 112, t: 22, b: 116 };
   const tickFont = compact ? 14 : 11;
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const yAxis = m.t + ih;
@@ -1934,14 +2122,18 @@ function renderChart() {
     return m.l + ((w - w0) / Math.max(w1 - w0, 1e-6)) * iw;
   };
   const xOfWeek = (w) => m.l + ((w - w0) / Math.max(w1 - w0, 1e-6)) * iw;
+  if (!model.yZoom) model.yZoom = { lo: DEFAULT_Y_ZOOM.lo, hi: DEFAULT_Y_ZOOM.hi };
+  clampYZoom(model.yZoom.lo, model.yZoom.hi);
+  const yLo = model.yZoom.lo, yHi = model.yZoom.hi;
+  const yInView = (p) => p >= yLo - 1e-6 && p <= yHi + 1e-6;
   const yOf = (p) => {
     if (logY) {
-      const lo = Math.log10(Y_FLOOR);
-      const hi = Math.log10(1);
+      const lo = Math.log10(Math.max(yLo, Y_FLOOR));
+      const hi = Math.log10(Math.max(yHi, Y_FLOOR * 1.0001));
       const v = Math.log10(Math.max(p, Y_FLOOR));
-      return m.t + (1 - (v - lo) / (hi - lo)) * ih;
+      return m.t + (1 - (v - lo) / Math.max(hi - lo, 1e-6)) * ih;
     }
-    return m.t + (1 - p) * ih;
+    return m.t + (1 - (p - yLo) / Math.max(yHi - yLo, 1e-6)) * ih;
   };
 
   const th = chartTheme();
@@ -2041,6 +2233,7 @@ function renderChart() {
     ? [0.002, 0.01, 0.025, 0.16, 0.50, 1]
     : [0, 0.25, 0.5, 0.75, 1];
   for (const p of yTicks) {
+    if (!yInView(p)) continue;
     const pct = p * 100;
     const label = Math.abs(pct - Math.round(pct)) < 1e-9 ? `${Math.round(pct)}%` : `${parseFloat(pct.toFixed(1))}%`;
     const yTickY = p === 0 ? yOf(p) - 2 : yOf(p) + 4;
@@ -2055,6 +2248,7 @@ function renderChart() {
     { p: 0.84, label: "84%", kind: "subtle" },
   ];
   for (const line of yLines) {
+    if (!yInView(line.p)) continue;
     const y = yOf(line.p);
     if (line.kind === "chasm") {
       add("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#E6B84A", "stroke-width": 1.15, "stroke-opacity": 0.9 });
@@ -2073,32 +2267,30 @@ function renderChart() {
   }
 
   const goalCounts = add("g", { class: "right-goal-counts" });
-  add("text", {
-    class: "goal-count-label",
-    "data-share": "0.5",
-    x: W - m.r + 8,
-    y: yOf(0.50) + 16,
-    fill: th.axis,
-    "font-size": compact ? 11 : 10,
-    "font-weight": 650,
-  }, goalCounts);
-  add("text", {
-    class: "goal-count-label",
-    "data-share": "1",
-    x: W - m.r + 8,
-    y: yOf(1) + 11,
-    fill: th.axis,
-    "font-size": compact ? 11 : 10,
-    "font-weight": 650,
-  }, goalCounts);
-  add("text", {
-    class: "right-axis-unit",
-    x: W - m.r + 8,
-    y: yOf(1) - 6,
-    fill: th.axis,
-    "font-size": compact ? 9 : 8,
-    "font-weight": 650,
-  }, goalCounts).textContent = "robotaxis";
+  const goalShares = [0.5, 1].filter(yInView);
+  for (const share of goalShares) {
+    add("text", {
+      class: "goal-count-label",
+      "data-share": String(share),
+      x: W - m.r + 8,
+      y: yOf(share) + (share === 1 ? 11 : 16),
+      fill: th.axis,
+      "font-size": compact ? 11 : 10,
+      "font-weight": 650,
+    }, goalCounts);
+  }
+  if (goalShares.length) {
+    const topShare = goalShares[goalShares.length - 1];
+    const unitY = topShare === 1 ? yOf(1) - 6 : yOf(topShare) - 8;
+    add("text", {
+      class: "right-axis-unit",
+      x: W - m.r + 8,
+      y: unitY,
+      fill: th.axis,
+      "font-size": compact ? 9 : 8,
+      "font-weight": 650,
+    }, goalCounts).textContent = "robotaxis";
+  }
 
   const projEnd = calEnd;
   const histPts = [];
@@ -2404,33 +2596,6 @@ function renderChart() {
     }
   }
 
-  // End-of-curve labels in the city's color; n/a cities get "(n/a)".
-  const packed = placePackedEndLabels(endLabels, m, iw, ih, compact ? 13 : 11);
-  for (const lab of packed) {
-    /* Leaders stay in the gutter, never across the plot. */
-    if (Math.abs(lab.ly - lab.py) > 6) {
-      add("line", {
-        x1: lab.px + 2, y1: lab.py, x2: lab.lx - 3, y2: lab.ly,
-        stroke: lab.color, "stroke-width": 0.8, "stroke-opacity": 0.55,
-        "pointer-events": "none",
-      });
-    }
-    const tEl = add("text", {
-      x: lab.lx, y: lab.ly,
-      fill: lab.color,
-      "font-size": compact ? 13 : 11,
-      "font-weight": 700,
-      "text-anchor": lab.anchor,
-      class: "city-end-label",
-      "data-slug": lab.slug,
-      "paint-order": "stroke",
-      stroke: th.halo,
-      "stroke-width": 3.5,
-      "stroke-linejoin": "round",
-    });
-    tEl.textContent = lab.text;
-  }
-
   const other = expanded ? qs("#growth-chart") : qs("#growth-chart-frame-plot");
   if (other && other !== host) {
     const op = other.querySelector(".growth-chart-plot");
@@ -2441,6 +2606,7 @@ function renderChart() {
   renderChartLegend(parts.legend);
   renderLowConfLine(parts.low);
   renderScrubber(parts.scrub, { weekMax, origin, relative, W });
+  renderYScrubber(parts.yScrub, { weekMax, origin, relative, H: parts.plot.getBoundingClientRect().height || H });
   syncRightGoalCounts(svg);
   bindChartHover(svg, hoverPts, wrap || host, W, H);
 }
@@ -2585,8 +2751,8 @@ function applyToPanel(city) {
     : "50% adoption: n/a";
   if (typeof window.setGoal50Line === "function") {
     const rateFlag = rateFlagInfo(c);
-    window.setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, !rateFlag && hasLowSampleConfidence(c));
-    window.setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, !rateFlag && hasLowSampleConfidence(c));
+    window.setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, hasLowSampleConfidence(c));
+    window.setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, hasLowSampleConfidence(c));
     if (typeof window.setProdWeeksLine === "function") {
       const card = c.card || (window.state && (state.cities || []).find((x) => x.slug === c.slug)) || c;
       window.setProdWeeksLine(document.getElementById("stat-prod-weeks"), card);

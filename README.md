@@ -26,7 +26,7 @@ The map uses the current Austin geofence, dated **9 Nov 2026** (443 sq mi, 9.01 
 
 **Changelog (29 Nov 2026, v4.11):** v4.11 is the hero card — the current **9 Nov 2026** Austin outline. The robotaxi VMT % of US column is replaced by the Douma goal (1 robotaxi per 240 residents) and % of that goal. v4.11 cards for every service area are in [`geofences/`](geofences/); v4.10 files are kept. Render scripts live in `geofences/scripts/`.
 
-**Changelog (29 Nov 2026, explorer):** A static geofence explorer is in [`geofences/`](geofences/) and is published with GitHub Pages at https://mrdanielbar.github.io/tesla-robotaxi-crossing-the-chasm/geofences/. Look up a US address (Nominatim) or pick a city on the map. The panel uses a Douma goal of **1 robotaxi per 250 residents** (the v4.11 cards still show 1:240). 50% and 90% dates come from the base-case [S-curve model](scurve/). The card PNG suffix is configured in `geofences/data/cards.json` (currently `-geofence-v4.17.png`).
+**Changelog (29 Nov 2026, explorer):** A static geofence explorer is in [`geofences/`](geofences/) and is published with GitHub Pages at https://mrdanielbar.github.io/tesla-robotaxi-crossing-the-chasm/geofences/. Look up a US address (Nominatim) or pick a city on the map. The panel uses a Douma goal of **1 robotaxi per 250 residents** (the v4.11 cards still show 1:240). 50% and 90% dates come from the base-case [S-curve model](scurve/). The card PNG suffix is configured in `geofences/data/cards.json` (currently `-geofence-v4.18.png`).
 
 **Changelog (29 Nov 2026, v4.12):** v4.12 is the hero card and the explorer card (`geofences/<slug>-geofence-v4.12.png`, blue→red roads). v4.11 files are kept. The explorer reads the suffix from `geofences/data/cards.json`.
 

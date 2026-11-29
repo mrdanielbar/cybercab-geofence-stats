@@ -17,7 +17,7 @@ population inside the geofence. Ranks: #9 Dallas, #260 Richardson (Vintage 2025)
 Robotaxi count is 252 (est.), Robotaxi Tracker, 28 Nov 2026.
 
 Writes geofences/<slug>-geofence-v4.16.png. Does not overwrite v4.15 or earlier files.
-Also: python3 geofences/scripts/render_city_v412.py --uncoil-v416  applies +8% strand spacing and a 40 px right margin in image space, then pads each crop to the compact-card 4:3 frame and centers the range-plate text. --fit-card-v416 runs only the pad/center step. --even-crop-v417 writes v4.17 even-pad crops from the uncoiled pre-4:3 maps.
+Also: python3 geofences/scripts/render_city_v412.py --uncoil-v416  applies +8% strand spacing and a 40 px right margin in image space, then pads each crop to the compact-card 4:3 frame and centers the range-plate text. --fit-card-v416 runs only the pad/center step. --even-crop-v417 writes v4.17 even-pad crops from the uncoiled pre-4:3 maps. --even-crop-v418 writes v4.18 shared-aspect crops with real basemap padding.
 """
 from __future__ import annotations
 
@@ -60,6 +60,10 @@ if "--fit-card-v416" in sys.argv:
 if "--even-crop-v417" in sys.argv:
     import runpy
     runpy.run_path(str(Path(__file__).with_name("even_crop_v417.py")), run_name="__main__")
+    sys.exit(0)
+if "--even-crop-v418" in sys.argv:
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("fit_card_maps_v418.py")), run_name="__main__")
     sys.exit(0)
 SLUG = sys.argv[1]
 GEOJSON = DATA / f"{SLUG}_current.geojson"

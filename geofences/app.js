@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.010";
+const APP_VERSION = "v1.011";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -101,7 +101,7 @@ function cardSrc(city) {
   const suffix =
     CARD_VERSION_OVERRIDE ||
     (state.data && state.data.card_image_suffix) ||
-    "-geofence-v4.17.png";
+    "-geofence-v4.18.png";
   return `${city.card_stem}${suffix}`;
 }
 
@@ -1626,20 +1626,20 @@ function syncCompactMapHeight() {
 /* Locked compact-card size so every city uses the same box.
    Values are the max natural stats/map needs across the 9 cities,
    filled in after typography (17:34) and tightened after verify. */
+/* Shared map-frame inner aspect (754×532 at 1280, 12px inset). Every
+   city uses this frame so the map and stats panes are the same height
+   and the card height is the same in all nine cities. */
+const FRAME_INNER_ASPECT = 754 / 532;
 const COMPACT_LOCK = {
-  desktopH: 590,
-  mobilePanelH: 526,
+  mobilePanelH: 0,
 };
 /* Thin uniform margin around the contained map. Crop height follows the
-   PNG aspect at every width (including 1024) so the 12px pad is equal
-   on all four sides. Card outer size is locked to the tallest city. */
+   shared frame aspect at every width so the 12px pad is equal on all
+   four sides and the PNG fills the frame. */
 const MAP_PAD = { top: 12, right: 12, bottom: 12, left: 12 };
 
 function mapAspectFor(slug) {
-  const view = mapViewFor(slug);
-  const mapW = Number(view && view.map_w) || 0;
-  const mapH = Number(view && view.map_h) || 0;
-  return (mapW > 0 && mapH > 0) ? (mapW / mapH) : (4 / 3);
+  return FRAME_INNER_ASPECT;
 }
 
 function cropHeightForAspect(cropW, aspect) {
@@ -1711,20 +1711,17 @@ function sizeCompactMapInner() {
   const desktop = window.innerWidth > 800;
   const pad = MAP_PAD;
 
-  const aspect = (mapW > 0 && mapH > 0) ? (mapW / mapH) : (4 / 3);
+  const aspect = FRAME_INNER_ASPECT;
 
   if (!desktop) {
     stage.style.width = "100%";
     panel.style.height = "auto";
     void panel.offsetHeight;
-    const naturalH = Math.round(panel.getBoundingClientRect().height);
-    const panelH = Math.max(naturalH, COMPACT_LOCK.mobilePanelH);
-    panel.style.height = `${panelH}px`;
     crop.style.width = "100%";
     const cropW = Math.round(crop.getBoundingClientRect().width) || Math.round(stage.getBoundingClientRect().width);
-    const mapBoxH = cropHeightForAspect(cropW, aspect);
+    const mapBoxH = cropHeightForAspect(cropW, FRAME_INNER_ASPECT);
     crop.style.height = `${mapBoxH}px`;
-    pane.style.minHeight = `${maxCropHeightForWidth(cropW)}px`;
+    pane.style.minHeight = `${mapBoxH}px`;
     host.style.width = "100%";
     host.style.height = "100%";
     host.style.position = "relative";
@@ -1747,16 +1744,12 @@ function sizeCompactMapInner() {
   const cropW = rowW - gap - statsW;
   stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
 
-  panel.style.height = "auto";
-  void panel.offsetHeight;
-  const naturalH = Math.round(panel.getBoundingClientRect().height);
-  const panelH = Math.max(naturalH, COMPACT_LOCK.desktopH);
-  const cropH = cropHeightForAspect(cropW, aspect);
-  const lockMapH = maxCropHeightForWidth(cropW);
+  const cropH = cropHeightForAspect(cropW, FRAME_INNER_ASPECT);
+  const paneH = cropH;
 
-  panel.style.height = `${panelH}px`;
-  pane.style.height = "auto";
-  pane.style.minHeight = `${lockMapH}px`;
+  panel.style.height = `${paneH}px`;
+  pane.style.height = `${paneH}px`;
+  pane.style.minHeight = `${paneH}px`;
   crop.style.width = `${cropW}px`;
   crop.style.height = `${cropH}px`;
   host.style.width = "100%";

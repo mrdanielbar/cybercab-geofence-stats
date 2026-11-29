@@ -54,10 +54,6 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
-.growth-picker-hint {
-  color: var(--dim);
-  font-size: 0.78rem;
-}
 
 .growth-chart-wrap {
   background: var(--bg-2);
@@ -570,8 +566,6 @@ body.growth-chart-expanded { overflow: hidden; }
 }
 .growth-chart-frame-plot .growth-chart-stack {
   height: 100%;
-  display: flex;
-  flex-direction: column;
   min-height: 0;
 }
 .growth-chart-frame-plot .growth-chart-plot {
@@ -619,8 +613,18 @@ body.growth-chart-expanded { overflow: hidden; }
   }
 }
 
-.growth-chart-stack { width: 100%; min-width: 0; }
+.growth-chart-stack {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-items: stretch;
+  column-gap: 0;
+  row-gap: 0;
+}
 .growth-chart-legend {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 8px 14px;
@@ -664,8 +668,26 @@ body.growth-chart-expanded { overflow: hidden; }
 .growth-legend-key .swatch-dash {
   border-top-style: dashed;
 }
-.growth-chart-plot { width: 100%; min-width: 0; }
+.growth-chart-plot { grid-column: 2; grid-row: 2; width: 100%; min-width: 0; }
+.growth-chart-y-scrubber {
+  grid-column: 1;
+  grid-row: 2;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  user-select: none;
+  touch-action: none;
+  align-self: stretch;
+}
+.growth-chart-y-scrubber svg {
+  width: 44px;
+  height: 100%;
+  display: block;
+  cursor: default;
+}
 .growth-chart-scrubber {
+  grid-column: 2;
+  grid-row: 3;
   width: 100%;
   margin: 4px 0 0;
   min-height: 44px;
@@ -680,7 +702,10 @@ body.growth-chart-expanded { overflow: hidden; }
   stroke-width: 1.5;
   cursor: ew-resize;
 }
+.growth-chart-y-scrubber .growth-scrub-handle { cursor: ns-resize; }
 .growth-low-conf-line {
+  grid-column: 1 / -1;
+  grid-row: 4;
   margin: 8px 8px 2px;
   color: var(--muted);
   font-size: 0.82rem;
