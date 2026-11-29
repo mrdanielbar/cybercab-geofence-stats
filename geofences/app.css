@@ -276,7 +276,6 @@ button:disabled { opacity: 0.55; cursor: default; }
   --map-y: 112;
   --map-w: 1314;
   --map-h: 1058;
-  --frame-pad-bottom: 52px;
   position: relative;
   overflow: hidden;
   aspect-ratio: 1314 / 1058;
@@ -287,18 +286,34 @@ button:disabled { opacity: 0.55; cursor: default; }
   display: flex;
   flex-direction: column;
 }
+/* Fit the whole map (geofence included) in the frame: contain, never crop. */
 .card-map {
-  position: relative;
-  overflow: hidden;
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
+  padding: 24px;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  overflow: hidden;
+  background: var(--card-crop-bg);
+}
+.card-map-inner {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--map-w) / var(--map-h);
+  width: min(100%, calc(100cqh * var(--map-w) / var(--map-h)));
+  max-width: 100%;
+  max-height: 100%;
+  height: auto;
+  background: var(--card-crop-bg);
 }
 @media (min-width: 801px) {
   .card-pane { position: relative; height: 100%; }
   .card-crop { aspect-ratio: auto; min-height: 0; height: 100%; }
   .panel { height: 100%; display: flex; flex-direction: column; }
 }
+.card-map-inner img,
 .card-crop img {
   position: absolute;
   display: block;
@@ -312,11 +327,11 @@ button:disabled { opacity: 0.55; cursor: default; }
   background: var(--card-crop-bg);
 }
 .card-caption {
-  flex: 0 0 var(--frame-pad-bottom);
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   margin: 0;
-  padding: 0 10px;
+  padding: 8px 12px;
   color: var(--dim);
   font-size: 0.8rem;
   background: rgba(8, 10, 14, 0.55);
