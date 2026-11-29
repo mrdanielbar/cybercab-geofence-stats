@@ -120,6 +120,17 @@
           </div>
         </div>
 
+        <div class="other-fleets">
+          <div class="stat-head">
+            <dt>Other robotaxi fleets</dt>
+            <button type="button" class="sat-info-btn" id="btn-other-info" aria-expanded="false" aria-controls="other-info-pop" aria-label="About other robotaxi fleets">i</button>
+            <div class="sat-info-pop" id="other-info-pop" hidden>
+              <p id="other-info-text">No published per-metro count for Waymo, Zoox, or other operators in this geofence.</p>
+            </div>
+          </div>
+          <div id="stat-other" class="other-fleets-value">n/a</div>
+        </div>
+
         <div class="sat-spark-wrap">
           <div id="sat-spark" class="sat-spark" role="img" aria-label="Estimated adoption S-curve"></div>
         </div>
@@ -148,6 +159,108 @@
         </div>
       </aside>
     </div>
+
+    <section id="full-card-view" class="full-card-view" hidden>
+      <button type="button" class="full-back" id="full-card-back">← Back</button>
+      <div class="stage full-stage">
+        <div class="card-pane">
+          <div class="card-crop">
+            <div class="card-map">
+              <div class="card-map-inner">
+                <img id="full-card-image" alt="Geofence map">
+                <div id="full-map-place-labels" class="map-place-labels" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside class="panel" aria-label="Full geofence card">
+          <div class="panel-top">
+            <div class="panel-title-row">
+              <h2 id="full-panel-title">Austin</h2>
+              <p class="week-line" id="full-week-line">Week n/a</p>
+            </div>
+            <div class="rank-line" id="full-rank-line">
+              <span class="rank-ordinal" id="full-stat-rank">#12</span>
+              <span class="rank-explainer" id="full-rank-explainer">largest US city</span>
+              <button type="button" class="sat-info-btn" id="full-btn-rank-info" aria-expanded="false" aria-controls="full-rank-info-pop" aria-label="About the city rank">i</button>
+              <div class="sat-info-pop" id="full-rank-info-pop" hidden>
+                <p id="full-rank-info-text"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="big-stat sat-stat">
+            <div class="headline-row">
+              <div id="full-stat-pct-goal" class="headline-num">—</div>
+              <button type="button" class="sat-info-btn" id="full-btn-douma-info" aria-expanded="false" aria-controls="full-douma-info-pop" aria-label="About the Douma saturation model">i</button>
+              <span class="sat-kicker">market saturation</span>
+              <div class="sat-info-pop" id="full-douma-info-pop" hidden>
+                <p>1 robotaxi per ~250 people is saturation.</p>
+                <p class="source-line">Source: James Douma</p>
+              </div>
+              <div class="stage-line">
+                <span class="sat-stage-label" id="full-sat-stage"></span>
+                <button type="button" class="sat-info-btn" id="full-btn-sat-info" aria-expanded="false" aria-controls="full-sat-info-pop" aria-label="About adoption stages">i</button>
+                <a href="#growth-explainers" id="full-moore-link">Full Moore explainer →</a>
+                <div class="sat-info-pop" id="full-sat-info-pop" hidden>
+                  <p class="stage-nonoverlap">The stages don’t overlap: for a given product, each adopter (and each city) is in exactly one stage at a time.</p>
+                  <p class="source-line">Source: Geoffrey Moore, 1991</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sat-spark-wrap">
+            <div id="full-sat-spark" class="sat-spark" role="img" aria-label="Estimated adoption S-curve"></div>
+          </div>
+          <p class="goal-50" id="full-stat-50-line">50% of goal by Jul 2027 (est.)</p>
+          <div class="full-growth-line">
+            <span class="full-growth-label">Weekly growth</span>
+            <span id="full-stat-growth" class="full-growth-num">—</span>
+          </div>
+
+          <div class="panel-metrics">
+            <div class="metric"><span id="full-stat-robotaxis">—</span> robotaxis</div>
+            <div class="metric metric-muted">VMT <span id="full-stat-vmt">—</span></div>
+            <div class="metric metric-per100k">
+              <span class="per100k-label">per 100k</span>
+              <span id="full-stat-per100k-current" class="per100k-num">—</span>
+              <span id="full-stat-per100k-den" class="per100k-den"> / 400</span>
+              <button type="button" class="sat-info-btn" id="full-btn-per100k-info" aria-expanded="false" aria-controls="full-per100k-info-pop" aria-label="About robotaxis per 100,000 residents">i</button>
+              <div class="sat-info-pop" id="full-per100k-info-pop" hidden>
+                <p id="full-per100k-info-text"></p>
+                <p class="source-line">Source: James Douma</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="other-fleets">
+            <div class="stat-head">
+              <dt>Other robotaxi fleets</dt>
+              <button type="button" class="sat-info-btn" id="full-btn-other-info" aria-expanded="false" aria-controls="full-other-info-pop" aria-label="About other robotaxi fleets">i</button>
+              <div class="sat-info-pop" id="full-other-info-pop" hidden>
+                <p id="full-other-info-text">No published per-metro count for Waymo, Zoox, or other operators in this geofence.</p>
+              </div>
+            </div>
+            <div id="full-stat-other" class="other-fleets-value">n/a</div>
+          </div>
+
+          <div class="city-ranking">
+            <h3>City ranking</h3>
+            <ul class="city-rank-list" id="full-city-ranks"></ul>
+          </div>
+
+          <div class="fence-measures">
+            <div class="metric"><span class="measure-label">Area</span> <span id="full-stat-area">—</span></div>
+            <div class="metric"><span class="measure-label">Road miles</span> <span id="full-stat-roads">—</span></div>
+          </div>
+
+          <div class="panel-links">
+            <a href="#history-table" id="full-hist-link">Historical counts →</a>
+          </div>
+        </aside>
+      </div>
+    </section>
 
     <section class="city-tiles-section" id="city-tiles-section" aria-label="All geofences (market saturation)">
       <h3>All geofences (market saturation)</h3>

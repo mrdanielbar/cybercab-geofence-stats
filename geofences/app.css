@@ -995,3 +995,78 @@ footer.fine {
 .goal-50.na { color: var(--dim); }
 
 svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+
+.other-fleets { margin: 8px 0 10px; position: relative; }
+.other-fleets .stat-head dt { color: var(--muted); font-size: 0.85rem; }
+.other-fleets-value {
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin-top: 2px;
+}
+.other-fleets-value.na { color: var(--dim); font-weight: 550; }
+
+body.full-card-open .wrap > :not(header.top):not(#full-card-view) { display: none; }
+.full-card-view { margin: 4px 0 24px; }
+.full-back {
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 14px;
+  margin: 0 0 14px;
+  cursor: pointer;
+}
+.full-back:hover, .full-back:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.full-stage { margin: 0; }
+.full-card-view .stage-line a {
+  color: var(--muted);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.full-card-view .stage-line a:hover { color: var(--ink); }
+.full-growth-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.full-growth-label { color: var(--muted); font-size: 0.85rem; }
+.full-growth-num { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.03em; }
+.full-growth-num.na { color: var(--dim); font-weight: 550; }
+.city-ranking { margin: 14px 0 0; }
+.city-ranking h3 {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.city-rank-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.95rem;
+}
+.city-rank-list li { color: var(--ink); }
+.fence-measures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 14px 0 0;
+  font-size: 0.95rem;
+}
+.fence-measures .measure-label { color: var(--muted); margin-right: 4px; }
+@media (max-width: 800px) {
+  .full-stage { grid-template-columns: 1fr; }
+}

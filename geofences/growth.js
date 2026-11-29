@@ -994,6 +994,11 @@ function applyToPanel(city) {
     el50line.textContent = goalText;
     el50line.className = "goal-50" + (c.N0 != null && d50 ? "" : " na");
   }
+  const el50full = document.getElementById("full-stat-50-line");
+  if (el50full) {
+    el50full.textContent = goalText;
+    el50full.className = "goal-50" + (c.N0 != null && d50 ? "" : " na");
+  }
   const el50 = document.getElementById("stat-50-date");
   if (el50) {
     el50.textContent = goalText;
@@ -1007,21 +1012,28 @@ function applyToPanel(city) {
   };
   setDetail("detail-50", d50 ? `${fmtMonthYear(d50)} (est.)` : "n/a", !d50);
   setDetail("detail-90", d90 ? `${fmtMonthYear(d90)} (est.)` : "n/a", !d90);
-  const weekEl = document.getElementById("week-line");
-  if (weekEl) {
+  const weekBits = (() => {
     const d0 = firstSighting(c);
     const days = d0 ? (T0 - d0) / 86400000 : null;
     const wk = days == null || days < 0 || !Number.isFinite(days) ? null : Math.floor(days / 7) + 1;
-    if (wk == null) {
+    return wk;
+  })();
+  for (const id of ["week-line", "full-week-line"]) {
+    const weekEl = document.getElementById(id);
+    if (!weekEl) continue;
+    if (weekBits == null) {
       weekEl.textContent = "Week n/a";
       weekEl.className = "week-line na";
     } else {
-      weekEl.textContent = `Week ${wk}`;
+      weekEl.textContent = `Week ${weekBits}`;
       weekEl.className = "week-line";
     }
   }
-  const taxiEl = document.getElementById("stat-robotaxis");
-  if (taxiEl) taxiEl.textContent = c.N0 == null ? "n/a" : comma(c.N0);
+  const taxiText = c.N0 == null ? "n/a" : comma(c.N0);
+  for (const id of ["stat-robotaxis", "full-stat-robotaxis"]) {
+    const taxiEl = document.getElementById(id);
+    if (taxiEl) taxiEl.textContent = taxiText;
+  }
   const meas = measuredWeekly(c);
   const growDd = document.getElementById("stat-growth");
   if (growDd) {
@@ -1031,6 +1043,16 @@ function applyToPanel(city) {
     } else {
       growDd.className = "headline-num";
       growDd.textContent = fmtRate(meas.weekly);
+    }
+  }
+  const growFull = document.getElementById("full-stat-growth");
+  if (growFull) {
+    if (!meas) {
+      growFull.className = "full-growth-num na";
+      growFull.textContent = "n/a";
+    } else {
+      growFull.className = "full-growth-num";
+      growFull.textContent = fmtRate(meas.weekly);
     }
   }
   const growInfo = document.getElementById("growth-info-text");

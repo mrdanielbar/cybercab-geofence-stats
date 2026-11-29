@@ -1,0 +1,308 @@
+{
+  "as_of": "2026-11-29",
+  "cities": {
+    "austin": {
+      "area_sq_mi": 263.816623,
+      "road_mi": 2906.233758,
+      "ranks": [
+        {
+          "name": "Austin",
+          "rank": 12
+        },
+        {
+          "name": "Pflugerville",
+          "rank": 573
+        },
+        {
+          "name": "Manor",
+          "rank": 1728
+        }
+      ],
+      "other_fleets": null
+    },
+    "dallas": {
+      "area_sq_mi": 150.31348939401406,
+      "road_mi": 2534.036850041606,
+      "ranks": [
+        {
+          "name": "Dallas",
+          "rank": 9
+        },
+        {
+          "name": "Irving",
+          "rank": 91
+        },
+        {
+          "name": "Carrollton",
+          "rank": 218
+        },
+        {
+          "name": "Richardson",
+          "rank": 260
+        },
+        {
+          "name": "Farmers Branch",
+          "rank": 1091
+        },
+        {
+          "name": "University Park",
+          "rank": 1596
+        }
+      ],
+      "other_fleets": null
+    },
+    "tampa": {
+      "area_sq_mi": 23.53012288464437,
+      "road_mi": 503.2813037402801,
+      "ranks": [
+        {
+          "name": "Tampa",
+          "rank": 49
+        }
+      ],
+      "other_fleets": null
+    },
+    "orlando": {
+      "area_sq_mi": 26.09942099894176,
+      "road_mi": 195.917572974476,
+      "ranks": [
+        {
+          "name": "Orlando",
+          "rank": 58
+        }
+      ],
+      "other_fleets": null
+    },
+    "houston": {
+      "area_sq_mi": 257.041521588621,
+      "road_mi": 4118.602732604146,
+      "ranks": [
+        {
+          "name": "Houston",
+          "rank": 4
+        }
+      ],
+      "other_fleets": null
+    },
+    "fort-worth": {
+      "area_sq_mi": 144.8133957397776,
+      "road_mi": 2324.142475169477,
+      "ranks": [
+        {
+          "name": "Fort Worth",
+          "rank": 10
+        },
+        {
+          "name": "North Richland Hills",
+          "rank": 553
+        },
+        {
+          "name": "Haltom City",
+          "rank": 912
+        },
+        {
+          "name": "Saginaw",
+          "rank": 1507
+        },
+        {
+          "name": "Benbrook",
+          "rank": 1655
+        },
+        {
+          "name": "Watauga",
+          "rank": 1733
+        }
+      ],
+      "other_fleets": null
+    },
+    "san-antonio": {
+      "area_sq_mi": 274.4054987050835,
+      "road_mi": 4115.897468367746,
+      "ranks": [
+        {
+          "name": "San Antonio",
+          "rank": 7
+        }
+      ],
+      "other_fleets": null
+    },
+    "miami": {
+      "area_sq_mi": 59.13086679696856,
+      "road_mi": 1104.951417968275,
+      "ranks": [
+        {
+          "name": "Miami",
+          "rank": 41
+        },
+        {
+          "name": "Hialeah",
+          "rank": 102
+        },
+        {
+          "name": "Doral",
+          "rank": 455
+        },
+        {
+          "name": "Coral Gables",
+          "rank": 832
+        },
+        {
+          "name": "Sweetwater",
+          "rank": 1877
+        }
+      ],
+      "other_fleets": null
+    },
+    "bay-area": {
+      "area_sq_mi": 1095.9384406966624,
+      "road_mi": 9989.63374279922,
+      "ranks": [
+        {
+          "name": "San Jose",
+          "rank": 13
+        },
+        {
+          "name": "San Francisco",
+          "rank": 17
+        },
+        {
+          "name": "Oakland",
+          "rank": 45
+        },
+        {
+          "name": "Fremont",
+          "rank": 106
+        },
+        {
+          "name": "Hayward",
+          "rank": 172
+        },
+        {
+          "name": "Sunnyvale",
+          "rank": 175
+        },
+        {
+          "name": "Santa Clara",
+          "rank": 220
+        },
+        {
+          "name": "Berkeley",
+          "rank": 250
+        },
+        {
+          "name": "Richmond",
+          "rank": 271
+        },
+        {
+          "name": "San Mateo",
+          "rank": 324
+        },
+        {
+          "name": "Daly City",
+          "rank": 337
+        },
+        {
+          "name": "Mountain View",
+          "rank": 429
+        },
+        {
+          "name": "San Leandro",
+          "rank": 430
+        },
+        {
+          "name": "Redwood City",
+          "rank": 451
+        },
+        {
+          "name": "Milpitas",
+          "rank": 477
+        },
+        {
+          "name": "Alameda",
+          "rank": 498
+        },
+        {
+          "name": "Palo Alto",
+          "rank": 578
+        },
+        {
+          "name": "Union City",
+          "rank": 609
+        },
+        {
+          "name": "South San Francisco",
+          "rank": 615
+        },
+        {
+          "name": "Cupertino",
+          "rank": 705
+        },
+        {
+          "name": "Newark",
+          "rank": 863
+        },
+        {
+          "name": "Campbell",
+          "rank": 977
+        },
+        {
+          "name": "San Bruno",
+          "rank": 982
+        },
+        {
+          "name": "Pacifica",
+          "rank": 1129
+        },
+        {
+          "name": "Menlo Park",
+          "rank": 1262
+        },
+        {
+          "name": "Los Gatos",
+          "rank": 1268
+        },
+        {
+          "name": "Foster City",
+          "rank": 1278
+        },
+        {
+          "name": "Burlingame",
+          "rank": 1294
+        },
+        {
+          "name": "Los Altos",
+          "rank": 1334
+        },
+        {
+          "name": "Saratoga",
+          "rank": 1349
+        },
+        {
+          "name": "San Carlos",
+          "rank": 1386
+        },
+        {
+          "name": "East Palo Alto",
+          "rank": 1400
+        },
+        {
+          "name": "Belmont",
+          "rank": 1407
+        },
+        {
+          "name": "El Cerrito",
+          "rank": 1548
+        },
+        {
+          "name": "Millbrae",
+          "rank": 1738
+        },
+        {
+          "name": "Albany",
+          "rank": 1959
+        }
+      ],
+      "other_fleets": null
+    }
+  }
+}
