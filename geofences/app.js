@@ -1677,9 +1677,34 @@ function syncCompactMapHeight() {
   const panel = stage && stage.querySelector(":scope > .panel");
   if (!pane) return;
   pane.style.height = "";
+  const inner = stage.querySelector(".card-map-inner");
+  if (inner && (!panel || window.innerWidth <= 800)) {
+    inner.style.width = "";
+    inner.style.height = "";
+  }
   if (!panel || window.innerWidth <= 800) return;
   const h = panel.getBoundingClientRect().height;
   if (h > 0) pane.style.height = `${Math.round(h)}px`;
+  sizeCompactMapInner();
+}
+
+function sizeCompactMapInner() {
+  const stage = document.getElementById("compact-card");
+  if (!stage || window.innerWidth <= 800) return;
+  const inner = stage.querySelector(".card-map-inner");
+  const host = inner && (inner.parentElement);
+  if (!inner || !host) return;
+  const pw = host.clientWidth;
+  const ph = host.clientHeight;
+  if (pw <= 0 || ph <= 0) return;
+  const cs = getComputedStyle(inner);
+  const mapW = Number(cs.getPropertyValue("--map-w")) || 1272;
+  const mapH = Number(cs.getPropertyValue("--map-h")) || 1058;
+  const aspect = mapW / mapH;
+  let w = pw, h = pw / aspect;
+  if (h > ph) { h = ph; w = ph * aspect; }
+  inner.style.width = `${Math.round(w)}px`;
+  inner.style.height = `${Math.round(h)}px`;
 }
 
 function bindCompactMapHeight() {

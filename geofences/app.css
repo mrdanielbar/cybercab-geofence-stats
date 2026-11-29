@@ -2028,7 +2028,10 @@ html[data-theme="light"] .map-expand-btn {
     justify-content: center;
   }
   .stage:not(.full-stage) .card-map-inner {
-    width: auto;
+    /* Contain in the grown crop: full width when the pane is taller than
+       the fence aspect, shrink both axes when it is shorter. Do not use
+       width:auto+height:auto — that collapses the frame to 0. */
+    width: 100%;
     height: auto;
     max-width: 100%;
     max-height: 100%;
