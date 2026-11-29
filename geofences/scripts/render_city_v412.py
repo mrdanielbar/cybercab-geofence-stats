@@ -416,6 +416,10 @@ def scalebar_under_map(ax, ext, miles, lat, map_left, map_right, y0, m_per_px, c
         x0, x1 = map_left + pad, map_left + pad + L
     if x1 > map_right - pad:
         x1, x0 = map_right - pad, map_right - pad - L
+    # Snap to pixel centers so the bar is not 1–2 px off the visual mid-line (#37).
+    def _snap(x):
+        return map_left + round((x - map_left) / m_per_px) * m_per_px
+    x0, x1, y0 = _snap(x0), _snap(x1), _snap(y0)
     ax.plot([x0, x1], [y0, y0], color=color, lw=SCALE_BAR_LW, zorder=14, solid_capstyle="butt")
     ax.text(
         (x0 + x1) / 2.0, y0 + 5 * m_per_px, f"{miles} mi",
@@ -972,7 +976,7 @@ def draw_card(fig, rect, row):
     ax.text(mid, y_area - 0.070, f"{row.road_mi_hpms:,.0f} mi", fontsize=11, color="#c0c0c0", va="top", ha="left")
 
 
-def _write_map_view(slug, ext, info=None):
+def _write_map_view(slug, ext, info=None, crop=None):
     """Merge this city's map-axes extent into geofences/data/map_view.json."""
     path = ROOT / "geofences" / "data" / "map_view.json"
     data = {}
@@ -1000,12 +1004,17 @@ def _write_map_view(slug, ext, info=None):
             continue
         seen.add(key)
         labels.append({"name": name, "lon": float(rec_lab["lon"]), "lat": float(rec_lab["lat"])})
+    if slug == "bay-area":
+        want = [n.lower() for n in (PLACE_LABEL_PRIORITY.get(slug) or [])]
+        labels = sorted(labels, key=lambda r: want.index(r["name"].lower()) if r["name"].lower() in want else 99)[:4]
     rec["labels"] = labels
+    if crop:
+        rec.update(crop)
     data[slug] = rec
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n")
 
-def pack_map_extent(fb, lat, px_w, px_h, label_above_px):
+def pack_map_extent(fb, lat, px_w, px_h, label_above_px, quiet=False):
     """Largest uncropped fence that fits, at least 61% of map width when
     height allows, with a 279 mi coil stretched to the map content height
     (fewer, taller runs). Never crops the fence; keeps padding."""
@@ -1136,12 +1145,13 @@ def pack_map_extent(fb, lat, px_w, px_h, label_above_px):
         )
     else:
         why = "ok, fence uses max uncropped size (>=61% width)"
-    print(
-        f"pack {SLUG}: fence {frac * 100:.1f}% of map width (min 61%), "
-        f"mpp={best['mpp']:.4f}, coil {best['n']} legs, "
-        f"left_pad_mi={best['left_mi']}, pitch_floor={best['pitch_px']}px, {why}",
-        flush=True,
-    )
+    if not quiet:
+        print(
+            f"pack {SLUG}: fence {frac * 100:.1f}% of map width (min 61%), "
+            f"mpp={best['mpp']:.4f}, coil {best['n']} legs, "
+            f"left_pad_mi={best['left_mi']}, pitch_floor={best['pitch_px']}px, {why}",
+            flush=True,
+        )
     return best["mpp"], best["ext"]
 
 
@@ -1159,12 +1169,41 @@ def render():
     segs = segs.to_crs(3857)
 
     # v4.13 canvas: no color-bar legend; the lower band is used by the map and the footer.
-    # Card map is 16:9 (1880×1058). Keep the previous 1058 px height so
-    # tall fences still get vertical room; the extra width is for the
-    # fence (≥61%) and the full-height coil.
-    MAP_PX_W, MAP_PX_H = 1880, 1058
+    # Default card map is 16:9 (1880×1058). For tall fences that cannot
+    # reach 61% width uncropped in that frame, narrow the map toward 1:1
+    # so the same uncropped fence fills a larger share of the width.
+    MAP_PX_W_MAX, MAP_PX_H = 1880, 1058
+    MAP_PX_W_MIN = MAP_PX_H  # do not go taller than square
     PAD_PX, CARD_PX, GUTTER_PX = 24, 414, 24
-    FIG_PX_W = PAD_PX + CARD_PX + GUTTER_PX + MAP_PX_W + PAD_PX  # 2366
+    # Pre-pack at 16:9 to size the frame, then build the figure once.
+    cab_h_px = CAB_WIDTH_PX * (cutout.shape[0] / cutout.shape[1])
+    LABEL_ABOVE_PX = CAB_CLEAR_PX + cab_h_px + CAB_CLEAR_PX + 8
+    fb0 = tuple(fence.total_bounds)
+    lat0 = fence.to_crs(4326).geometry.iloc[0].centroid.y
+    mpp16, ext16 = pack_map_extent(fb0, lat0, MAP_PX_W_MAX, MAP_PX_H, LABEL_ABOVE_PX, quiet=True)
+    frac16 = (fb0[2] - fb0[0]) / (ext16[2] - ext16[0])
+    MAP_PX_W = MAP_PX_W_MAX
+    if frac16 + 1e-6 < FENCE_MIN_WIDTH_FRAC:
+        fw_px = (fb0[2] - fb0[0]) / mpp16
+        trial_w = int(round(max(MAP_PX_W_MIN, min(MAP_PX_W_MAX, fw_px / FENCE_MIN_WIDTH_FRAC))))
+        if trial_w < MAP_PX_W_MAX:
+            mpp_t, ext_t = pack_map_extent(fb0, lat0, trial_w, MAP_PX_H, LABEL_ABOVE_PX, quiet=True)
+            frac_t = (fb0[2] - fb0[0]) / (ext_t[2] - ext_t[0])
+            if frac_t > frac16 + 0.002:
+                MAP_PX_W = trial_w
+                print(
+                    f"aspect {SLUG}: 16:9 fence was {frac16 * 100:.1f}%; "
+                    f"narrowing map to {MAP_PX_W}×{MAP_PX_H} (aspect {MAP_PX_W / MAP_PX_H:.3f}) "
+                    f"gives {frac_t * 100:.1f}% without cropping",
+                    flush=True,
+                )
+            else:
+                print(
+                    f"aspect {SLUG}: trial {trial_w}×{MAP_PX_H} was {frac_t * 100:.1f}%, "
+                    f"not better than 16:9 {frac16 * 100:.1f}%; keeping 16:9",
+                    flush=True,
+                )
+    FIG_PX_W = PAD_PX + CARD_PX + GUTTER_PX + MAP_PX_W + PAD_PX
     FIG_PX_H = 1300
     fig_w, fig_h = FIG_PX_W / 100.0, FIG_PX_H / 100.0
     fig = plt.figure(figsize=(fig_w, fig_h), dpi=100, facecolor="#111111")
@@ -1181,10 +1220,8 @@ def render():
 
     ax = fig.add_axes([map_x, CONTENT_Y, MAP_W, CONTENT_H], facecolor="#111111")
     fig.canvas.draw()
-    fb = tuple(fence.total_bounds)
-    lat = fence.to_crs(4326).iloc[0].centroid.y
-    cab_h_px = CAB_WIDTH_PX * (cutout.shape[0] / cutout.shape[1])
-    LABEL_ABOVE_PX = CAB_CLEAR_PX + cab_h_px + CAB_CLEAR_PX + 8
+    fb = fb0
+    lat = lat0
     px_w0 = ax.get_position().width * fig.get_figwidth() * fig.dpi
     px_h0 = ax.get_position().height * fig.get_figheight() * fig.dpi
     mpp, ext = pack_map_extent(fb, lat, px_w0, px_h0, LABEL_ABOVE_PX)
@@ -1210,7 +1247,18 @@ def render():
         bar_keepout = _LS(list(zip(info["xs"], info["ys"]))).buffer(info["half"] + 8 * mpp)
     # Do not bake municipality names into the PNG; the page draws them in HTML
     # so they are not duplicated (#57). Record the map extent for placement.
-    _write_map_view(SLUG, ext, info)
+    map_x_px = PAD_PX + CARD_PX + GUTTER_PX
+    map_y_px = FIG_PX_H - 130 - MAP_PX_H  # 112 at the standard 1300-tall figure
+    _write_map_view(SLUG, ext, info, crop={
+        "map_w": int(round(MAP_PX_W)),
+        "map_h": int(round(MAP_PX_H)),
+        "fig_w": int(round(FIG_PX_W)),
+        "fig_h": int(round(FIG_PX_H)),
+        "map_x": int(round(map_x_px)),
+        "map_y": int(round(map_y_px)),
+        "aspect": round(MAP_PX_W / MAP_PX_H, 4),
+        "fence_frac": round(float((fb[2] - fb[0]) / (ext[2] - ext[0])), 4),
+    })
     # Scale bar in a clear band under the fence; ×N runs just under the serpentine.
     m_per_px_ann = (ext[2] - ext[0]) / px_w
     y_bar = ext[1] + BOTTOM_CLEAR_PX * m_per_px_ann

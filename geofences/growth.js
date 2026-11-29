@@ -1345,13 +1345,16 @@ function renderChart() {
   const host = expanded ? qs("#growth-chart-frame-plot") : qs("#growth-chart");
   const wrap = expanded ? qs("#growth-chart-frame") : qs(".growth-chart-wrap");
   if (!host) return;
-  const narrow = !expanded && window.innerWidth <= 800;
-  const expNarrow = expanded && window.innerWidth <= 800;
-  const compact = narrow || expNarrow;
-  const W = expanded ? (expNarrow ? 400 : 1400) : (narrow ? 400 : 1040);
-  const H = expanded ? (expNarrow ? 420 : 760) : (narrow ? 380 : 460);
-  const m = compact ? { l: 42, r: 64, t: 22, b: 86 } : { l: 58, r: 96, t: 22, b: 78 };
-  const tickFont = compact ? 12 : 11;
+  /* Size the viewBox from the painted CSS width so user-unit fonts stay
+     close to CSS pixels (a 1040-wide viewBox in a 360px column made ~4px type). */
+  const cssW = Math.round((host.getBoundingClientRect().width || host.clientWidth || 0));
+  const pageNarrow = window.innerWidth <= 800;
+  const narrow = pageNarrow || (cssW > 0 && cssW <= 560);
+  const compact = narrow;
+  const W = cssW > 0 ? Math.max(narrow ? 320 : 640, cssW) : (expanded ? (narrow ? 400 : 1400) : (narrow ? 400 : 1040));
+  const H = expanded ? (narrow ? Math.max(400, Math.round(W * 0.92)) : 760) : (narrow ? Math.max(360, Math.round(W * 0.88)) : 460);
+  const m = compact ? { l: 48, r: 70, t: 28, b: 92 } : { l: 58, r: 96, t: 22, b: 78 };
+  const tickFont = compact ? 14 : 11;
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const yAxis = m.t + ih;
   const axisLabelY = yAxis + 14;
@@ -1721,27 +1724,13 @@ function renderChart() {
   for (const lab of fiftyLabs) {
     const cr = lab.cr;
     const series = svg.querySelector(`.city-series[data-slug="${cr.slug}"]`) || svg;
-    // Dotted drop in the city's color down to the time axis, then through to the label.
+    /* Dotted 50% drop to the time axis only — no date pill under the axis. */
     add("line", {
-      x1: cr.x, y1: cr.y, x2: cr.x, y2: fiftyLabelTop,
+      x1: cr.x, y1: cr.y, x2: cr.x, y2: yAxis,
       stroke: cr.color, "stroke-width": "1.35", "stroke-dasharray": "3 3",
       "stroke-opacity": "0.95", "stroke-linecap": "round",
       class: "fifty-drop", "data-slug": cr.slug,
     }, series);
-    const t = add("text", {
-      x: lab.x, y: fiftyLabelTop + fs50,
-      fill: cr.color,
-      "font-size": fs50,
-      "font-weight": 700,
-      "text-anchor": "middle",
-      class: "fifty-axis-label",
-      "data-slug": cr.slug,
-      "paint-order": "stroke",
-      stroke: th.halo,
-      "stroke-width": 3,
-      "stroke-linejoin": "round",
-    }, series);
-    t.textContent = lab.text;
   }
   // Non-50% Moore drops already go to yAxis. Hide duplicate 50% drops from the generic loop
   // by not drawing those generic 50% drops — we drew them above to the label.
@@ -1803,14 +1792,21 @@ function renderChart() {
         "stroke-width": "1.35",
         "stroke-linecap": "round",
       }, tg);
-      const nearRight = xToday > m.l + iw - 48;
+      /* Label at the TOP of the today line so it cannot sit on the
+         bottom-left legend or a low-confidence flag at the bottom. */
+      const nearRight = xToday > m.l + iw - 56;
+      const nearLeft = xToday < m.l + 70;
       const tLab = add("text", {
         class: "today-label",
         x: String(nearRight ? xToday - 5 : xToday + 5),
-        y: String(m.t + ih - 8),
-        "font-size": "10",
+        y: String(m.t + 12),
+        "font-size": compact ? "13" : "10",
         "font-weight": "650",
-        "text-anchor": nearRight ? "end" : "start",
+        "text-anchor": nearRight || nearLeft ? (nearRight ? "end" : "start") : "start",
+        "paint-order": "stroke",
+        stroke: th.halo,
+        "stroke-width": "3.5",
+        "stroke-linejoin": "round",
       }, tg);
       tLab.textContent = "today";
       syncTodayMark(svg);
@@ -1819,14 +1815,14 @@ function renderChart() {
 
   // End-of-curve labels in the city's color; n/a cities get "(n/a)".
   endLabels.sort((a, b) => a.y - b.y);
-  const minEndGap = 13;
+  const minEndGap = compact ? 16 : 14;
   for (let i = 1; i < endLabels.length; i++) {
     if (endLabels[i].y - endLabels[i - 1].y < minEndGap) {
       endLabels[i].y = endLabels[i - 1].y + minEndGap;
     }
   }
-  const yTop = m.t + 11;
-  const yBot = m.t + ih - 4;
+  const yTop = m.t + 16; /* stay inside the plot; do not sit above the frame */
+  const yBot = m.t + ih - 8;
   if (endLabels.length) {
     const overflow = endLabels[endLabels.length - 1].y - yBot;
     if (overflow > 0) {
@@ -1840,13 +1836,31 @@ function renderChart() {
       lab.y = Math.min(yBot, Math.max(yTop, lab.y));
     }
   }
+  // Reserve the bottom-left legend box so end labels do not sit on it.
+  {
+    const nItems = model.selected.filter((slug) => {
+      const c = rec(slug);
+      return c && c.N0 != null && c.K;
+    }).length;
+    if (nItems) {
+      const rowH = compact ? 18 : 16, pad = 8;
+      const boxH = pad * 2 + nItems * rowH - 2;
+      const boxW = 130;
+      const lx1 = m.l + 6 + boxW;
+      const ly0 = m.t + ih - boxH - 6;
+      for (const lab of endLabels) {
+        if (lab.x - 40 > lx1) continue;
+        if (lab.y >= ly0 - 6) lab.y = Math.max(yTop, ly0 - 12);
+      }
+    }
+  }
   for (const lab of endLabels) {
     const text = lab.na ? `${lab.name} (n/a)` : lab.name;
     const x = Math.min(lab.x, m.l + iw) - 4;
     const t = add("text", {
       x, y: lab.y,
       fill: lab.color,
-      "font-size": 11,
+      "font-size": compact ? 13 : 11,
       "font-weight": 700,
       "text-anchor": "end",
       class: "city-end-label",
@@ -1859,7 +1873,8 @@ function renderChart() {
     t.textContent = text;
   }
 
-  // In-chart legend (#23), top-right inside the plot.
+  // In-chart legend: bottom-left, clear of right-side end labels and the
+  // today label (now at the top of the today line).
   {
     const items = [];
     for (const slug of model.selected) {
@@ -1869,10 +1884,10 @@ function renderChart() {
       items.push({ slug, name: na ? `${c.short_name} (n/a)` : c.short_name, color: cityColor(slug) });
     }
     if (items.length) {
-      const sw = 12, rowH = 16, pad = 8;
+      const sw = 12, rowH = compact ? 18 : 16, pad = 8;
       let maxChars = 0;
       for (const it of items) maxChars = Math.max(maxChars, it.name.length);
-      const boxW = pad * 2 + sw + 6 + maxChars * 6.4;
+      const boxW = pad * 2 + sw + 6 + maxChars * (compact ? 7.2 : 6.4);
       const boxH = pad * 2 + items.length * rowH - 2;
       const x = m.l + 6;
       const y = m.t + ih - boxH - 6;
@@ -2102,8 +2117,8 @@ async function initGrowth() {
   const section = qs("#growth");
   if (!section) return;
   const [cards, history] = await Promise.all([
-    fetch((window.withAssetVersion ? window.withAssetVersion("data/cards.json") : "data/cards.json?v=1.002")).then((r) => r.json()),
-    fetch((window.withAssetVersion ? window.withAssetVersion("data/city_history.json") : "data/city_history.json?v=1.002")).then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/cards.json") : "data/cards.json?v=1.003")).then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/city_history.json") : "data/city_history.json?v=1.003")).then((r) => r.json()),
   ]);
   mergeData(cards, history);
   model.ready = true;
@@ -2129,6 +2144,37 @@ window.addEventListener("themechange", () => {
     renderStageExplainer();
   }
 });
+
+(function observeChartSize() {
+  let lastW = 0, timer = 0;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      const host = (document.getElementById("growth-chart-frame-plot") && !document.getElementById("growth-chart-frame")?.hidden)
+        ? document.getElementById("growth-chart-frame-plot")
+        : document.getElementById("growth-chart");
+      const w = host ? Math.round(host.getBoundingClientRect().width) : 0;
+      if (w && Math.abs(w - lastW) >= 8 && model.ready) {
+        lastW = w;
+        renderChart();
+      } else if (w && !lastW) {
+        lastW = w;
+      }
+    }, 80);
+  };
+  window.addEventListener("resize", schedule);
+  if (typeof ResizeObserver === "function") {
+    const ro = new ResizeObserver(schedule);
+    const hook = () => {
+      const a = document.getElementById("growth-chart");
+      const b = document.getElementById("growth-chart-frame-plot");
+      if (a) ro.observe(a);
+      if (b) ro.observe(b);
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hook);
+    else hook();
+  }
+})();
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGrowth);
 else initGrowth();

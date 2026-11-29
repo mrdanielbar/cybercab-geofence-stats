@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tesla Robotaxi: Crossing the Chasm</title>
   <meta name="description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
-  <link rel="stylesheet" href="app.css?v=1.002">
-  <link rel="stylesheet" href="growth.css?v=1.002">
+  <link rel="stylesheet" href="app.css?v=1.003">
+  <link rel="stylesheet" href="growth.css?v=1.003">
   <script>
     (function () {
       var pref = "dark";
@@ -66,8 +66,8 @@
             <div class="card-map-inner">
               <img id="card-image" alt="Geofence map, road traffic of all vehicles (not Tesla miles)">
               <div id="map-place-labels" class="map-place-labels" aria-hidden="true"></div>
+              <button type="button" class="map-expand-btn" id="btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
             </div>
-            <button type="button" class="map-expand-btn" id="btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
             <button type="button" class="sat-info-btn map-info-btn" id="btn-map-info" aria-expanded="false" aria-controls="map-info-pop" aria-label="About the map heat">i</button>
             <div class="sat-info-pop" id="map-info-pop" hidden>
               <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
@@ -165,7 +165,6 @@
                 </div>
               </span>
             </div>
-            <ul class="taxi-history" id="stat-robotaxis-history"></ul>
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
                 <span class="per100k-label">Douma sat index</span>
@@ -213,8 +212,8 @@
               <div class="card-map-inner">
                 <img id="full-card-image" alt="Geofence map, road traffic of all vehicles (not Tesla miles)">
                 <div id="full-map-place-labels" class="map-place-labels" aria-hidden="true"></div>
+                <button type="button" class="map-expand-btn" id="full-btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
               </div>
-              <button type="button" class="map-expand-btn" id="full-btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
               <button type="button" class="sat-info-btn map-info-btn" id="full-btn-map-info" aria-expanded="false" aria-controls="full-map-info-pop" aria-label="About the map heat">i</button>
               <div class="sat-info-pop" id="full-map-info-pop" hidden>
                 <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
@@ -310,7 +309,6 @@
                 </div>
               </span>
             </div>
-            <ul class="taxi-history" id="full-stat-robotaxis-history"></ul>
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
                 <span class="per100k-label">Douma sat index</span>
@@ -333,10 +331,6 @@
               </span>
             </div>
           </div>
-          <div class="metric metric-density" id="full-density-row" hidden>
-            <span class="density-label">Density (est.)</span>
-            <span id="full-card-density" class="density-num">n/a</span>
-          </div>
           </div>
           <div class="card-sec card-sec-other">
           <div class="other-fleets" id="full-other-fleets">
@@ -355,7 +349,6 @@
               <summary>Geofence</summary>
               <div class="section-body">
                 <div class="fact-row"><span class="fact-label">Area</span> <span id="full-stat-area">—</span></div>
-                <div class="fact-row density-cap-note" id="full-density-fact" hidden><span class="fact-label">Density (est.)</span> <span id="full-stat-density">n/a</span></div>
                 <div class="fact-row"><span class="fact-label">Road miles</span> <span id="full-stat-roads">—</span></div>
               </div>
             </details>
@@ -444,9 +437,6 @@
             </details>
           </div>
 
-          <div class="panel-links">
-            <a href="#history-table" id="full-hist-link">Historical counts →</a>
-          </div>
         </aside>
       </div>
     </section>
@@ -569,7 +559,7 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.002"></script>
-  <script src="growth.js?v=1.002"></script>
+  <script src="app.js?v=1.003"></script>
+  <script src="growth.js?v=1.003"></script>
 </body>
 </html>

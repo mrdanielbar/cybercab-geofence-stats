@@ -1,6 +1,6 @@
 @font-face {
   font-family: Inter;
-  src: url("fonts/Inter-Variable.ttf?v=1.002") format("truetype");
+  src: url("fonts/Inter-Variable.ttf?v=1.003") format("truetype");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -345,10 +345,13 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 .stage {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.85fr);
+  /* Desktop: stats LEFT, map RIGHT. */
+  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.25fr);
   gap: 20px;
   align-items: stretch;
 }
+.stage > .panel { grid-column: 1; grid-row: 1; min-width: 0; }
+.stage > .card-pane { grid-column: 2; grid-row: 1; min-width: 0; }
 /* v4.12 canvas is 1800×1300; map axes sit at (462, 112) and are 1314×1058.
    Crop to the map + range line so the left-hand stats column is not shown
    beside the HTML panel (those figures live in the panel only). */
@@ -1648,17 +1651,6 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 #growth > .growth-sliders { margin: 0; }
 .trio-num.na { white-space: normal; line-height: 1.25; font-size: 1.15rem; }
 
-.metric-density {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  margin: 0 0 32px;
-  position: relative;
-}
-.density-label { color: var(--muted); font-size: 0.85rem; }
-.density-num { font-size: 1.15rem; font-weight: 650; letter-spacing: -0.02em; }
-.density-num.na { color: var(--dim); font-weight: 550; }
 .metric-vmt { padding-right: 8px; }
 .data-confidence-flag {
   margin: 8px 0 4px;
@@ -1682,30 +1674,35 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 
 
 @keyframes jump-outline-pulse {
-  0%, 72% {
+  0%, 45% {
     outline-color: var(--jump-color, var(--accent));
-    box-shadow: 0 0 0 7px color-mix(in srgb, var(--jump-color, var(--accent)) 55%, transparent);
+    box-shadow:
+      0 0 0 8px color-mix(in srgb, var(--jump-color, var(--accent)) 70%, transparent),
+      0 0 28px 6px color-mix(in srgb, var(--jump-color, var(--accent)) 45%, transparent);
+    background-color: color-mix(in srgb, var(--jump-color, var(--accent)) 24%, transparent);
   }
   100% {
     outline-color: transparent;
     box-shadow: 0 0 0 16px transparent;
+    background-color: transparent;
   }
 }
 .jump-highlight {
-  outline: 4px solid var(--jump-color, var(--accent));
-  outline-offset: 4px;
+  outline: 5px solid var(--jump-color, var(--accent));
+  outline-offset: 5px;
   border-radius: 10px;
-  animation: jump-outline-pulse 3s ease-out 1 both;
+  animation: jump-outline-pulse 2.2s ease-out 1 both;
 }
 tr.jump-highlight {
   outline-offset: 0;
   border-radius: 0;
-  background: color-mix(in srgb, var(--jump-color, var(--accent)) 18%, transparent);
+  background: color-mix(in srgb, var(--jump-color, var(--accent)) 32%, transparent);
 }
 
-/* Compact card on the main screen; expanded card is a Back view. */
-body.full-card-open .wrap > :not(header.top):not(#full-card-view) { display: none; }
-body.map-expand-open .wrap > :not(header.top):not(#map-expand-view) { display: none; }
+/* Compact card on the main screen; expanded card is a Back view.
+   Keep the legal footer visible under the card. */
+body.full-card-open .wrap > :not(header.top):not(#full-card-view):not(footer) { display: none; }
+body.map-expand-open .wrap > :not(header.top):not(#map-expand-view):not(footer) { display: none; }
 
 .expand-card-btn {
   font: inherit;
@@ -1726,24 +1723,30 @@ body.map-expand-open .wrap > :not(header.top):not(#map-expand-view) { display: n
 
 .map-expand-btn {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 7;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.3rem;
-  height: 2.3rem;
+  width: 2.4rem;
+  height: 2.4rem;
   padding: 0;
-  border: 1px solid var(--line);
-  background: rgba(12, 14, 17, 0.72);
-  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(12, 14, 17, 0.88);
+  color: #f3f4f6;
   border-radius: 8px;
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="light"] .map-expand-btn {
+  background: rgba(255, 255, 255, 0.92);
+  color: #14161a;
+  border-color: rgba(20, 22, 26, 0.25);
 }
 .map-expand-btn:hover, .map-expand-btn:focus-visible {
   border-color: var(--accent);
@@ -1786,8 +1789,8 @@ body.map-expand-open .wrap > :not(header.top):not(#map-expand-view) { display: n
 
 @media (max-width: 800px) {
   .stage:not(.full-stage) { grid-template-columns: 1fr; }
-  .stage:not(.full-stage) > .panel { grid-row: 1; }
-  .stage:not(.full-stage) > .card-pane { grid-row: 2; }
+  .stage:not(.full-stage) > .panel { grid-column: 1; grid-row: 1; }
+  .stage:not(.full-stage) > .card-pane { grid-column: 1; grid-row: 2; }
   .expand-card-btn, .map-expand-btn, .full-back { min-height: 44px; }
   .map-expand-btn { width: 44px; height: 44px; }
 }

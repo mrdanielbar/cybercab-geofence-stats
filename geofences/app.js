@@ -4,11 +4,11 @@
  * Card suffix lives in cards.json (`card_image_suffix`).
  *
  * APP_VERSION is the public footer label (vX.XXX). Bump it on every push.
- * 4653c6b / live was v1.001; this fix is v1.002.
+ * 469aa9f / live was v1.002; this fix is v1.003.
  */
 "use strict";
 
-const APP_VERSION = "v1.002";
+const APP_VERSION = "v1.003";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -769,7 +769,7 @@ function drawSCurve(host, city, opts) {
   const H = mini ? 108 : 196;
   const m = mini
     ? { l: 28, r: 6, t: 8, b: 14 }
-    : { l: 38, r: 10, t: 16, b: 58 };
+    : { l: 38, r: 10, t: 16, b: 22 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const tStart = new Date(2026, 5, 1);
   const tEnd = new Date(2033, 0, 1);
@@ -788,11 +788,30 @@ function drawSCurve(host, city, opts) {
 
   for (const b of STAGE_BANDS) {
     const y1 = yOf(b.to), y0 = yOf(b.from);
+    const bandH = Math.max(0.5, y0 - y1);
     const rect = svgEl("rect", {
-      x: m.l, y: y1, width: iw, height: Math.max(0.5, y0 - y1),
+      x: m.l, y: y1, width: iw, height: bandH,
       fill: b.color, "fill-opacity": 0.10,
     });
     svg.appendChild(rect);
+    if (!mini) {
+      const fs = bandH >= 22 ? 10 : (bandH >= 12 ? 8 : 7);
+      const lab = svgEl("text", {
+        x: m.l + iw / 2,
+        y: y1 + bandH / 2,
+        fill: b.color,
+        "font-size": fs,
+        "font-weight": 650,
+        "text-anchor": "middle",
+        "dominant-baseline": "middle",
+        "paint-order": "stroke",
+        stroke: themeColor("--bg-2", "#111"),
+        "stroke-width": 3,
+        "stroke-linejoin": "round",
+      });
+      lab.textContent = `${b.title} stage`;
+      svg.appendChild(lab);
+    }
   }
 
   for (const mk of SPARK_Y_MARKS) {
@@ -918,28 +937,9 @@ function drawSCurve(host, city, opts) {
       const accent = themeColor("--accent", "#ff2d2d");
       const mon = d50.toLocaleString("en-US", { month: "short" });
       const yy = String(d50.getFullYear()).slice(-2);
-      const pillText = `50% ${mon} ${yy} est`;
-      const fs = 8;
-      const probe = svgEl("text", {
-        x: 0, y: 0, "font-size": fs, "font-weight": 700, "text-anchor": "middle",
-        fill: "#fff", opacity: 0,
-      });
-      probe.textContent = pillText;
-      svg.appendChild(probe);
-      const tw = probe.getBBox().width;
-      svg.removeChild(probe);
-      const padX = 6, padY = 3;
-      const pw = tw + padX * 2;
-      const ph = fs + padY * 2;
-      let px = x50 - pw / 2;
-      const minX = m.l + 28;
-      const maxX = m.l + iw - 4;
-      if (px < minX) px = minX;
-      if (px + pw > maxX) px = maxX - pw;
-      const pillTop = axisLabelY + 6;
-      const pillY = pillTop + ph / 2;
+      /* Keep the 50% dot and drop line; no date pill under the x-axis. */
       svg.appendChild(svgEl("line", {
-        x1: x50, y1: y50, x2: x50, y2: pillTop,
+        x1: x50, y1: y50, x2: x50, y2: yAxis,
         stroke: accent,
         "stroke-width": 1.3,
         "stroke-dasharray": "3 3",
@@ -952,37 +952,6 @@ function drawSCurve(host, city, opts) {
         stroke: "#1a1010",
         "stroke-width": 1,
       }));
-      svg.appendChild(svgEl("rect", {
-        x: px, y: pillTop, width: pw, height: ph, rx: ph / 2, ry: ph / 2,
-        fill: accent,
-      }));
-      const pLab = svgEl("text", {
-        x: px + pw / 2, y: pillY + fs * 0.35,
-        fill: "#fff",
-        "font-size": fs,
-        "font-weight": 700,
-        "text-anchor": "middle",
-      });
-      pLab.textContent = pillText;
-      svg.appendChild(pLab);
-    }
-    if (!mini) {
-      const stNow = stageAtPct(nowShare * 100);
-      if (stNow) {
-        let ly = nowY;
-        if (nowShare >= 0.72) ly = Math.min(yOf(0.55), nowY + 18);
-        const lab = svgEl("text", {
-          x: m.l + iw - 4,
-          y: ly,
-          fill: stNow.color,
-          "font-size": 10,
-          "font-weight": 650,
-          "text-anchor": "end",
-          "dominant-baseline": "middle",
-        });
-        lab.textContent = `${stNow.title} stage`;
-        svg.appendChild(lab);
-      }
     }
   } else if (!mini) {
     const msg = svgEl("text", {
@@ -1524,7 +1493,7 @@ function setupExplainerLink() {
 
 
 
-const MAP_AXES = { w: 1314, h: 1058 };
+const MAP_AXES = { w: 1880, h: 1058 };
 const MAP_RANGE_MI = 279;
 const MAP_GAP_MI = 1.38;
 
@@ -1599,6 +1568,27 @@ function mapExtentForFence(geom, lat) {
   return e;
 }
 
+function applyCardCrop(city) {
+  const view = (state.mapView || {})[city && city.slug] || {};
+  const mapW = Number(view.map_w) || MAP_AXES.w;
+  const mapH = Number(view.map_h) || MAP_AXES.h;
+  const figW = Number(view.fig_w) || 2366;
+  const figH = Number(view.fig_h) || 1300;
+  const mapX = Number(view.map_x) || 462;
+  const mapY = view.map_y == null ? 112 : Number(view.map_y);
+  document.querySelectorAll(".card-crop, .card-map-inner").forEach((el) => {
+    el.style.setProperty("--fig-w", figW);
+    el.style.setProperty("--fig-h", figH);
+    el.style.setProperty("--map-x", mapX);
+    el.style.setProperty("--map-y", mapY);
+    el.style.setProperty("--map-w", mapW);
+    el.style.setProperty("--map-h", mapH);
+  });
+  document.querySelectorAll(".card-map-inner").forEach((el) => {
+    el.style.aspectRatio = `${mapW} / ${mapH}`;
+  });
+}
+
 function renderPlaceLabels(city, hostId) {
   const host = document.getElementById(hostId || "map-place-labels");
   if (!host) return;
@@ -1625,20 +1615,21 @@ function renderPlaceLabels(city, hostId) {
     for (const other of labels) {
       const dx = other.left - left;
       const dy = (other.top - top) * 1.4;
-      if (dx * dx + dy * dy < 36) return;
+      if (dx * dx + dy * dy < 64) return;
     }
     labels.push({ name, left, top });
   };
+  const PRIORITY = { "bay-area": ["San Francisco", "Oakland", "San Jose", "Palo Alto"] };
   const fromView = (view && view.labels) || (state.placeLabels || {})[city.slug] || [];
-  for (const rec of fromView) add(rec.name, rec.lon, rec.lat);
-  if (!fromView.length) {
+  const allow = PRIORITY[city.slug];
+  const recs = allow
+    ? allow.map((name) => fromView.find((r) => r.name === name)).filter(Boolean)
+    : fromView;
+  for (const rec of recs) add(rec.name, rec.lon, rec.lat);
+  if (!recs.length) {
     add(city.short_name || city.name, city.lon, city.lat);
-    for (const other of state.cities || []) {
-      if (other.slug === city.slug) continue;
-      add(other.short_name || other.name, other.lon, other.lat);
-    }
   }
-  for (const lab of labels) {
+  for (const lab of labels.slice(0, 4)) {
     const el = document.createElement("span");
     el.className = "map-place-label";
     el.textContent = lab.name;
@@ -1664,6 +1655,7 @@ function setCardText(id, text, className) {
 function renderCityCard(city) {
   if (!city) return;
   const alt = `${city.title} geofence map, road traffic of all vehicles (not Tesla miles)`;
+  applyCardCrop(city);
   for (const id of ["card-image", "full-card-image", "map-expand-image"]) {
     const img = document.getElementById(id);
     if (img) {
@@ -1937,9 +1929,11 @@ function fillAdjustedGoal(id, city) {
 }
 
 function syncDensityCapDisplay() {
-  const on = !!USE_ADJUSTED_GOAL;
-  document.querySelectorAll(".density-cap-note, #full-density-row, #full-density-fact").forEach((el) => {
-    el.hidden = !on;
+  /* Density (est.) card lines were removed in v1.003. Ranking still has
+     the Density (people/sq mi) column. Adjusted-goal display stays off
+     while USE_ADJUSTED_GOAL is false. */
+  document.querySelectorAll(".density-cap-note").forEach((el) => {
+    el.hidden = !USE_ADJUSTED_GOAL;
   });
 }
 
@@ -2022,41 +2016,10 @@ function pointSourceText(pt) {
 }
 
 window.fillRobotaxiHistoryLists = function fillRobotaxiHistoryLists(slug) {
-  const pts = historyPointsFor(slug).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  for (const id of ["stat-robotaxis-history", "full-stat-robotaxis-history"]) {
-    const host = document.getElementById(id);
-    if (!host) continue;
-    host.innerHTML = "";
-    if (!pts.length) {
-      const li = document.createElement("li");
-      li.className = "na";
-      li.textContent = "No published in-service count.";
-      host.appendChild(li);
-      continue;
-    }
-    for (const pt of pts) {
-      const li = document.createElement("li");
-      const count = `${fmtInt(pt.in_service)} robotaxis`;
-      const date = fmtCountDate(pt.date);
-      const src = pointSourceText(pt);
-      const note = (pt.note || "").trim();
-      li.innerHTML = "";
-      const strong = document.createElement("span");
-      strong.className = "taxi-hist-count";
-      strong.textContent = count;
-      li.appendChild(strong);
-      li.appendChild(document.createTextNode(` · ${date}`));
-      if (src) li.appendChild(document.createTextNode(` · ${src}`));
-      else {
-        const na = document.createElement("span");
-        na.className = "na";
-        na.textContent = " · n/a";
-        li.appendChild(na);
-      }
-      if (note) li.appendChild(document.createTextNode(` (${note})`));
-      host.appendChild(li);
-    }
-  }
+  /* History is not shown on the compact or expanded card main views.
+     Dated counts live only in the collapsed "Robotaxi counts" section
+     (#full-sec-counts / #full-count-history), filled by fillFullCardDetails. */
+  return slug;
 }
 
 function historyPointsFor(slug) {
@@ -2258,18 +2221,6 @@ function fillFullCardDetails(city) {
     }
     areaEl.classList.toggle("na", extra.area_sq_mi == null);
   }
-  const densTxt = (() => {
-    if (!USE_ADJUSTED_GOAL) return null;
-    const dens = extra.density_per_sq_mi;
-    if (dens == null || Number.isNaN(Number(dens))) return null;
-    return `${Math.round(Number(dens)).toLocaleString("en-US")} people/sq mi (est.)`;
-  })();
-  for (const id of ["full-stat-density", "full-card-density"]) {
-    const densEl = document.getElementById(id);
-    if (!densEl) continue;
-    densEl.textContent = densTxt || "n/a";
-    densEl.classList.toggle("na", !densTxt);
-  }
   syncDensityCapDisplay();
   const roadEl = document.getElementById("full-stat-roads");
   if (roadEl) {
@@ -2448,42 +2399,30 @@ function cityAccent(slug) {
   return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff2d2d";
 }
 
-const JUMP_HIGHLIGHT_MS = 3000;
+const JUMP_HIGHLIGHT_MS = 2200;
 
 function revealJumpTarget(target, opts) {
   if (!target) return;
   opts = opts || {};
-  if (target.tagName === "DETAILS") target.open = true;
-  const enclosing = target.closest && target.closest("details");
-  if (enclosing) enclosing.open = true;
+  /* Auto-expand any enclosing <details> so the target is actually visible. */
+  let node = target;
+  while (node && node !== document.body) {
+    if (node.tagName === "DETAILS") node.open = true;
+    node = node.parentElement;
+  }
   const color = opts.color || cityAccent(opts.slug || (window.state && state.selected));
   const pulse = (el) => {
     if (!el) return;
     el.style.setProperty("--jump-color", color);
-    let started = false;
-    const start = () => {
-      if (started) return;
-      started = true;
-      el.classList.remove("jump-highlight");
-      void el.offsetWidth;
-      el.classList.add("jump-highlight");
-      const done = () => el.classList.remove("jump-highlight");
-      el.addEventListener("animationend", done, { once: true });
-      window.setTimeout(done, JUMP_HIGHLIGHT_MS + 150);
-    };
-    const scrollEl = opts.scrollEl || target;
-    const before = scrollEl.getBoundingClientRect().top;
-    window.setTimeout(() => {
-      const moved = Math.abs(scrollEl.getBoundingClientRect().top - before) > 2;
-      if (!moved) start();
-      else {
-        const go = () => start();
-        window.addEventListener("scrollend", go, { once: true });
-        window.setTimeout(go, 1200);
-      }
-    }, 0);
+    el.classList.remove("jump-highlight");
+    void el.offsetWidth;
+    el.classList.add("jump-highlight");
+    const done = () => el.classList.remove("jump-highlight");
+    el.addEventListener("animationend", done, { once: true });
+    window.setTimeout(done, JUMP_HIGHLIGHT_MS + 150);
   };
   const scrollEl = opts.scrollEl || target;
+  /* Start the highlight immediately so a slow smooth-scroll cannot eat it. */
   pulse(target);
   (opts.also || []).forEach(pulse);
   scrollEl.scrollIntoView({ behavior: "smooth", block: opts.block || "start" });
@@ -2587,23 +2526,6 @@ function setupFullCard() {
   };
   wireMoore("full-moore-link");
   wireMoore("moore-link");
-  const hist = document.getElementById("full-hist-link");
-  if (hist) {
-    hist.addEventListener("click", (e) => {
-      e.preventDefault();
-      const el = document.getElementById("history-table");
-      if (!el) return;
-      el.open = true;
-      const slug = state.selected;
-      const rows = slug ? Array.from(el.querySelectorAll(`tr[data-slug="${slug}"]`)) : [];
-      revealJumpTarget(el, {
-        slug,
-        also: rows,
-        scrollEl: rows[0] || el,
-        block: rows[0] ? "center" : "start",
-      });
-    });
-  }
   [
     ["full-btn-rank-info", "full-rank-info-pop"],
     ["full-btn-week-info", "full-week-info-pop"],
