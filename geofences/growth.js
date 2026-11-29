@@ -674,6 +674,13 @@ function toggleCity(slug) {
   renderAll();
 }
 
+function fleetFiftyLineText() {
+  const d = fleetDateForFrac(0.5);
+  return d
+    ? `Overall counted fleet reaches 50% saturation in ${fmtMonthYear(d)} (est.)`
+    : `Overall counted fleet 50% saturation: n/a`;
+}
+
 function renderFleetLine() {
   const el = qs("#growth-fleet-50");
   if (!el) return;
@@ -1365,12 +1372,48 @@ function downloadChartPng() {
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement("canvas");
+      const title = "Adoption analysis & forecasts";
+      const fleetLine = fleetFiftyLineText();
+      const padX = Math.round(16 * scale);
+      const titleSize = Math.round(18 * scale);
+      const titleBand = Math.round(16 * scale) + titleSize + Math.round(12 * scale);
+      const footSize = Math.round(15 * scale);
+      const footLead = Math.round(footSize * 1.35);
+      const ctxProbe = document.createElement("canvas").getContext("2d");
+      ctxProbe.font = `650 ${footSize}px Inter, "Segoe UI", system-ui, sans-serif`;
+      const maxFoot = Math.round(W * scale) - padX * 2;
+      const footLines = [];
+      {
+        const words = fleetLine.split(" ");
+        let line = "";
+        for (const word of words) {
+          const trial = line ? `${line} ${word}` : word;
+          if (ctxProbe.measureText(trial).width <= maxFoot) line = trial;
+          else {
+            if (line) footLines.push(line);
+            line = word;
+          }
+        }
+        if (line) footLines.push(line);
+      }
+      const footBand = Math.round(14 * scale) + footLines.length * footLead + Math.round(14 * scale);
       canvas.width = Math.round(W * scale);
-      canvas.height = Math.round(H * scale);
+      canvas.height = Math.round(H * scale) + titleBand + footBand;
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = themeColor("--ink", "#f2f4f7");
+      ctx.font = `650 ${titleSize}px Inter, "Segoe UI", system-ui, sans-serif`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(title, padX, Math.round(16 * scale));
+      ctx.drawImage(img, 0, titleBand, Math.round(W * scale), Math.round(H * scale));
+      ctx.fillStyle = themeColor("--ink", "#f2f4f7");
+      ctx.font = `650 ${footSize}px Inter, "Segoe UI", system-ui, sans-serif`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      const footY0 = titleBand + Math.round(H * scale) + Math.round(14 * scale);
+      footLines.forEach((ln, i) => ctx.fillText(ln, padX, footY0 + i * footLead));
       URL.revokeObjectURL(url);
       canvas.toBlob((out) => {
         if (!out) return;

@@ -12,8 +12,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.015">
-  <link rel="stylesheet" href="growth.css?v=1.015">
+  <link rel="stylesheet" href="app.css?v=1.016">
+  <link rel="stylesheet" href="growth.css?v=1.016">
   <script>
     (function () {
       var pref = "dark";
@@ -123,10 +123,11 @@
                 <div class="sat-info-pop" id="douma-info-pop" hidden data-noconceal="1">
                   <p class="douma-pop-heading">Douma Sat index</p>
                   <ul class="douma-points">
-                    <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>)</li>
+                    <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
                     <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
                     <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
                     <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
                     <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
                   </ul>
                 </div></span>
@@ -186,17 +187,18 @@
                 <div class="sat-info-pop" id="per100k-info-pop" hidden data-noconceal="1">
                   <p class="douma-pop-heading">Douma Sat index</p>
                   <ul class="douma-points">
-                    <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>)</li>
+                    <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
                     <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
                     <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
                     <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
                     <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
                   </ul>
                 </div>
               </span>
             </div>
             <div class="metric metric-taxi-row">
-              <span class="taxi-count"><span id="stat-robotaxis">—</span> robotaxis <span id="stat-robotaxis-date" class="count-date"></span></span>
+              <span class="taxi-count"><span class="taxi-num"><span id="stat-robotaxis">—</span> robotaxis</span> <span id="stat-robotaxis-date" class="count-date"></span></span>
             </div>
           </div>
         </div>
@@ -287,10 +289,11 @@
                 <div class="sat-info-pop" id="full-douma-info-pop" hidden data-noconceal="1">
                 <p class="douma-pop-heading">Douma Sat index</p>
               <ul class="douma-points">
-                <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>)</li>
+                <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
                     <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
                     <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
                     <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
                     <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
               </ul>
                 </div></span>
@@ -350,10 +353,11 @@
                 <div class="sat-info-pop" id="full-per100k-info-pop" hidden data-noconceal="1">
                 <p class="douma-pop-heading">Douma Sat index</p>
               <ul class="douma-points">
-                <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>)</li>
+                <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
                     <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
                     <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
                     <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
                     <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
               </ul>
 
@@ -361,7 +365,7 @@
               </span>
             </div>
             <div class="metric metric-taxi-row">
-              <span class="taxi-count"><span id="full-stat-robotaxis">—</span> robotaxis <span id="full-stat-robotaxis-date" class="count-date"></span></span>
+              <span class="taxi-count"><span class="taxi-num"><span id="full-stat-robotaxis">—</span> robotaxis</span> <span id="full-stat-robotaxis-date" class="count-date"></span></span>
             </div>
           </div>
         </div>
@@ -560,11 +564,13 @@
       <div id="growth-chart-frame" class="growth-chart-frame" hidden>
         <div class="growth-chart-frame-bar">
           <button type="button" class="growth-chart-back" id="growth-chart-back">← Back</button>
-          <div id="growth-chart-frame-toggles" class="growth-chart-frame-toggles"></div>
           <div id="growth-chart-frame-camera" class="growth-chart-frame-camera"></div>
         </div>
         <div id="growth-chart-frame-picker" class="growth-chart-frame-picker"></div>
-        <div id="growth-chart-frame-plot" class="growth-chart-frame-plot"></div>
+        <div class="growth-chart-frame-body">
+          <div id="growth-chart-frame-plot" class="growth-chart-frame-plot"></div>
+          <div id="growth-chart-frame-toggles" class="growth-chart-frame-toggles"></div>
+        </div>
         <div id="growth-fleet-50-expanded" class="growth-fleet-50-slot"></div>
       </div>
       <div class="growth-sliders" id="growth-sliders"></div>
@@ -573,10 +579,11 @@
           <summary>Saturation goal</summary>
           <div class="section-body">
               <ul class="douma-points">
-                <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>)</li>
+                <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
                     <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
                     <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
                     <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
                     <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
               </ul>
           </div>
@@ -609,12 +616,12 @@
     </section>
 
     <footer class="fine">
-      Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>). Not affiliated with, sponsored or endorsed by James Douma. Very rough estimates.
+      Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>). Not affiliated with, sponsored or endorsed by James Douma. Very rough estimates.
       Sources: Robotaxi Tracker, retrieved 29 Nov 2026; EwoutH/robotaxi_stats (CC BY 4.0); OpenStreetMap contributors.
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.015"></script>
-  <script src="growth.js?v=1.015"></script>
+  <script src="app.js?v=1.016"></script>
+  <script src="growth.js?v=1.016"></script>
 </body>
 </html>

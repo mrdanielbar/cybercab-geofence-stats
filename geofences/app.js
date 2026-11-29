@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.015";
+const APP_VERSION = "v1.016";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -1248,6 +1248,12 @@ function clampInfoPopover(btn, pop) {
     showNoconcealPop(btn, pop);
     return;
   }
+  /* 390 compact stats: same in-flow placement as noconceal pops, so the
+     panel can grow. 1024/1280 keep the existing fixed pop near the button. */
+  if (window.innerWidth <= 800 && btn.closest("#compact-card") && btn.closest(".panel")) {
+    showNoconcealPop(btn, pop);
+    return;
+  }
   pop.style.position = "fixed";
   pop.style.right = "auto";
   pop.style.bottom = "auto";
@@ -1313,9 +1319,13 @@ function setupInfoButton(btnId, popId) {
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     pop.hidden = !open;
     if (open) {
-      requestAnimationFrame(() => clampInfoPopover(btn, pop));
+      requestAnimationFrame(() => {
+        clampInfoPopover(btn, pop);
+        syncCompactMapHeight();
+      });
     } else {
       clearInfoPopoverClamp(pop);
+      requestAnimationFrame(syncCompactMapHeight);
     }
   };
   item.sync = sync;
@@ -1697,6 +1707,37 @@ function mapExtentForFence(geom, lat) {
   return e;
 }
 
+
+function resetPanelBodyFlex(panel) {
+  if (!panel) return;
+  const body = panel.querySelector(":scope > .panel-body");
+  if (!body) return;
+  body.style.flex = "";
+  body.style.minHeight = "";
+  body.style.justifyContent = "";
+  body.querySelectorAll(":scope > .card-sec").forEach((sec) => {
+    sec.style.flex = "";
+    sec.style.minHeight = "";
+    sec.style.justifyContent = "";
+  });
+}
+
+function freezePanelBodyForPop(panel) {
+  if (!panel) return;
+  const body = panel.querySelector(":scope > .panel-body");
+  if (!body) return;
+  /* card-sec is flex:1 1 0 / min-height:0, so height:auto on the panel
+     collapses the stats to ~12px each and the 448 min-height still wins. */
+  body.style.flex = "0 0 auto";
+  body.style.minHeight = "auto";
+  body.style.justifyContent = "flex-start";
+  body.querySelectorAll(":scope > .card-sec").forEach((sec) => {
+    sec.style.flex = "0 0 auto";
+    sec.style.minHeight = "auto";
+    sec.style.justifyContent = "flex-start";
+  });
+}
+
 function clearCompactMapSizing(stage) {
   if (!stage) return;
   stage.style.width = "";
@@ -1713,7 +1754,12 @@ function clearCompactMapSizing(stage) {
   }
   if (host) host.classList.remove("map-contain-host");
   if (pane) pane.style.height = "";
-  if (panel) { panel.style.height = ""; panel.style.minHeight = ""; }
+  if (panel) {
+    panel.style.height = "";
+    panel.style.minHeight = "";
+    panel.style.overflow = "";
+    resetPanelBodyFlex(panel);
+  }
   for (const el of [crop, host, inner]) {
     if (!el) continue;
     el.style.width = "";
@@ -1829,12 +1875,23 @@ function sizeCompactMapInner() {
   const aspect = FRAME_INNER_ASPECT;
 
   if (!desktop) {
-    const popOpen = !!panel.querySelector(".sat-info-pop[data-noconceal]:not([hidden])");
+    /* Any open stats-panel (i) at 390: drop the 448px height lock so the
+       panel can grow around an in-flow popover. Restore the lock on close.
+       Desktop (1024/1280) is unchanged — pops still overlay the map pane. */
+    const popOpen = !!panel.querySelector(".sat-info-pop:not([hidden])");
+    const body = panel.querySelector(":scope > .panel-body");
     stage.style.width = "100%";
     if (popOpen) {
       panel.style.minHeight = `${COMPACT_LOCK.mobilePanelH}px`;
       panel.style.height = "auto";
+      panel.style.overflow = "visible";
+      freezePanelBodyForPop(panel);
+      void panel.offsetHeight;
+      const grown = Math.max(Math.round(panel.scrollHeight), COMPACT_LOCK.mobilePanelH);
+      panel.style.height = `${grown}px`;
     } else {
+      resetPanelBodyFlex(panel);
+      panel.style.overflow = "";
       panel.style.minHeight = "";
       panel.style.height = "auto";
       void panel.offsetHeight;
