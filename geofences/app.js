@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.009";
+const APP_VERSION = "v1.010";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -101,7 +101,7 @@ function cardSrc(city) {
   const suffix =
     CARD_VERSION_OVERRIDE ||
     (state.data && state.data.card_image_suffix) ||
-    "-geofence-v4.16.png";
+    "-geofence-v4.17.png";
   return `${city.card_stem}${suffix}`;
 }
 
@@ -1629,12 +1629,35 @@ function syncCompactMapHeight() {
 const COMPACT_LOCK = {
   desktopH: 590,
   mobilePanelH: 526,
-  mobileMapH: 278,
 };
-/* Thin uniform margin around the contained map. v4.16 PNGs are padded
-   to this frame's 4:3 aspect so every city fills the box with no
-   distortion and no extra letterbox. */
+/* Thin uniform margin around the contained map. Crop height follows the
+   PNG aspect at every width (including 1024) so the 12px pad is equal
+   on all four sides. Card outer size is locked to the tallest city. */
 const MAP_PAD = { top: 12, right: 12, bottom: 12, left: 12 };
+
+function mapAspectFor(slug) {
+  const view = mapViewFor(slug);
+  const mapW = Number(view && view.map_w) || 0;
+  const mapH = Number(view && view.map_h) || 0;
+  return (mapW > 0 && mapH > 0) ? (mapW / mapH) : (4 / 3);
+}
+
+function cropHeightForAspect(cropW, aspect) {
+  const pad = MAP_PAD;
+  const innerW = Math.max(40, cropW - pad.left - pad.right);
+  const innerH = innerW / Math.max(0.5, aspect);
+  return Math.round(innerH + pad.top + pad.bottom);
+}
+
+function maxCropHeightForWidth(cropW) {
+  const slugs = (state.cities || []).map((c) => c.slug).filter(Boolean);
+  const keys = slugs.length ? slugs : ["houston", "austin", "miami", "orlando", "dallas", "tampa", "fort-worth", "san-antonio", "bay-area"];
+  let maxH = 0;
+  for (const slug of keys) {
+    maxH = Math.max(maxH, cropHeightForAspect(cropW, mapAspectFor(slug)));
+  }
+  return Math.max(maxH, cropHeightForAspect(cropW, 1));
+}
 
 function fitContainedMap(inner, host, mapW, mapH, availW, availH) {
   const boxW = Math.max(40, availW);
@@ -1688,25 +1711,29 @@ function sizeCompactMapInner() {
   const desktop = window.innerWidth > 800;
   const pad = MAP_PAD;
 
+  const aspect = (mapW > 0 && mapH > 0) ? (mapW / mapH) : (4 / 3);
+
   if (!desktop) {
     stage.style.width = "100%";
     panel.style.height = "auto";
     void panel.offsetHeight;
     const naturalH = Math.round(panel.getBoundingClientRect().height);
     const panelH = Math.max(naturalH, COMPACT_LOCK.mobilePanelH);
-    const mapBoxH = COMPACT_LOCK.mobileMapH;
     panel.style.height = `${panelH}px`;
     crop.style.width = "100%";
+    const cropW = Math.round(crop.getBoundingClientRect().width) || Math.round(stage.getBoundingClientRect().width);
+    const mapBoxH = cropHeightForAspect(cropW, aspect);
     crop.style.height = `${mapBoxH}px`;
+    pane.style.minHeight = `${maxCropHeightForWidth(cropW)}px`;
     host.style.width = "100%";
     host.style.height = "100%";
     host.style.position = "relative";
     host.style.overflow = "hidden";
     host.style.padding = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
-    const availW = Math.max(40, crop.getBoundingClientRect().width - pad.left - pad.right);
+    const availW = Math.max(40, cropW - pad.left - pad.right);
     const availH = Math.max(40, mapBoxH - pad.top - pad.bottom);
     fitContainedMap(inner, host, mapW, mapH, availW, availH);
-    requestAnimationFrame(relayoutAllPlaceLabels);
+    requestAnimationFrame(() => { fitProdWeeksLine(); relayoutAllPlaceLabels(); });
     return;
   }
 
@@ -1723,10 +1750,13 @@ function sizeCompactMapInner() {
   panel.style.height = "auto";
   void panel.offsetHeight;
   const naturalH = Math.round(panel.getBoundingClientRect().height);
-  const cropH = Math.max(naturalH, COMPACT_LOCK.desktopH);
+  const panelH = Math.max(naturalH, COMPACT_LOCK.desktopH);
+  const cropH = cropHeightForAspect(cropW, aspect);
+  const lockMapH = maxCropHeightForWidth(cropW);
 
-  panel.style.height = `${cropH}px`;
+  panel.style.height = `${panelH}px`;
   pane.style.height = "auto";
+  pane.style.minHeight = `${lockMapH}px`;
   crop.style.width = `${cropW}px`;
   crop.style.height = `${cropH}px`;
   host.style.width = "100%";
@@ -1738,7 +1768,7 @@ function sizeCompactMapInner() {
   const availW = Math.max(40, cropW - pad.left - pad.right);
   const availH = Math.max(40, cropH - pad.top - pad.bottom);
   fitContainedMap(inner, host, mapW, mapH, availW, availH);
-  requestAnimationFrame(relayoutAllPlaceLabels);
+  requestAnimationFrame(() => { fitProdWeeksLine(); relayoutAllPlaceLabels(); });
 }
 
 function bindCompactMapHeight() {
@@ -1844,18 +1874,34 @@ function relayoutPlaceLabels(host) {
       y: r.top - hr.top,
     };
   });
+  const obstacles = [];
+  const frame = host.parentElement;
+  if (frame) {
+    frame.querySelectorAll(".map-expand-btn, .map-info-btn-inframe, .map-info-btn").forEach((btn) => {
+      const r = btn.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      obstacles.push({
+        x: r.left - hr.left,
+        y: r.top - hr.top,
+        w: r.width,
+        h: r.height,
+      });
+    });
+  }
   const pad = 2;
   const inside = (x, y, w, h) => x >= 2 && y >= 2 && x + w <= hr.width - 2 && y + h <= hr.height - 2;
-  const hits = (it, i) => items.slice(0, i).some((o) => boxesOverlap(
-    { left: it.x, right: it.x + it.w, top: it.y, bottom: it.y + it.h },
+  const boxOf = (it) => ({ left: it.x, right: it.x + it.w, top: it.y, bottom: it.y + it.h });
+  const hitsObstacle = (it) => obstacles.some((o) => boxesOverlap(
+    boxOf(it),
     { left: o.x, right: o.x + o.w, top: o.y, bottom: o.y + o.h },
     pad
   ));
+  const hits = (it, i) => items.some((o, j) => j !== i && boxesOverlap(boxOf(it), boxOf(o), pad)) || hitsObstacle(it);
   const tries = [];
   for (const d of [8, 12, 16, 22, 28, 36, 46, 58]) {
     tries.push([0, d], [0, -d], [d, 0], [-d, 0], [d, d], [d, -d], [-d, d], [-d, -d]);
   }
-  for (let i = 1; i < items.length; i++) {
+  for (let i = 0; i < items.length; i++) {
     const it = items[i];
     if (!hits(it, i)) continue;
     const ox = it.x, oy = it.y;
@@ -2196,10 +2242,16 @@ function setGoal50Line(el, dateLabel, naReason, lowConf) {
   const ok = !!dateLabel;
   el.className = "goal-50" + (ok ? "" : " na");
   el.textContent = "";
+  el.removeAttribute("title");
+  const note = document.createElement("span");
+  note.className = "goal-50-note";
   if (!ok) {
     /* Bay Area and other true n/a cases stay n/a; do not invent a date. */
-    el.textContent = "50% adoption: n/a";
-    if (naReason) el.title = naReason;
+    el.append("50% adoption: n/a");
+    if (naReason) {
+      note.textContent = naReason;
+      el.appendChild(note);
+    }
     return;
   }
   el.append("50% adoption: ");
@@ -2208,7 +2260,8 @@ function setGoal50Line(el, dateLabel, naReason, lowConf) {
   span.textContent = `${dateLabel} (est.)`;
   el.appendChild(span);
   if (lowConf) {
-    el.title = (window.LOW_SAMPLE_FLAG || "low confidence (<5 weeks of data)");
+    note.textContent = window.LOW_SAMPLE_FLAG || "low confidence (<5 weeks of data)";
+    el.appendChild(note);
   }
 }
 
@@ -2293,6 +2346,25 @@ function setProdWeeksLine(el, city) {
   const units = el.querySelector(".prod-weeks-units");
   if (num) num.textContent = n == null ? "n/a" : String(n);
   if (units) units.hidden = false;
+  requestAnimationFrame(fitProdWeeksLine);
+}
+
+function fitProdWeeksLine() {
+  /* At 1280 the weeks line must stay on one row (2-line cap with the 50%
+     date). Shrink only as far as needed; narrower widths wrap at 11.52px. */
+  const tight = window.matchMedia("(min-width: 1280px)").matches;
+  document.querySelectorAll(".stage:not(.full-stage) .prod-weeks").forEach((el) => {
+    el.style.fontSize = "";
+    if (!tight) return;
+    let size = 0.72;
+    el.style.fontSize = `${size}rem`;
+    for (let i = 0; i < 16; i++) {
+      if (el.scrollWidth <= el.clientWidth + 1) break;
+      size = Math.round((size - 0.01) * 100) / 100;
+      if (size < 0.62) break;
+      el.style.fontSize = `${size}rem`;
+    }
+  });
 }
 
 window.setProdWeeksLine = setProdWeeksLine;

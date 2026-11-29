@@ -510,6 +510,26 @@ function dateForFrac(city, frac) {
   return addYears(T0, t);
 }
 
+function dateForWeekly(city, weekly, frac) {
+  /* Project a city at an explicit weekly rate, ignoring appliedWeekly. */
+  if (!city || weekly == null || city.N0 == null || !city.K) return null;
+  const r = rFromWeekly(weekly, city.N0, city.K);
+  const t = timeToN(frac * city.K, city.N0, city.K, r);
+  if (!Number.isFinite(t)) return null;
+  return addYears(T0, t);
+}
+
+function defaultSliderDate50() {
+  /* The default slider is Austin's reference rate. Showing the overall
+     counted-fleet 50% date here made 3.5%/wk look like Feb 2028 while
+     Austin's own card at the same rate is Jul 2027. The fleet date stays
+     on the fleet line under the sliders. */
+  const weekly = model.globalWeekly != null ? model.globalWeekly : measuredGlobalWeekly();
+  const austin = (model.cities || []).find((c) => c.slug === "austin");
+  if (austin) return dateForWeekly(austin, weekly, 0.5);
+  return fleetDateForFrac(0.5);
+}
+
 function fleetDateForFrac(frac) {
   const cities = model.cities.filter((c) => c.N0 != null && c.K && rFor(c) != null);
   if (!cities.length) return null;
@@ -672,8 +692,8 @@ function renderSliders() {
     color: "#c8cdd3",
     weekly: model.globalWeekly,
     source: model.globalTouched ? "custom" : "default",
-    date50: fleetDateForFrac(0.5),
-    explainers: ["Applies to fitted cities that do not have their own slider. It does not project cities with n/a growth."],
+    date50: defaultSliderDate50(),
+    explainers: ["Applies to fitted cities that do not have their own slider. It does not project cities with n/a growth. The 50% date is Austin at this rate (the reference city). The overall counted-fleet date is on the line below the sliders."],
     oninput: (w) => {
       model.globalWeekly = w;
       model.globalTouched = true;
@@ -781,7 +801,7 @@ function syncSliderReadouts(activeInput) {
     let weekly, date50;
     if (slug === "global") {
       weekly = model.globalWeekly != null ? model.globalWeekly : measuredGlobalWeekly();
-      date50 = fleetDateForFrac(0.5);
+      date50 = defaultSliderDate50();
     } else {
       const c = rec(slug);
       if (!c) continue;
