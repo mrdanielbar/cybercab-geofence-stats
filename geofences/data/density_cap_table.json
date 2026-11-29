@@ -1,0 +1,128 @@
+{
+  "chicago": {
+    "density_per_sq_mi": 13163.0,
+    "clip_pop": 2748685,
+    "clip_area_sq_mi": 231.6,
+    "kept_area_sq_mi": 208.44,
+    "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070."
+  },
+  "cities": [
+    {
+      "slug": "austin",
+      "ok": true,
+      "residents": 988628,
+      "k_std": 3955,
+      "density_per_sq_mi": 2436.2,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.1851,
+      "adjusted_goal": 732,
+      "adjusted_per_100k": 74.0,
+      "clip_pop": 975608,
+      "clip_area_sq_mi": 443.05
+    },
+    {
+      "slug": "dallas",
+      "ok": true,
+      "residents": 713445,
+      "k_std": 2854,
+      "density_per_sq_mi": 5216.8,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.3963,
+      "adjusted_goal": 1131,
+      "adjusted_per_100k": 158.5,
+      "clip_pop": 708873,
+      "clip_area_sq_mi": 150.28
+    },
+    {
+      "slug": "fort-worth",
+      "ok": true,
+      "residents": 457281,
+      "k_std": 1829,
+      "density_per_sq_mi": 3490.9,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.2652,
+      "adjusted_goal": 485,
+      "adjusted_per_100k": 106.1,
+      "clip_pop": 457354,
+      "clip_area_sq_mi": 144.85
+    },
+    {
+      "slug": "houston",
+      "ok": true,
+      "residents": 1252013,
+      "k_std": 5008,
+      "density_per_sq_mi": 5326.9,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.4047,
+      "adjusted_goal": 2027,
+      "adjusted_per_100k": 161.9,
+      "clip_pop": 1250303,
+      "clip_area_sq_mi": 256.88
+    },
+    {
+      "slug": "san-antonio",
+      "ok": true,
+      "residents": 1039289,
+      "k_std": 4157,
+      "density_per_sq_mi": 4176.2,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.3173,
+      "adjusted_goal": 1319,
+      "adjusted_per_100k": 126.9,
+      "clip_pop": 1044900,
+      "clip_area_sq_mi": 274.61
+    },
+    {
+      "slug": "tampa",
+      "ok": true,
+      "residents": 107585,
+      "k_std": 430,
+      "density_per_sq_mi": 5091.5,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.3868,
+      "adjusted_goal": 166,
+      "adjusted_per_100k": 154.7,
+      "clip_pop": 109242,
+      "clip_area_sq_mi": 23.54
+    },
+    {
+      "slug": "orlando",
+      "ok": true,
+      "residents": 90268,
+      "k_std": 361,
+      "density_per_sq_mi": 3886.4,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.2953,
+      "adjusted_goal": 107,
+      "adjusted_per_100k": 118.1,
+      "clip_pop": 92450,
+      "clip_area_sq_mi": 26.12
+    },
+    {
+      "slug": "miami",
+      "ok": true,
+      "residents": 530186,
+      "k_std": 2121,
+      "density_per_sq_mi": 9859.8,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.7491,
+      "adjusted_goal": 1589,
+      "adjusted_per_100k": 299.6,
+      "clip_pop": 522713,
+      "clip_area_sq_mi": 58.86
+    },
+    {
+      "slug": "bay-area",
+      "ok": true,
+      "residents": 4854625,
+      "k_std": 19419,
+      "density_per_sq_mi": 6221.5,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.4727,
+      "adjusted_goal": 9178,
+      "adjusted_per_100k": 189.1,
+      "clip_pop": 4845210,
+      "clip_area_sq_mi": 864.5
+    }
+  ]
+}

@@ -416,7 +416,6 @@ function renderSliders() {
     oninput: (w) => {
       model.globalWeekly = w;
       model.globalTouched = true;
-      renderAll();
     },
   }));
   for (const slug of model.selected) {
@@ -442,7 +441,6 @@ function renderSliders() {
       note,
       oninput: (val) => {
         model.custom[slug] = val;
-        renderAll();
       },
       onreset: () => {
         delete model.custom[slug];
@@ -453,9 +451,111 @@ function renderSliders() {
   }
 }
 
+function sliderValueFromPointer(input, ev) {
+  const rect = input.getBoundingClientRect();
+  if (!rect.width) return null;
+  const min = parseFloat(input.min);
+  const max = parseFloat(input.max);
+  const step = parseFloat(input.step) || 0.1;
+  let t = (ev.clientX - rect.left) / rect.width;
+  if (getComputedStyle(input).direction === "rtl") t = 1 - t;
+  t = Math.min(1, Math.max(0, t));
+  let v = min + t * (max - min);
+  const steps = Math.round((v - min) / step);
+  v = min + steps * step;
+  v = Math.min(max, Math.max(min, v));
+  return Number(v.toFixed(1));
+}
+
+function bindRangeDrag(input, hooks) {
+  input.style.touchAction = "none";
+  input.setAttribute("draggable", "false");
+  const apply = (ev) => {
+    const v = sliderValueFromPointer(input, ev);
+    if (v == null) return;
+    input.value = v.toFixed(1);
+    hooks.onlive(v / 100);
+  };
+  input.addEventListener("pointerdown", (ev) => {
+    if (ev.button != null && ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    input._dragPointerId = ev.pointerId;
+    try { input.setPointerCapture(ev.pointerId); } catch (err) { /* ignore */ }
+    apply(ev);
+  });
+  input.addEventListener("pointermove", (ev) => {
+    if (input._dragPointerId !== ev.pointerId) return;
+    ev.preventDefault();
+    apply(ev);
+  });
+  const end = (ev) => {
+    if (input._dragPointerId != null && ev.pointerId !== input._dragPointerId) return;
+    const had = input._dragPointerId != null;
+    input._dragPointerId = null;
+    try {
+      if (input.hasPointerCapture && input.hasPointerCapture(ev.pointerId)) {
+        input.releasePointerCapture(ev.pointerId);
+      }
+    } catch (err) { /* ignore */ }
+    if (had && hooks.onend) hooks.onend();
+  };
+  input.addEventListener("pointerup", end);
+  input.addEventListener("pointercancel", end);
+  input.addEventListener("lostpointercapture", () => {
+    if (input._dragPointerId == null) return;
+    input._dragPointerId = null;
+    if (hooks.onend) hooks.onend();
+  });
+}
+
+function syncSliderReadouts(activeInput) {
+  const host = qs("#growth-sliders");
+  if (!host) return;
+  for (const card of host.querySelectorAll(".growth-slider-card")) {
+    const slug = card.dataset.slug;
+    const input = card.querySelector('input[type="range"]');
+    const valEl = card.querySelector(".value");
+    const meta = card.querySelector(".growth-slider-meta");
+    if (!input) continue;
+    let weekly, date50, source;
+    if (slug === "global") {
+      weekly = model.globalWeekly != null ? model.globalWeekly : measuredGlobalWeekly();
+      date50 = fleetDateForFrac(0.5);
+      source = model.globalTouched ? "custom" : "default";
+    } else {
+      const c = rec(slug);
+      if (!c) continue;
+      weekly = appliedWeekly(c);
+      date50 = dateForFrac(c, 0.5);
+      source = appliedSource(c);
+    }
+    if (input !== activeInput && weekly != null) {
+      input.value = (weekly * 100).toFixed(1);
+    }
+    if (valEl && !valEl.matches(".value-edit") && weekly != null) {
+      valEl.textContent = fmtRate(weekly);
+    }
+    if (meta) {
+      const d50 = date50 ? fmtMonthYear(date50) : "n/a";
+      const dateSpan = meta.querySelector(".date");
+      if (dateSpan) dateSpan.textContent = `50% by ${d50} (est.)`;
+    }
+    const tag = card.querySelector(".who .tag");
+    if (tag && source) {
+      const srcLabel = { assumed: "Assumed", fitted: "Fitted", custom: "Custom", default: "Default", global: "Default" };
+      tag.className = "tag " + source;
+      tag.textContent = srcLabel[source] || source;
+    }
+  }
+}
+
 function sliderCard(opts) {
   const wrap = document.createElement("div");
   wrap.className = "growth-slider-card" + (opts.kind === "global" ? " global" : "");
+  wrap.dataset.kind = opts.kind || "";
+  if (opts.slug) wrap.dataset.slug = opts.slug;
+  else if (opts.kind === "global") wrap.dataset.slug = "global";
   const head = document.createElement("div");
   head.className = "growth-slider-head";
   const who = document.createElement("span");
@@ -492,15 +592,22 @@ function sliderCard(opts) {
     val.textContent = fmtRate(w);
     opts.oninput(w);
     renderAll({ live: true });
+    syncSliderReadouts(input);
   };
+  bindRangeDrag(input, {
+    onlive: (w) => applyLive(w),
+    onend: () => renderAll(),
+  });
   input.addEventListener("input", () => {
+    if (input.hasPointerCapture && input._dragPointerId != null) return;
     const w = parseFloat(input.value) / 100;
     if (!Number.isFinite(w)) return;
     applyLive(w);
   });
-  input.addEventListener("change", () => renderAll());
-  input.addEventListener("pointerup", () => renderAll());
-  input.addEventListener("touchend", () => renderAll());
+  input.addEventListener("change", () => {
+    if (input._dragPointerId != null) return;
+    renderAll();
+  });
   val.addEventListener("click", () => {
     const edit = document.createElement("input");
     edit.type = "number";
@@ -1146,18 +1253,20 @@ function applyToPanel(city) {
   if (!c) return;
   const d50 = dateForFrac(c, 0.5);
   const d90 = dateForFrac(c, 0.9);
-  const goalText = (c.N0 == null || !d50)
-    ? "50% of goal date n/a"
-    : `50% of goal by ${fmtMonthYear(d50)} (est.)`;
-  const el50line = document.getElementById("stat-50-line");
-  if (el50line) {
-    el50line.textContent = goalText;
-    el50line.className = "goal-50" + (c.N0 != null && d50 ? "" : " na");
-  }
-  const el50full = document.getElementById("full-stat-50-line");
-  if (el50full) {
-    el50full.textContent = goalText;
-    el50full.className = "goal-50" + (c.N0 != null && d50 ? "" : " na");
+  const date50 = (c.N0 != null && d50) ? fmtMonthYear(d50) : null;
+  const goalText = date50
+    ? `50% of goal by ${date50} (est.)`
+    : "50% of goal date n/a";
+  if (typeof window.setGoal50Line === "function") {
+    window.setGoal50Line(document.getElementById("stat-50-line"), date50);
+    window.setGoal50Line(document.getElementById("full-stat-50-line"), date50);
+  } else {
+    for (const id of ["stat-50-line", "full-stat-50-line"]) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      el.textContent = goalText;
+      el.className = "goal-50" + (date50 ? "" : " na");
+    }
   }
   const el50 = document.getElementById("stat-50-date");
   if (el50) {
@@ -1198,7 +1307,7 @@ function applyToPanel(city) {
   const asOfText = asOf ? fmtDayMonYear(asOf) : "";
   for (const id of ["stat-robotaxis-date", "full-stat-robotaxis-date"]) {
     const el = document.getElementById(id);
-    if (el) el.textContent = asOfText;
+    if (el) el.textContent = asOfText ? `(${asOfText})` : "";
   }
   const detailTaxi = document.getElementById("detail-robotaxis");
   if (detailTaxi) {

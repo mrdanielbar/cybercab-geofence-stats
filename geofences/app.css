@@ -215,8 +215,9 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 .minimap svg { width: 100%; height: auto; display: block; }
 .minimap .land { fill: var(--map-land); stroke: var(--map-stroke); stroke-width: 0.6; }
-.minimap .pin-group { outline: none; }
+.minimap .pin-group { outline: none; cursor: pointer; touch-action: none; }
 .minimap .pin-group.is-dim .pin { opacity: 0.45; }
+.minimap .pin-hit { fill: transparent; pointer-events: auto; cursor: pointer; }
 
 .minimap .pin {
   fill: #d0d4d8;
@@ -235,7 +236,7 @@ button:disabled { opacity: 0.55; cursor: default; }
   opacity: 0;
   transition: opacity 190ms ease-out;
 }
-.minimap .pin-label.selected { fill: var(--map-label); opacity: 1; }
+.minimap .pin-label.selected { fill: var(--map-label); opacity: 1; pointer-events: auto; cursor: pointer; }
 .minimap .pin-name { font-size: 12px; font-weight: 650; }
 .minimap .pin-label.selected .pin-name { font-weight: 700; }
 .minimap .pin-sat { font-size: 8.4px; font-weight: 500; fill: var(--map-sat); }
@@ -248,7 +249,10 @@ button:disabled { opacity: 0.55; cursor: default; }
 /* Static selected labels stay as they are. On hover/focus the auto-placed
    hover label takes over, so hide that pin's static label while it is active. */
 .minimap .pin-group.is-hover .pin-label { opacity: 0; }
-.minimap .pin-hover { pointer-events: none; }
+.minimap .pin-group { position: relative; }
+.minimap .pin-group.is-hover,
+.minimap .pin-group.selected { z-index: 3; }
+.minimap .pin-hover { pointer-events: auto; cursor: pointer; z-index: 4; }
 .minimap .pin-hover-bg {
   fill: var(--map-hover-bg);
   stroke: var(--map-hover-stroke);
@@ -923,7 +927,7 @@ footer.fine {
   flex-wrap: wrap;
   gap: 8px 18px;
   align-items: baseline;
-  margin: 8px 0 0;
+  margin: 0 0 16px;
   font-size: 0.92rem;
   color: var(--ink);
 }
@@ -1029,13 +1033,15 @@ footer.fine {
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.25;
-  margin: 10px 0 12px;
+  margin: 10px 0 16px;
 }
 .goal-50.na { color: var(--dim); font-weight: 600; }
+.goal-50-when { color: var(--accent); }
+.goal-50.na .goal-50-when { color: inherit; }
 
 svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 
-.other-fleets { margin: 8px 0 10px; position: relative; }
+.other-fleets { margin: 0 0 10px; position: relative; }
 .other-fleets .stat-head dt { color: var(--muted); font-size: 0.85rem; }
 .other-fleets-value {
   font-size: 1.15rem;
@@ -1240,7 +1246,7 @@ body.full-card-open .wrap > :not(header.top):not(#full-card-view) { display: non
 }
 
 .full-sections {
-  margin: 16px 0 0;
+  margin: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1302,3 +1308,32 @@ body.full-card-open .wrap > :not(header.top):not(#full-card-view) { display: non
   border-bottom: 1px solid var(--line);
 }
 .source-list li:last-child { border-bottom: 0; }
+
+.sat-info-pop ul.douma-points,
+.growth-explainers ul.douma-points {
+  margin: 0;
+  padding: 0 0 0 1.15em;
+  list-style: disc;
+}
+.sat-info-pop ul.douma-points li,
+.growth-explainers ul.douma-points li {
+  margin: 0 0 8px;
+  line-height: 1.4;
+}
+.sat-info-pop ul.douma-points li:last-child,
+.growth-explainers ul.douma-points li:last-child { margin-bottom: 0; }
+.growth-explainers ul.douma-points {
+  margin: 0 0 22px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  max-width: 42rem;
+}
+
+.adj-goal {
+  margin: 0 0 16px;
+  font-size: 0.92rem;
+  font-weight: 550;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.adj-goal[hidden] { display: none; }

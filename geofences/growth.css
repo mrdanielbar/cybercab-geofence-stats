@@ -375,6 +375,8 @@ html[data-theme="light"] .tag.fitted { color: #1a6b3c; border-color: rgba(26, 10
 }
 .growth-slider-card input[type="range"] {
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .growth-reset-data { margin-top: 8px; }
 @media (max-width: 800px) {
