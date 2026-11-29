@@ -1,0 +1,15 @@
+{
+ "slug": "san-antonio",
+ "city": "San Antonio",
+ "majors": [
+  {
+   "name": "San Antonio",
+   "rank": 7,
+   "share": 0.6834000685471769,
+   "pop_in_geofence": 979550.121451959
+  }
+ ],
+ "robotaxis": 64,
+ "valid_from": "2026-11-09",
+ "source": "tesla_map"
+}

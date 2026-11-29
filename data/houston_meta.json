@@ -1,0 +1,15 @@
+{
+ "slug": "houston",
+ "city": "Houston",
+ "majors": [
+  {
+   "name": "Houston",
+   "rank": 4,
+   "share": 0.4160007701592754,
+   "pop_in_geofence": 956655.7550960075
+  }
+ ],
+ "robotaxis": 163,
+ "valid_from": "2026-10-26",
+ "source": "tesla_map"
+}

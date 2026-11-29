@@ -1,0 +1,10 @@
+name,namelsad,pop_in_geofence,pop_2020_official,share_of_city,rank_2025,pop_2025,major_50k
+Miami,Miami city,383761.19536350144,442236.0,0.8677746618626738,41.0,489812.0,True
+Doral,Doral city,8217.756784863506,75872.0,0.10831079693251142,455.0,81634.0,True
+Coral Gables,Coral Gables city,25258.280523870562,49235.0,0.5130147359372512,832.0,49578.0,False
+West Miami,West Miami city,7233.0,,0.0,,,False
+Sweetwater,Sweetwater city,3105.8841319656995,19363.0,0.1604030435348706,1877.0,20828.0,False
+Virginia Gardens,Virginia Gardens village,2364.0,,0.0,,,False
+Miami Springs,Miami Springs city,2269.6251129826655,,0.0,,,False
+Hialeah,Hialeah city,266.6708181468814,223143.0,0.0011950669218701972,102.0,230968.0,False
+South Miami,South Miami city,157.26436525431376,,0.0,,,False

@@ -1,0 +1,21 @@
+{
+ "slug": "dallas",
+ "city": "Dallas",
+ "majors": [
+  {
+   "name": "Dallas",
+   "rank": 9,
+   "share": 0.4631379849856569,
+   "pop_in_geofence": 604089.8624741768
+  },
+  {
+   "name": "Richardson",
+   "rank": 260,
+   "share": 0.2287582228763047,
+   "pop_in_geofence": 27327.457304803364
+  }
+ ],
+ "robotaxis": 252,
+ "valid_from": "2026-11-25",
+ "source": "tesla_map"
+}

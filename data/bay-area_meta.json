@@ -1,0 +1,123 @@
+{
+ "slug": "bay-area",
+ "city": "Bay Area",
+ "majors": [
+  {
+   "name": "San Jose",
+   "rank": 13,
+   "share": 0.9991826666001972,
+   "pop_in_geofence": 1012492.7789019784
+  },
+  {
+   "name": "San Francisco",
+   "rank": 17,
+   "share": 0.9947811735245706,
+   "pop_in_geofence": 873965.0000000115
+  },
+  {
+   "name": "Oakland",
+   "rank": 45,
+   "share": 0.9995553962644211,
+   "pop_in_geofence": 440645.99999999994
+  },
+  {
+   "name": "Fremont",
+   "rank": 106,
+   "share": 0.996958045652857,
+   "pop_in_geofence": 229790.8538586183
+  },
+  {
+   "name": "Hayward",
+   "rank": 172,
+   "share": 0.9904807698891183,
+   "pop_in_geofence": 161349.31741493737
+  },
+  {
+   "name": "Sunnyvale",
+   "rank": 175,
+   "share": 1.0012724363301029,
+   "pop_in_geofence": 155805.00000001834
+  },
+  {
+   "name": "Santa Clara",
+   "rank": 220,
+   "share": 0.9981311480536657,
+   "pop_in_geofence": 127646.99999999108
+  },
+  {
+   "name": "Berkeley",
+   "rank": 250,
+   "share": 1.0002333215331487,
+   "pop_in_geofence": 124320.99999999812
+  },
+  {
+   "name": "San Mateo",
+   "rank": 324,
+   "share": 0.9999242918926045,
+   "pop_in_geofence": 105660.99999999962
+  },
+  {
+   "name": "Daly City",
+   "rank": 337,
+   "share": 0.9999618702633504,
+   "pop_in_geofence": 104900.99999997678
+  },
+  {
+   "name": "San Leandro",
+   "rank": 430,
+   "share": 1.000098902185762,
+   "pop_in_geofence": 91008.00000000215
+  },
+  {
+   "name": "Redwood City",
+   "rank": 451,
+   "share": 0.9999762735188685,
+   "pop_in_geofence": 84291.9999999995
+  },
+  {
+   "name": "Mountain View",
+   "rank": 429,
+   "share": 0.9980614519724667,
+   "pop_in_geofence": 82375.9999999995
+  },
+  {
+   "name": "Milpitas",
+   "rank": 477,
+   "share": 0.9997135598286037,
+   "pop_in_geofence": 80272.99999999756
+  },
+  {
+   "name": "Alameda",
+   "rank": 498,
+   "share": 0.9999872255081053,
+   "pop_in_geofence": 78279.99999999999
+  },
+  {
+   "name": "Union City",
+   "rank": 609,
+   "share": 0.9996863550176392,
+   "pop_in_geofence": 70121.00000000227
+  },
+  {
+   "name": "Palo Alto",
+   "rank": 578,
+   "share": 0.9986279468436966,
+   "pop_in_geofence": 68484.90596659387
+  },
+  {
+   "name": "South San Francisco",
+   "rank": 615,
+   "share": 1.0000453844058044,
+   "pop_in_geofence": 66104.99999999248
+  },
+  {
+   "name": "Cupertino",
+   "rank": 705,
+   "share": 1.0009040316305597,
+   "pop_in_geofence": 60287.452537203506
+  }
+ ],
+ "robotaxis": null,
+ "valid_from": "2026-04-20",
+ "source": "robotaxi_tracker"
+}

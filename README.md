@@ -22,6 +22,8 @@ The map uses the Austin geofence **in effect on 18 Oct 2026** (valid 31 Aug–23
 
 **Changelog (29 Nov 2026, v4.10):** v4.10 is the hero card. Robotaxi count and robotaxi VMT % of US sit in two equal columns, with same-size numbers and a half-size “(est.)”. The VMT shares are rounded to 1 significant digit: **0.001%** in Austin and **0.0004%** in Dallas.
 
+**Changelog (29 Nov 2026, all geofences):** Added [`geofences/`](geofences/) with v4.10 cards for every current service area, plus `render_city_v410.py` and `compute_city_card.py`. The README hero is still the 18 Oct Austin card.
+
 ## Austin card metrics
 
 | Metric | Value | Definition |
@@ -63,6 +65,26 @@ The map uses the **current** Dallas geofence, dated **25 Nov 2026** (150 sq mi).
 | **Cybercab range (est.)** | 279 mi | Same true-scale convention as the Austin card. |
 
 Place-level coverage is in `data/dallas_city_coverage.csv`. The heat map uses the same colour and width scales as Austin; the busiest Dallas section is 0.953% of geofence counted-road VMT, so it clips to the 0.3% / 7 px cap.
+
+## All geofences
+
+Current service-area cards, in the same v4.10 design, live in [`geofences/`](geofences/). Each filename is the area slug (`geofences/houston.png`, and so on). The README hero above is unchanged: it is still the **18 Oct 2026** Austin outline (`mockups/austin-geofence-v4.10.png`, also `geofences/austin.png`). The current Austin outline, dated 9 Nov 2026, is much larger and is in the table below.
+
+A city is named in a card title when it is a major incorporated place (Vintage 2025 population ≥ 50,000) with more than 10% of the city’s population **and** at least 10,000 residents inside the geofence. Ranks are of the incorporated city, not of the geofence population. Combined stats are for the whole geofence. The Bay Area has no Robotaxi Tracker fleet count, so its robotaxi figures are n/a.
+
+Robotaxi counts (est.) are from [Robotaxi Tracker](https://robotaxitracker.com/), 28 Nov 2026. Robotaxi VMT % of US uses the same 49,626 mi/yr per car estimate as the Austin and Dallas cards, rounded to 1 significant digit.
+
+| City | Fence date | Area (sq mi) | Road mi | Annual VMT | VMT % US | Pop % US | Rank | Robotaxis (est.) | Robotaxi VMT % US |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---:|
+| [Austin](geofences/austin-2026-11-09.png) | 9 Nov 2026 | 443 | 3,850 | 9.01 B | 0.271% | 0.298% | #12 | 778 | 0.001% |
+| [San Francisco Bay Area](geofences/bay-area.png) | 20 Apr 2026 | 1,096 | 9,990 | 28.42 B | 0.857% | 1.465% | #13 San Jose / #17 San Francisco / #45 Oakland +16 | n/a | n/a |
+| [Dallas / Richardson](geofences/dallas.png) | 25 Nov 2026 | 150 | 2,534 | 7.84 B | 0.236% | 0.215% | #9 Dallas / #260 Richardson | 252 | 0.0004% |
+| [Fort Worth](geofences/fort-worth.png) | 2 Nov 2026 | 145 | 2,324 | 5.45 B | 0.164% | 0.138% | #10 | 43 | 0.00006% |
+| [Houston](geofences/houston.png) | 26 Oct 2026 | 257 | 4,119 | 12.55 B | 0.378% | 0.378% | #4 | 163 | 0.0002% |
+| [Miami](geofences/miami.png) | 16 Nov 2026 | 59 | 1,105 | 4.21 B | 0.127% | 0.160% | #41 | 17 | 0.00003% |
+| [Orlando](geofences/orlando.png) | 27 Jul 2026 | 26 | 196 | 0.82 B | 0.025% | 0.027% | #58 | 13 | 0.00002% |
+| [San Antonio](geofences/san-antonio.png) | 9 Nov 2026 | 274 | 4,116 | 10.26 B | 0.309% | 0.314% | #7 | 64 | 0.0001% |
+| [Tampa](geofences/tampa.png) | 27 Jul 2026 | 24 | 503 | 1.40 B | 0.042% | 0.032% | #49 | 26 | 0.00004% |
 
 ## Estimated or placeholder
 
@@ -113,24 +135,29 @@ python3 render_austin_v410.py
 
 `python3 render_dallas_v410.py` writes `mockups/dallas-geofence-v4.10.png` from the Dallas processed inputs already in `data/`.
 
+`python3 render_city_v410.py <slug>` writes `geofences/<slug>.png` for any area with processed inputs in `data/` (for example `python3 render_city_v410.py houston`). Slugs: `austin-2026-11-09`, `bay-area`, `dallas`, `fort-worth`, `houston`, `miami`, `orlando`, `san-antonio`, `tampa`.
+
 `python3 render_austin_v49.py` rebuilds the previous hero. `python3 render_dallas_v49.py` rebuilds the v4.9 Dallas card. `python3 render_austin_v48.py` rebuilds v4.8. `python3 render_dallas_v48.py` rebuilds the v4.8 Dallas card. `python3 render_austin_v47.py` rebuilds v4.7. `render_austin_v46.py` and `render_austin_v45.py` rebuild earlier cards. `python3 render_austin_v44.py` writes `mockups/austin-geofence-v4.4.png`. `python3 render_austin_v44_variants.py` writes the start / middle / end placements and a side-by-side compare.
 
-To recompute Austin history or the Dallas card from scratch (needs the 2.6 GB HPMS geodatabase and Census extracts):
+To recompute Austin history or a city card from scratch (needs the 2.6 GB HPMS geodatabase and Census extracts; see `scripts/download_raw.sh` and the list of extra Census files printed at the end of that script):
 
 ```bash
 bash scripts/download_raw.sh
 python3 compute_austin_history.py
 python3 compute_dallas_card.py
+python3 compute_city_card.py houston Houston TX
 ```
 
-`scripts/download_raw.sh` does not commit those files; they land in `raw/`, which is gitignored. Austin block population counts are already in `data/austin_area_block_pop.csv`. The committed Dallas card files are enough to re-render without a rebuild.
+`scripts/download_raw.sh` does not commit those files; they land in `raw/`, which is gitignored. Austin block population counts are already in `data/austin_area_block_pop.csv`. The committed card CSVs, polygons, and clipped segments are enough to re-render without a rebuild.
 
 ## Files
 
 | Path | Role |
 |---|---|
-| `render_austin_v410.py` | Builds the current hero Austin card (v4.10) |
-| `render_dallas_v410.py` | Builds the Dallas / Richardson v4.10 card |
+| `render_austin_v410.py` | Builds the current hero Austin card (v4.10, 18 Oct outline) |
+| `render_dallas_v410.py` | Builds the Dallas / Richardson v4.10 card in `mockups/` |
+| `render_city_v410.py` | Builds any current-area card into `geofences/<slug>.png` |
+| `compute_city_card.py` | Rebuilds a city’s card CSV, coverage, polygon, meta, and clipped segments |
 | `render_austin_v49.py` | Previous Austin hero (v4.9 layout) |
 | `render_dallas_v49.py` | Dallas / Richardson v4.9 card |
 | `render_austin_v48.py` | v4.8 layout |
@@ -145,8 +172,9 @@ python3 compute_dallas_card.py
 | `compute_austin_history.py` | Rebuilds the Austin history CSV and SQLite database |
 | `compute_dallas_card.py` | Rebuilds the Dallas card CSV, coverage table, polygon, and clipped segments |
 | `scripts/download_raw.sh` | Fetches HPMS 2024 and Census TIGER blocks into `raw/` |
-| `mockups/austin-geofence-v4.10.png` | Hero image (Austin) |
+| `mockups/austin-geofence-v4.10.png` | Hero image (Austin, 18 Oct 2026 outline) |
 | `mockups/dallas-geofence-v4.10.png` | Dallas / Richardson card |
+| `geofences/<slug>.png` | Current v4.10 card for each service area |
 | `mockups/austin-geofence-v4.9.png` | Previous Austin hero |
 | `mockups/dallas-geofence-v4.9.png` | Dallas / Richardson v4.9 card |
 | `mockups/austin-geofence-v4.8.png` | v4.8 card |
@@ -164,6 +192,7 @@ python3 compute_dallas_card.py
 | `data/dallas_city_coverage.csv` | Share of each intersecting city’s population inside the Dallas geofence |
 | `data/dallas_current.geojson` | Current Dallas geofence (25 Nov 2026) |
 | `data/segments_dallas_current.gpkg` | Clipped HPMS 2024 sections for the current Dallas geofence |
+| `data/<slug>_card.csv`, `_city_coverage.csv`, `_current.geojson`, `_meta.json`, `segments_<slug>_current.gpkg` | Processed inputs for each current service area (no raw HPMS or Census) |
 | `data/us_denominators.csv` | US land, road miles, VMT, and population |
 | `data/austin_geofence_history.csv` | Nine Austin geofence versions with area, population, road miles, and VMT |
 | `data/geofences.sqlite` | Same history as a `geofence_versions` table, plus polygon WKT/GeoJSON |

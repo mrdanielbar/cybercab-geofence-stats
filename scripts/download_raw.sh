@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Download the large inputs that are not stored in this repo.
-# Needed only to *rebuild* Austin history or the Dallas card from scratch.
-# Rendering the committed mockups does not need these files.
+# Needed only to *rebuild* Austin history or a city card from scratch.
+# Rendering the committed mockups and geofences/ cards does not need these files.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -113,3 +113,18 @@ echo "Raw inputs are in $RAW"
 echo "Austin block population counts are already in data/austin_area_block_pop.csv."
 echo "Rebuild Austin history with:  python3 compute_austin_history.py"
 echo "Rebuild the Dallas card with:  python3 compute_dallas_card.py"
+echo
+echo "To rebuild any city card with compute_city_card.py <slug> <City> <ST>,"
+echo "also place these Census extracts under $CENSUS (not stored in this repo):"
+echo "  cb_2020_us_county_500k.zip"
+echo "    https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_county_500k.zip"
+echo "  pl/{tx,fl,ca}2020.pl.zip"
+echo "    https://www2.census.gov/programs-surveys/decennial/2020/data/01-Redistricting_File--PL_94-171/"
+echo "  places/{tx,fl,ca}/tl_2020_{48,12,06}_place.zip"
+echo "    https://www2.census.gov/geo/tiger/TIGER2020/PLACE/"
+echo "  blocks/tl_2020_<STATEFP><COUNTYFP>_tabblock20.zip for each intersecting county,"
+echo "    or a combined CA file at ca_tabblock20.zip"
+echo "    https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/"
+echo "  popest/SUB-IP-EST2025-ANNRNK.xlsx (already fetched above if the URL worked)"
+echo "HPMS 2024 GDB is the same file already documented. Do not commit these raw downloads."
+echo "Committed card CSVs, polygons, and clipped segments are enough to re-render."
