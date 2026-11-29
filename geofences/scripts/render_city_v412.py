@@ -1305,7 +1305,10 @@ def render():
                     f"not better than 16:9 {frac16 * 100:.1f}%; keeping 16:9",
                     flush=True,
                 )
-    MAP_PX_H = max(MAP_PX_H_BASE, int(round(MAP_PX_W / TARGET_MAP_ASPECT)))
+    # Tight frame around the fence + a coil of similar height (v1.005 tall
+    # 0.64 canvases left empty basemap above the fence). Keep MAP_PX_H at the
+    # packed base height unless a fence is even taller.
+    MAP_PX_H = MAP_PX_H_BASE
     MAP_TOP_PX, MAP_BOT_PX = 112, 130
     FIG_PX_W = PAD_PX + CARD_PX + GUTTER_PX + MAP_PX_W + PAD_PX
     FIG_PX_H = MAP_TOP_PX + MAP_PX_H + MAP_BOT_PX

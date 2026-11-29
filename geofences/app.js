@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.005";
+const APP_VERSION = "v1.006";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -100,7 +100,7 @@ function cardSrc(city) {
   const suffix =
     CARD_VERSION_OVERRIDE ||
     (state.data && state.data.card_image_suffix) ||
-    "-geofence-v4.14.png";
+    "-geofence-v4.15.png";
   return `${city.card_stem}${suffix}`;
 }
 
@@ -1667,7 +1667,7 @@ function setupExplainerLink() {
 
 
 
-const MAP_AXES = { w: 1272, h: 1988 };
+const MAP_AXES = { w: 1272, h: 1058 };
 const MAP_RANGE_MI = 279;
 const MAP_GAP_MI = 1.38;
 
@@ -1768,7 +1768,7 @@ function sizeCompactMapInner() {
   const slug = window.state && state.selected;
   const view = (state.mapView || {})[slug] || {};
   const mapW = Number(view.map_w) || Number(getComputedStyle(inner).getPropertyValue("--map-w")) || 1272;
-  const mapH = Number(view.map_h) || Number(getComputedStyle(inner).getPropertyValue("--map-h")) || 1988;
+  const mapH = Number(view.map_h) || Number(getComputedStyle(inner).getPropertyValue("--map-h")) || 1058;
   const mapY0 = view.map_y == null ? 0 : Number(view.map_y);
   const mapX = view.map_x == null ? 0 : Number(view.map_x);
   const figW = Number(view.fig_w) || mapW;
@@ -2087,10 +2087,14 @@ function isCitySlug(s) {
 }
 
 function parseViewHash() {
-  const raw = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  const snap = window.INBOUND_SHARE || {};
+  /* Until app boot consumes the inbound snapshot, ignore hashes written
+     after load (growth.js can finish first and replaceState #austin). */
+  const live = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  const raw = !snap.appApplied ? (snap.hash || "") : live;
   const [hashPart, view] = (raw || "").split("/");
-  const queryCity = new URLSearchParams(location.search).get("city")
-    || (window.INBOUND_SHARE && window.INBOUND_SHARE.city)
+  const queryCity = snap.city
+    || new URLSearchParams(location.search).get("city")
     || "";
   const slug = isCitySlug(hashPart) ? hashPart : (isCitySlug(queryCity) ? queryCity : "");
   const full = isCitySlug(hashPart) && view === "full";
@@ -2651,17 +2655,19 @@ function setViewHash(slug, full) {
 }
 
 function normalizeShareUrl() {
-  if (!new URLSearchParams(location.search).has("city")) return;
-  const raw = decodeURIComponent((location.hash || "").replace(/^#/, ""));
-  const hashSlug = raw.split("/")[0];
-  const full = isCitySlug(hashSlug) && raw.endsWith("/full");
-  const slug = isCitySlug(hashSlug) ? hashSlug : state.selected;
-  if (slug) setViewHash(slug, full || document.body.classList.contains("full-card-open"));
-  else {
+  /* Do not run before cities are loaded — growth.js may finish first and
+     would otherwise write #austin (the default) and drop ?city=. */
+  if (!state.cities || !state.cities.length) return;
+  const boot = parseViewHash();
+  const slug = boot.slug || state.selected;
+  const full = boot.full || document.body.classList.contains("full-card-open");
+  if (slug) setViewHash(slug, full);
+  else if (new URLSearchParams(location.search).has("city")) {
     const url = new URL(location.href);
     url.searchParams.delete("city");
     history.replaceState(null, "", url);
   }
+  if (window.INBOUND_SHARE) window.INBOUND_SHARE.appApplied = true;
 }
 
 function setupChartSectionCollapse() {

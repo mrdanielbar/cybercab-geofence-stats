@@ -89,6 +89,7 @@ const model = {
   yScale: "linear",         // linear | log
   timeline: "absolute",     // absolute (shared calendar) | relative (weeks since first sighting)
   chartHoverSlug: null,
+  chartHoverMark: null,
   lastPickedSlug: null,
   zoom: { lo: 0, hi: 1 },
 };
@@ -438,7 +439,11 @@ function appliedWeekly(city) {
 
 function appliedSource(city) {
   if (!city || (city.fit && city.fit.kind === "none")) return "none";
-  if (model.custom[city.slug] != null) return "custom";
+  if (model.custom[city.slug] != null) {
+    const meas = measuredWeekly(city);
+    if (meas && ratesClose(model.custom[city.slug], meas.weekly)) return "data";
+    return "custom";
+  }
   if (!hasMeasuredRate(city)) return "none";
   if (model.globalTouched) return "global";
   if (usingCappedDefault(city)) return "capped";
@@ -778,7 +783,7 @@ function sliderCard(opts) {
   if (opts.source && opts.source !== "default" && opts.source !== "none" && opts.source !== "global") {
     const tag = document.createElement("span");
     tag.className = "tag " + opts.source;
-    const srcLabel = { fitted: "Fitted", custom: "Custom", capped: "Capped" };
+    const srcLabel = { fitted: "Fitted", data: "Data", custom: "Custom", capped: "Capped" };
     tag.textContent = srcLabel[opts.source] || opts.source;
     who.appendChild(tag);
   }
@@ -1023,15 +1028,50 @@ function syncTodayMark(svg) {
   if (lab) lab.setAttribute("fill", color);
 }
 
+function dateLabelHalfWidth(el) {
+  const fs = Number(el.getAttribute("font-size")) || 10;
+  return (el.textContent || "").length * fs * 0.62 / 2;
+}
+
+function nudgeHoverDateLabel(svg) {
+  const lab = svg.querySelector('.moore-date-label[visibility="visible"]');
+  if (!lab) return;
+  const x0 = Number(lab.getAttribute("data-x0"));
+  const tw2 = dateLabelHalfWidth(lab);
+  const minX = Number(svg.dataset.dateLabelMinX) || tw2;
+  const maxX = Number(svg.dataset.dateLabelMaxX) || 1e9;
+  const boxes = [];
+  svg.querySelectorAll(".fifty-date-label").forEach((el) => {
+    const x = Number(el.getAttribute("x"));
+    const w2 = dateLabelHalfWidth(el);
+    boxes.push({ left: x - w2, right: x + w2 });
+  });
+  const gap = 8;
+  const overlaps = (x) => boxes.some((b) => x - tw2 < b.right + gap && x + tw2 > b.left - gap);
+  let x = Number.isFinite(x0) ? x0 : Number(lab.getAttribute("x"));
+  if (overlaps(x)) {
+    const rights = boxes.map((b) => b.right + gap + tw2);
+    const lefts = boxes.map((b) => b.left - gap - tw2);
+    const candidates = [...rights, ...lefts].filter((cx) => cx >= minX && cx <= maxX);
+    candidates.sort((a, b) => Math.abs(a - x0) - Math.abs(b - x0));
+    x = candidates.find((cx) => !overlaps(cx)) ?? x;
+  }
+  x = Math.min(maxX, Math.max(minX, x));
+  lab.setAttribute("x", String(x));
+}
+
 function syncCrossingLabels(svg) {
   if (!svg) return;
-  /* 14:01: only the 50% drop/label stays on. Other milestone drops + MMM YY
-     labels appear only while that city is hovered. */
-  const hover = model.chartHoverSlug;
-  svg.querySelectorAll(".moore-drop, .x-label").forEach((el) => {
-    const on = hover && el.getAttribute("data-slug") === hover;
+  /* Selected cities' 50% drop + MMM YY est stay on. Other milestone
+     drops + labels appear only while that point is hovered. */
+  const hover = model.chartHoverMark;
+  svg.querySelectorAll(".moore-drop, .moore-date-label").forEach((el) => {
+    const on = !!(hover
+      && el.getAttribute("data-slug") === hover.slug
+      && el.getAttribute("data-p") === String(hover.p));
     el.setAttribute("visibility", on ? "visible" : "hidden");
   });
+  nudgeHoverDateLabel(svg);
 }
 
 function paramsFor(slug) {
@@ -1388,16 +1428,18 @@ function bindChartHover(svg, histPts, wrap, W, H) {
     tip.hidden = true;
     tip.textContent = "";
     model.chartHoverSlug = null;
+    model.chartHoverMark = null;
     syncCrossingLabels(svg);
     syncTodayMark(svg);
     syncRightGoalCounts(svg);
   };
-  const highlight = (slug) => {
+  const highlight = (slug, mark) => {
     svg.classList.add("is-hovering");
     svg.querySelectorAll(".city-series").forEach((g) => {
       g.classList.toggle("is-active", g.getAttribute("data-slug") === slug);
     });
     model.chartHoverSlug = slug;
+    model.chartHoverMark = mark || null;
     if (slug) model.lastHoverSlug = slug;
     syncCrossingLabels(svg);
     syncTodayMark(svg);
@@ -1423,23 +1465,34 @@ function bindChartHover(svg, histPts, wrap, W, H) {
     if (!loc) return;
     const thresh = 12 * loc.scale;
     let best = null, bestD = thresh;
-    for (const preferProjected of [false, true]) {
-      for (const pt of histPts) {
-        if (Boolean(pt.projected) !== preferProjected) continue;
-        const d = Math.hypot(pt.x - loc.x, pt.y - loc.y);
-        if (d <= bestD) { best = pt; bestD = d; }
+    /* Prefer a milestone dot so its drop/label can be revealed. */
+    for (const pt of histPts) {
+      if (!pt.milestone) continue;
+      const d = Math.hypot(pt.x - loc.x, pt.y - loc.y);
+      if (d <= bestD) { best = pt; bestD = d; }
+    }
+    if (!best) {
+      for (const preferProjected of [false, true]) {
+        for (const pt of histPts) {
+          if (pt.milestone || Boolean(pt.projected) !== preferProjected) continue;
+          const d = Math.hypot(pt.x - loc.x, pt.y - loc.y);
+          if (d <= bestD) { best = pt; bestD = d; }
+        }
+        if (best) break;
       }
-      if (best) break;
     }
     if (best) {
-      highlight(best.slug);
+      const mark = (best.milestone && best.p != null && best.p !== 0.50)
+        ? { slug: best.slug, p: best.p }
+        : null;
+      highlight(best.slug, mark);
       showTip(best, ev);
       return;
     }
     tip.hidden = true;
     const series = ev.target && ev.target.closest && ev.target.closest(".city-series");
     if (series && series.getAttribute("data-slug")) {
-      highlight(series.getAttribute("data-slug"));
+      highlight(series.getAttribute("data-slug"), null);
       return;
     }
     clear();
@@ -1738,12 +1791,13 @@ function renderChart() {
   const compact = pageNarrow;
   const W = cssW > 0 ? Math.max(compact ? 320 : cssW, cssW) : (expanded ? (compact ? 400 : 1400) : (compact ? 400 : 1040));
   const H = expanded ? (compact ? Math.max(400, Math.round(W * 0.92)) : 760) : (compact ? Math.max(360, Math.round(W * 0.88)) : 460);
-  const m = compact ? { l: 56, r: 132, t: 28, b: 92 } : { l: 66, r: 168, t: 22, b: 78 };
+  const m = compact ? { l: 56, r: 132, t: 28, b: 108 } : { l: 66, r: 168, t: 22, b: 94 };
   const tickFont = compact ? 14 : 11;
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const yAxis = m.t + ih;
-  const axisLabelY = yAxis + 14;
-  const fiftyLabelTop = axisLabelY + 10;
+  const axisLabelY = yAxis + 16;
+  /* Date labels sit on a second row, clear of the year-tick glyphs. */
+  let fiftyLabelTop = axisLabelY + Math.ceil(tickFont * 0.85) + 16;
   const calEnd = new Date(2033, 0, 1);
   const origin = selectedOrigin();
   const relative = model.timeline === "relative";
@@ -1863,8 +1917,13 @@ function renderChart() {
       fill: th.axis,
       "font-size": axisFont,
       "text-anchor": first ? "start" : "middle",
+      class: "year-tick",
     }).textContent = tickLabel;
   });
+  fiftyLabelTop = axisLabelY + Math.ceil(axisFont * 0.85) + 16;
+  svg.dataset.dateLabelMinX = String(m.l + 4);
+  svg.dataset.dateLabelMaxX = String(m.l + iw + m.r - 4);
+  const dateLayer = add("g", { class: "date-label-layer" });
 
   const yTicks = logY
     ? [0.002, 0.01, 0.025, 0.16, 0.50, 1]
@@ -2069,23 +2128,25 @@ function renderChart() {
           x1: x, y1: y, x2: x, y2: yAxis,
           stroke: color, "stroke-width": "1.15", "stroke-dasharray": "3 3",
           "stroke-opacity": "0.85", "stroke-linecap": "round",
-          class: "moore-drop", "data-slug": slug,
+          class: "moore-drop", "data-slug": slug, "data-p": String(thd.p),
           visibility: "hidden",
         }, series || svg);
         const lab = add("text", {
-          x: x, y: yAxis + 12,
+          x: x, y: fiftyLabelTop,
           fill: color,
           "font-size": 10,
           "font-weight": 650,
           "text-anchor": "middle",
-          class: "x-label",
+          class: "moore-date-label",
           "data-slug": slug,
+          "data-p": String(thd.p),
+          "data-x0": String(x),
           visibility: "hidden",
           "paint-order": "stroke",
           stroke: th.halo,
           "stroke-width": 3,
           "stroke-linejoin": "round",
-        }, series || svg);
+        }, dateLayer);
         lab.textContent = `${fmtMonYY(hit.date)} est`;
       }
     }
@@ -2113,7 +2174,10 @@ function renderChart() {
     const veh = fmtVehicles(vehN);
     const vehBit = veh ? (cr.historic ? veh : `${veh} (est.)`) : "";
     const tip = [cr.name, mon, wk, vehBit].filter(Boolean).join(" · ");
-    hoverPts.push({ slug: cr.slug, name: cr.name, x: cr.x, y: cr.y, week: cr.week, tip, vehicles: vehN, projected: !cr.historic });
+    hoverPts.push({
+      slug: cr.slug, name: cr.name, x: cr.x, y: cr.y, week: cr.week, tip,
+      vehicles: vehN, projected: !cr.historic, milestone: true, p: cr.p,
+    });
   }
 
   // 13:07: 50% drop to the time axis and "MMM YY est" labels below axis ticks, city color, no collisions.
@@ -2172,7 +2236,7 @@ function renderChart() {
       stroke: th.halo,
       "stroke-width": 3,
       "stroke-linejoin": "round",
-    }, series);
+    }, dateLayer);
     tEl.textContent = lab.text;
   }
   // Non-50% Moore drops already go to yAxis. Hide duplicate 50% drops from the generic loop
@@ -2472,8 +2536,8 @@ async function initGrowth() {
   const section = qs("#growth");
   if (!section) return;
   const [cards, history] = await Promise.all([
-    fetch((window.withAssetVersion ? window.withAssetVersion("data/cards.json") : "data/cards.json?v=1.005")).then((r) => r.json()),
-    fetch((window.withAssetVersion ? window.withAssetVersion("data/city_history.json") : "data/city_history.json?v=1.005")).then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/cards.json") : "data/cards.json?v=1.006")).then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/city_history.json") : "data/city_history.json?v=1.006")).then((r) => r.json()),
   ]);
   mergeData(cards, history);
   model.ready = true;
