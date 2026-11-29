@@ -224,7 +224,8 @@ button:disabled { opacity: 0.55; cursor: default; }
   margin-top: 6px;
   z-index: 6;
 }
-.chips-row > .sat-info-pop {
+.chips-row > .sat-info-pop[hidden] { display: none !important; }
+.sat-info-pop {
   left: auto;
   right: 0;
   top: calc(100% + 6px);
@@ -261,6 +262,9 @@ button:disabled { opacity: 0.55; cursor: default; }
 .minimap svg { width: 100%; height: auto; display: block; }
 .minimap .land { fill: var(--map-land); stroke: var(--map-stroke); stroke-width: 0.6; }
 .minimap .pin-group { outline: none; cursor: pointer; touch-action: none; }
+.minimap .pin-group.no-card,
+.minimap .pin-group.no-card .pin,
+.minimap .pin-group.no-card .pin-hit { cursor: default; }
 .minimap .pin-group.is-dim .pin { opacity: 0.45; }
 .minimap .pin-hit { fill: transparent; pointer-events: auto; cursor: pointer; }
 
@@ -319,6 +323,7 @@ button:disabled { opacity: 0.55; cursor: default; }
   border: 1.1px solid var(--map-pin-secondary-stroke);
 }
 .minimap .pin-label-group { cursor: pointer; pointer-events: auto; }
+.minimap .pin-label-group.no-card { cursor: default; }
 /* Selected city's name + sat stay visible. Other names appear on hover
    or keyboard focus only. Selected and hover use the earlier no-frame
    style: plain name + sat line, no box or border (15:49). */
@@ -367,7 +372,21 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 .us-map-block {
   position: relative;
-  margin: 0 0 20px;
+  margin: 0 0 16px;
+}
+@media (min-width: 801px) {
+  .minimap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .minimap svg {
+    width: 100%;
+    max-width: 680px;
+    height: auto;
+    margin: 0 auto;
+  }
+  .us-map-legend { width: 100%; max-width: 680px; }
 }
 .us-map-frame {
   position: relative;
@@ -1572,6 +1591,45 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   margin-top: 4px;
   max-width: 100%;
 }
+.trio-rate-core {
+  position: relative;
+  display: inline-block;
+  text-align: center;
+}
+.trio-rate-flag {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  margin-left: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  line-height: 1;
+  pointer-events: auto;
+  white-space: nowrap;
+  z-index: 3;
+}
+.trio-rate-flag-mark {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.trio-rate-info {
+  width: 1.05rem;
+  height: 1.05rem;
+  font-size: 0.62rem;
+  flex: 0 0 auto;
+}
+.trio-rate-flag-word {
+  display: block;
+  margin-top: 4px;
+  color: var(--accent);
+  font-size: 0.58rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-align: center;
+}
 .stat-trio,
 .trio-col,
 .trio-label,
@@ -1816,6 +1874,17 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   overflow-wrap: break-word;
   word-break: break-word;
 }
+.count-history th:nth-child(1), .count-history td:nth-child(1) { width: 16%; }
+.count-history th:nth-child(2), .count-history td:nth-child(2) { width: 22%; }
+.count-history th:nth-child(3), .count-history td:nth-child(3) { width: 36%; }
+.count-history th:nth-child(4), .count-history td:nth-child(4) { width: 26%; }
+.map-only-note {
+  margin: 8px 0 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 550;
+}
 .count-history { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .count-history th, .count-history td { text-align: left; padding: 6px 10px 6px 0; }
 .count-history th { color: var(--muted); font-weight: 650; }
@@ -2051,6 +2120,22 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 .card-sec .stat-trio { margin: 0 0 8px; }
 .card-sec .data-confidence-flag { margin: 0 0 8px; }
 .card-sec .goal-50 { margin: 0; }
+.card-sec .prod-weeks { margin: 6px 0 0; }
+.prod-weeks {
+  color: var(--ink);
+  font-size: 0.98rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  margin: 0 0 16px;
+}
+.prod-weeks.na { color: var(--dim); font-weight: 550; }
+.prod-weeks .label-with-info { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.prod-weeks .sat-info-btn { flex: 0 0 auto; }
+.prod-weeks-keep { white-space: nowrap; display: inline-flex; align-items: baseline; gap: 4px; }
+.prod-weeks .label-with-info { column-gap: 4px; }
+.prod-weeks-text { white-space: normal; }
+.stage:not(.full-stage) .prod-weeks { font-size: 0.88rem; margin: 4px 0 0; }
 .card-sec .panel-metrics { margin: 0; column-gap: 14px; row-gap: 6px; }
 @media (max-width: 320px) {
   .panel-metrics { grid-template-columns: 1fr; }
@@ -2207,11 +2292,27 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
     justify-content: center;
     overflow: hidden;
   }
+  .stage:not(.full-stage) .card-map {
+    position: relative;
+  }
   .stage:not(.full-stage) .card-map-inner {
     width: 100%;
     height: 100%;
     max-width: 100%;
     max-height: 100%;
+    aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
+  }
+  /* Fill the frame height and pin to the right so wide fences cover
+     (overflow left) and narrower ones letterbox on the left. */
+  .stage:not(.full-stage) .card-map-inner.map-fill-frame {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    left: auto;
+    width: auto;
+    height: calc(100% - 6px);
+    max-width: none;
+    max-height: none;
     aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
   }
   .stage:not(.full-stage) .card-caption {

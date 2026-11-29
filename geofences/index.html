@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tesla Robotaxi: Crossing the Chasm</title>
   <meta name="description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
-  <link rel="canonical" href="https://mrdanielbar.github.io/cybercab-geofence-stats/geofences/">
+  <link rel="canonical" href="https://mrdanielbar.github.io/tesla-robotaxi-crossing-the-chasm/geofences/">
   <meta property="og:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <meta property="og:url" content="https://mrdanielbar.github.io/cybercab-geofence-stats/geofences/">
+  <meta property="og:url" content="https://mrdanielbar.github.io/tesla-robotaxi-crossing-the-chasm/geofences/">
   <meta property="og:type" content="website">
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
@@ -155,6 +155,20 @@
               </div>
           </div>
           <p class="goal-50" id="stat-50-line">50% of adoption goal by Jul 2027 (est.)</p>
+
+          <div class="prod-weeks" id="stat-prod-weeks">
+            <span class="label-with-info">
+              <span class="prod-weeks-text">Weeks of Cybercab production to 50%:</span>
+              <span class="prod-weeks-keep">
+                <span class="prod-weeks-n">—</span><span class="prod-weeks-units"> weeks (est.)</span>
+                <button type="button" class="sat-info-btn" id="btn-prod-weeks-info" aria-expanded="false" aria-controls="prod-weeks-info-pop" aria-label="About the Cybercab production rate">i</button>
+                <span class="sat-info-pop" id="prod-weeks-info-pop" hidden>
+                  <p>Rate: 106 Cybercabs/week.</p>
+                  <p>Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
+                </span>
+              </span>
+            </span>
+          </div>
         </div>
 
         <div class="card-sec card-sec-fleet">
@@ -294,6 +308,20 @@
           </div>
 
           <p class="goal-50" id="full-stat-50-line">50% of adoption goal by Jul 2027 (est.)</p>
+
+          <div class="prod-weeks" id="full-stat-prod-weeks">
+            <span class="label-with-info">
+              <span class="prod-weeks-text">Weeks of Cybercab production to 50%:</span>
+              <span class="prod-weeks-keep">
+                <span class="prod-weeks-n">—</span><span class="prod-weeks-units"> weeks (est.)</span>
+                <button type="button" class="sat-info-btn" id="full-btn-prod-weeks-info" aria-expanded="false" aria-controls="full-prod-weeks-info-pop" aria-label="About the Cybercab production rate">i</button>
+                <span class="sat-info-pop" id="full-prod-weeks-info-pop" hidden>
+                  <p>Rate: 106 Cybercabs/week.</p>
+                  <p>Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
+                </span>
+              </span>
+            </span>
+          </div>
           </div>
 
           <div class="card-sec card-sec-fleet">
@@ -383,18 +411,6 @@
                 </div>
               </div>
             </details>
-            <details class="full-section" id="full-sec-counts">
-              <summary>Robotaxi counts</summary>
-              <div class="section-body">
-                <div id="full-count-spark" class="full-count-spark" role="img" aria-label="Published in-service counts"></div>
-                <div class="count-table-wrap">
-                  <table class="count-history">
-                    <thead><tr><th>Date</th><th>In service (robotaxis)</th><th>Source</th><th>Note</th></tr></thead>
-                    <tbody id="full-count-history"></tbody>
-                  </table>
-                </div>
-              </div>
-            </details>
             <details class="full-section" id="full-sec-vmt">
               <summary>VMT</summary>
               <div class="section-body">
@@ -414,6 +430,18 @@
 
         </aside>
       </div>
+      <details class="full-section full-sec-wide" id="full-sec-counts">
+              <summary>Robotaxi counts</summary>
+              <div class="section-body">
+                <div id="full-count-spark" class="full-count-spark" role="img" aria-label="Published in-service counts"></div>
+                <div class="count-table-wrap">
+                  <table class="count-history">
+                    <thead><tr><th>Date</th><th>In service (robotaxis)</th><th>Source</th><th>Note</th></tr></thead>
+                    <tbody id="full-count-history"></tbody>
+                  </table>
+                </div>
+              </div>
+            </details>
       <details class="full-section full-sec-wide" id="full-sec-ranking">
               <summary>City ranking</summary>
               <div class="section-body">

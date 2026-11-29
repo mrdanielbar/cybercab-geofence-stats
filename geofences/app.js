@@ -39,6 +39,7 @@ const state = {
   inflight: false,
   lastSubmit: 0,
 };
+window.state = state;
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -102,6 +103,19 @@ function cardSrc(city) {
     (state.data && state.data.card_image_suffix) ||
     "-geofence-v4.15.png";
   return `${city.card_stem}${suffix}`;
+}
+
+function mapViewFor(cityOrSlug) {
+  /* Prefer the card image stem. Austin's file is austin-2026-11-09
+     (1422×1058) while mapView.austin is the older 1272×1058 crop. */
+  const views = state.mapView || {};
+  const city = typeof cityOrSlug === "object" && cityOrSlug
+    ? cityOrSlug
+    : ((state.cities || []).find((c) => c.slug === cityOrSlug) || null);
+  const stem = city && city.card_stem;
+  if (stem && views[stem]) return views[stem];
+  const slug = (city && city.slug) || (typeof cityOrSlug === "string" ? cityOrSlug : "");
+  return views[slug] || {};
 }
 
 function fmtInt(n) {
@@ -358,6 +372,15 @@ const SECONDARY_DOTS = [
 ];
 const SECONDARY_SLUGS = new Set(SECONDARY_DOTS.map((d) => d.slug));
 
+function isMapOnlySlug(s) {
+  /* LA and Phoenix are secondary dots with no geofence card. */
+  return !!(s && SECONDARY_DOTS.some((d) => d.slug === s && d.lon != null));
+}
+
+function isViewSlug(s) {
+  return isCitySlug(s) || isMapOnlySlug(s);
+}
+
 function buildMiniMap() {
   const host = $("#minimap");
   host.innerHTML = "";
@@ -421,9 +444,10 @@ function buildMiniMap() {
     if (pins.some((p) => p.slug === d.slug)) continue;
     if (d.lon == null || d.lat == null) continue;
     const [x, y] = project(d.lon, d.lat);
+    const sel = d.slug === state.selected;
     pins.push({
       city: { ...d, pct_of_goal: null, secondaryOnly: true },
-      slug: d.slug, x, y, r: 3, sel: false, secondary: true, hasCard: false,
+      slug: d.slug, x, y, r: sel ? 4 : 3, sel, secondary: true, hasCard: false,
     });
   }
 
@@ -496,20 +520,28 @@ function buildMiniMap() {
     if (pin && pin.group) pin.group.classList.toggle("is-hover", !!on);
     if (pin && pin.labelGroup) pin.labelGroup.classList.toggle("is-hover", !!on);
   }
+  let pinnedHover = null;
   function showHover(pin) {
     for (const other of pins) setPinEmphasis(other, other === pin);
   }
-  function hideHover(pin) {
+  function hideHover(pin, force) {
+    if (!force && pinnedHover && (!pin || pinnedHover === pin)) return;
+    if (force) pinnedHover = null;
     if (pin) setPinEmphasis(pin, false);
     else for (const other of pins) setPinEmphasis(other, false);
+  }
+  function pinHoverLabel(pin) {
+    if (pinnedHover && pinnedHover !== pin) setPinEmphasis(pinnedHover, false);
+    pinnedHover = pin;
+    showHover(pin);
   }
 
 
   for (const pin of pins) {
     const { city, x, y, sel } = pin;
     const g = document.createElementNS(svgNS, "g");
-    g.style.cursor = "pointer";
-    g.setAttribute("class", "pin-group" + (sel ? " selected" : ""));
+    g.style.cursor = pin.hasCard ? "pointer" : "default";
+    g.setAttribute("class", "pin-group" + (sel ? " selected" : "") + (pin.hasCard ? "" : " no-card"));
     pin.group = g;
     const circ = document.createElementNS(svgNS, "circle");
     const pinClass = [
@@ -534,7 +566,7 @@ function buildMiniMap() {
       selectCity(city.slug, { fromPicker: true, scrollToCard: true });
     };
     g.style.touchAction = "none";
-    g.style.cursor = "pointer";
+    g.style.cursor = pin.hasCard ? "pointer" : "default";
     g.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); }
     });
@@ -570,8 +602,8 @@ function buildMiniMap() {
   for (const pin of pins) {
     const box = pin.labelBox;
     const lg = document.createElementNS(svgNS, "g");
-    lg.setAttribute("class", "pin-label-group" + (pin.sel ? " selected" : ""));
-    lg.style.cursor = "pointer";
+    lg.setAttribute("class", "pin-label-group" + (pin.sel ? " selected" : "") + (pin.hasCard ? "" : " no-card"));
+    lg.style.cursor = pin.hasCard ? "pointer" : "default";
     const bg = document.createElementNS(svgNS, "rect");
     bg.setAttribute("class", "pin-label-bg");
     bg.setAttribute("x", box.x0.toFixed(1));
@@ -609,7 +641,12 @@ function buildMiniMap() {
     });
     lg.addEventListener("pointerdown", (e) => {
       if (e.button != null && e.button !== 0) return;
-      if (!pin.hasCard) return;
+      if (!pin.hasCard) {
+        e.preventDefault();
+        e.stopPropagation();
+        pinHoverLabel(pin);
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       selectCity(pin.slug, { fromPicker: true, scrollToCard: true });
@@ -667,7 +704,10 @@ function buildMiniMap() {
   svg.addEventListener("pointerdown", (e) => {
     if (e.button != null && e.button !== 0) return;
     const slug = pinSlugAt(e.clientX, e.clientY);
-    if (!slug) return;
+    if (!slug) {
+      if (pinnedHover) hideHover(pinnedHover, true);
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     svg._armedSlug = slug;
@@ -685,7 +725,11 @@ function buildMiniMap() {
     if (!slug || (ptr != null && e.pointerId !== ptr)) return;
     const up = pinSlugAt(e.clientX, e.clientY) || slug;
     const pin = pins.find((p) => p.slug === up);
-    if (!pin || !pin.hasCard) return;
+    if (!pin) return;
+    if (!pin.hasCard) {
+      pinHoverLabel(pin);
+      return;
+    }
     selectCity(up, { fromPicker: true, scrollToCard: true });
   });
   svg.addEventListener("pointercancel", () => {
@@ -1190,7 +1234,7 @@ function isNaGrowthText(text) {
   return !s || s === "n/a" || s.startsWith("growth n/a") || /^n\/a\b/i.test(s);
 }
 
-function setTrioGrowth(el, text) {
+function setTrioGrowth(el, text, flag) {
   if (!el) return;
   const na = isNaGrowthText(text);
   el.className = trioClass(na);
@@ -1204,18 +1248,50 @@ function setTrioGrowth(el, text) {
     el.textContent = text;
     return;
   }
-  el.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
+  const core = document.createElement("span");
+  core.className = "trio-rate-core";
+  core.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
   const unit = document.createElement("span");
   unit.className = "trio-unit";
-  unit.textContent = "/wk";
-  el.appendChild(unit);
   const extra = (m[4] || "").trim();
-  if (extra) {
-    const flag = document.createElement("span");
-    flag.className = "trio-flag";
-    flag.textContent = extra;
-    el.appendChild(flag);
+  const useEst = !!(flag && (flag.est || flag === true)) || /\best\.?\b/i.test(extra);
+  unit.textContent = useEst ? "/wk est." : "/wk";
+  core.appendChild(unit);
+  if (flag) {
+    el.classList.add("has-rate-flag");
+    const why = typeof flag === "string" ? flag : (flag.reason || flag.title || "Unsustainable growth rate (est.)");
+    const flagEl = document.createElement("span");
+    flagEl.className = "trio-rate-flag";
+    flagEl.title = why;
+    const mark = document.createElement("span");
+    mark.className = "trio-rate-flag-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = "▲";
+    const info = document.createElement("button");
+    info.type = "button";
+    info.className = "sat-info-btn trio-rate-info";
+    info.textContent = "i";
+    info.title = why;
+    info.setAttribute("aria-label", why);
+    const isFull = !!(el.id && el.id.startsWith("full-"));
+    const popId = isFull ? "full-growth-info-pop" : "growth-info-pop";
+    const btnId = isFull ? "full-btn-growth-info" : "btn-growth-info";
+    info.setAttribute("aria-controls", popId);
+    info.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const src = document.getElementById(btnId);
+      if (src) src.click();
+    });
+    flagEl.append(mark, info);
+    core.appendChild(flagEl);
+    const word = document.createElement("span");
+    word.className = "trio-rate-flag-word";
+    word.textContent = "unsustainable";
+    word.title = why;
+    core.appendChild(word);
   }
+  el.appendChild(core);
 }
 
 function setTrioWeek(el, wk) {
@@ -1253,24 +1329,27 @@ function naGrowthText(city) {
 }
 
 function observedWeeklyLabel(city) {
+  const flag = (window.growthModel && typeof window.growthModel.rateFlagInfo === "function")
+    ? window.growthModel.rateFlagInfo(city && city.slug)
+    : null;
   if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
     const p = window.growthModel.paramsFor(city.slug);
-    if (p && p.weekly != null && (p.source === "fitted" || p.source === "custom" || p.source === "global" || p.source === "capped")) {
-      const tag = city.slug === "houston" && p.source !== "custom" ? " (fence grew ~10×)" : "";
-      const cap = p.source === "capped" && p.measuredWeekly != null
-        ? ` (capped; measured ${(p.measuredWeekly * 100).toFixed(1)}%)`
-        : "";
-      return { text: `${(p.weekly * 100).toFixed(1)}%/wk${cap}${tag}`, observed: p.source !== "custom", weekly: p.weekly };
-    }
-    if (p && (p.source === "none" || p.source === "assumed" || p.weekly == null)) {
-      return { text: naGrowthText(city), observed: false, weekly: null };
+    if (p && p.weekly != null) {
+      const text = `${(p.weekly * 100).toFixed(1)}%/wk`;
+      return {
+        text,
+        observed: p.source === "fitted" || p.source === "capped" || p.source === "data",
+        weekly: p.weekly,
+        flag,
+      };
     }
   }
-  if (city.weekly_fleet_growth == null) return { text: "n/a", observed: false, weekly: null };
-  /* Card figure is a measured window when a note is present; still a real rate. */
+  if (city.weekly_fleet_growth == null) {
+    return { text: "5.0%/wk", observed: false, weekly: 0.05, flag: flag || { reason: "Showing the 5%/wk default (est.).", est: true } };
+  }
   const n = (city.weekly_fleet_growth * 100);
   const text = Math.abs(n - Math.round(n)) < 0.05 ? `${Math.round(n)}%/wk` : `${n.toFixed(1)}%/wk`;
-  return { text, observed: true, weekly: city.weekly_fleet_growth };
+  return { text, observed: true, weekly: city.weekly_fleet_growth, flag };
 }
 
 function rankLineText(city) {
@@ -1288,13 +1367,13 @@ function rankLineText(city) {
 function tileGrowthLabel(city) {
   if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
     const p = window.growthModel.paramsFor(city.slug);
-    if (p && p.weekly != null && (p.source === "fitted" || p.source === "custom" || p.source === "global" || p.source === "capped")) {
-      const tag = city.slug === "houston" && p.source !== "custom" ? " (fence grew ~10×)" : "";
-      return { text: `${(p.weekly * 100).toFixed(1)}%/wk${tag}`, na: false };
+    if (p && p.weekly != null) {
+      const flag = window.growthModel.rateFlagInfo ? window.growthModel.rateFlagInfo(city.slug) : null;
+      const est = flag ? " est." : "";
+      return { text: `${(p.weekly * 100).toFixed(1)}%/wk${est}`, na: false };
     }
-    return { text: naGrowthText(city), na: true };
   }
-  if (city.weekly_fleet_growth == null) return { text: naGrowthText(city), na: true };
+  if (city.weekly_fleet_growth == null) return { text: "5.0%/wk est.", na: false };
   const n = city.weekly_fleet_growth * 100;
   const text = Math.abs(n - Math.round(n)) < 0.05 ? `${Math.round(n)}%/wk` : `${n.toFixed(1)}%/wk`;
   return { text, na: false };
@@ -1451,6 +1530,7 @@ function clearCompactMapSizing(stage) {
   const crop = stage.querySelector(".card-crop");
   const host = stage.querySelector(".card-map");
   const inner = stage.querySelector(".card-map-inner");
+  if (inner) inner.classList.remove("map-fill-frame");
   if (pane) pane.style.height = "";
   for (const el of [crop, host, inner]) {
     if (!el) continue;
@@ -1485,8 +1565,8 @@ function sizeCompactMapInner() {
   const pane = stage.querySelector(":scope > .card-pane");
   const panel = stage.querySelector(":scope > .panel");
   if (!inner || !host || !crop || !pane || !panel) return;
-  const slug = window.state && state.selected;
-  const view = (state.mapView || {})[slug] || {};
+  const slug = state.selected;
+  const view = mapViewFor(slug);
   const mapW = Number(view.map_w) || Number(getComputedStyle(inner).getPropertyValue("--map-w")) || 1272;
   const mapH = Number(view.map_h) || Number(getComputedStyle(inner).getPropertyValue("--map-h")) || 1058;
   const mapY0 = view.map_y == null ? 0 : Number(view.map_y);
@@ -1502,10 +1582,11 @@ function sizeCompactMapInner() {
     el.style.setProperty("--map-h", mapH);
   }
 
-  /* Reset JS sizing so we can measure the stats pane at a trial width,
-     then size the tight fence crop to that height (scale, no empty
-     basemap, no letterbox). */
+  /* Reset JS sizing, then fit the crop to the stats pane height inside
+     a constant desktop stage width so switching cities does not jump
+     the layout. */
   clearCompactMapSizing(stage);
+  if (stage.hidden) return;
 
   const maxStage = Math.min(1180, Math.max(320, window.innerWidth - 48));
   const gap = 20;
@@ -1513,48 +1594,19 @@ function sizeCompactMapInner() {
   const maxStats = 352;
   const aspect = (mapW > 0 && mapH > 0) ? (mapW / mapH) : 1.2;
 
-  const trialStats = Math.min(maxStats, Math.max(minStats, Math.round(maxStage * 0.30)));
+  const statsW = Math.min(maxStats, Math.max(minStats, Math.round(maxStage * 0.30)));
   stage.style.width = `${maxStage}px`;
-  stage.style.gridTemplateColumns = `${trialStats}px minmax(0, 1fr)`;
+  stage.style.gridTemplateColumns = `${statsW}px minmax(0, 1fr)`;
   void panel.offsetHeight;
   let statsH = Math.round(panel.getBoundingClientRect().height);
   if (statsH < 120) return;
 
+  const cropW = maxStage - gap - statsW;
   let cropH = statsH;
-  let cropW = Math.round(cropH * aspect);
-  let statsW;
-  if (cropW + minStats + gap <= maxStage) {
-    statsW = Math.min(maxStats, Math.max(minStats, maxStage - gap - cropW));
-    /* Prefer a tight stage: give leftover width back by shrinking the stage
-       once stats has a comfortable column. */
-    const tight = statsW + gap + cropW;
-    stage.style.width = `${Math.min(maxStage, tight)}px`;
-    stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
-    void panel.offsetHeight;
-    const statsH2 = Math.round(panel.getBoundingClientRect().height);
-    if (Math.abs(statsH2 - cropH) > 2) {
-      cropH = statsH2;
-      cropW = Math.round(cropH * aspect);
-      if (statsW + gap + cropW > maxStage) {
-        cropW = maxStage - gap - statsW;
-      } else {
-        statsW = Math.min(maxStats, Math.max(minStats, maxStage - gap - cropW));
-      }
-      stage.style.width = `${Math.min(maxStage, statsW + gap + cropW)}px`;
-      stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
-    }
-  } else {
-    /* Very wide fences (Miami, Orlando): use the remaining width and
-       cover-zoom the tight crop to the stats height, keeping the
-       zigzag / caption on the right. */
-    statsW = minStats;
-    cropW = maxStage - gap - statsW;
-    cropH = statsH;
-    stage.style.width = `${maxStage}px`;
-    stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
-    void panel.offsetHeight;
-    cropH = Math.round(panel.getBoundingClientRect().height);
-  }
+  stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
+  void panel.offsetHeight;
+  const statsH2 = Math.round(panel.getBoundingClientRect().height);
+  if (Math.abs(statsH2 - cropH) > 2) cropH = statsH2;
 
   crop.style.width = `${cropW}px`;
   crop.style.height = `${cropH}px`;
@@ -1563,34 +1615,16 @@ function sizeCompactMapInner() {
   host.style.position = "relative";
   host.style.overflow = "hidden";
 
-  const cropAspect = cropW / Math.max(1, cropH);
-  const needCover = aspect > cropAspect + 0.01;
-  if (needCover) {
-    /* Fill the frame height; overflow the extra width to the left so the
-       range coil and two-line caption stay in view. */
-    const pad = 6; /* .card-map 3px inset on each side */
-    const visH = Math.max(1, cropH - pad);
-    const visW = visH * aspect;
-    inner.style.position = "absolute";
-    inner.style.height = `${visH}px`;
-    inner.style.width = `${visW}px`;
-    inner.style.maxWidth = "none";
-    inner.style.maxHeight = "none";
-    inner.style.aspectRatio = `${mapW} / ${mapH}`;
-    inner.style.top = "3px";
-    inner.style.right = "3px";
-    inner.style.left = "auto";
-  } else {
-    inner.style.position = "";
-    inner.style.width = "100%";
-    inner.style.height = "100%";
-    inner.style.maxWidth = "100%";
-    inner.style.maxHeight = "100%";
-    inner.style.aspectRatio = `${mapW} / ${mapH}`;
-    inner.style.top = "";
-    inner.style.right = "";
-    inner.style.left = "";
-  }
+  inner.style.aspectRatio = `${mapW} / ${mapH}`;
+  inner.classList.add("map-fill-frame");
+  inner.style.position = "absolute";
+  inner.style.top = "3px";
+  inner.style.right = "3px";
+  inner.style.left = "auto";
+  inner.style.height = "calc(100% - 6px)";
+  inner.style.width = "auto";
+  inner.style.maxWidth = "none";
+  inner.style.maxHeight = "none";
 }
 
 function bindCompactMapHeight() {
@@ -1603,7 +1637,7 @@ function bindCompactMapHeight() {
 }
 
 function applyCardCrop(city) {
-  const view = (state.mapView || {})[city && city.slug] || {};
+  const view = mapViewFor(city);
   const mapW = Number(view.map_w) || MAP_AXES.w;
   const mapH = Number(view.map_h) || MAP_AXES.h;
   const figW = Number(view.fig_w) || mapW;
@@ -1632,7 +1666,7 @@ function renderPlaceLabels(city, hostId) {
   host.innerHTML = "";
   const fence = state.fences && state.fences.get(city.slug);
   if (!fence) return;
-  const view = (state.mapView || {})[city.slug];
+  const view = mapViewFor(city);
   const ext = (view && view.extent) || mapExtentForFence(fence, city.lat);
   if (!ext) return;
   const labels = [];
@@ -1644,15 +1678,33 @@ function renderPlaceLabels(city, hostId) {
     if (seen.has(key)) return;
     seen.add(key);
     const [x, y] = lonLatToMerc(lon, lat);
-    const left = ((x - ext[0]) / (ext[2] - ext[0])) * 100;
-    const top = ((ext[3] - y) / (ext[3] - ext[1])) * 100;
+    let left = ((x - ext[0]) / (ext[2] - ext[0])) * 100;
+    let top = ((ext[3] - y) / (ext[3] - ext[1])) * 100;
     /* Keep labels off the range-bar column, scale bar, and edges. */
     if (left < 4 || left > 82 || top < 6 || top > 88) return;
-    /* Drop labels that would pile on a neighbor. */
-    for (const other of labels) {
-      const dx = other.left - left;
-      const dy = (other.top - top) * 1.4;
-      if (dx * dx + dy * dy < 220) return;
+    /* Nudge overlapping labels (SF/Oakland) instead of dropping one. */
+    const collides = (L, T) => labels.some((other) => {
+      const dx = other.left - L;
+      const dy = (other.top - T) * 1.4;
+      return dx * dx + dy * dy < 220;
+    });
+    if (collides(left, top)) {
+      const tries = [
+        [0, 9], [0, -9], [10, 0], [-10, 0],
+        [8, 8], [8, -8], [-8, 8], [-8, -8],
+        [0, 14], [0, -14], [14, 0], [-14, 0],
+        [12, 10], [-12, 10], [12, -10], [-12, -10],
+      ];
+      let placed = false;
+      for (const [dx, dy] of tries) {
+        const L = left + dx, T = top + dy;
+        if (L < 4 || L > 82 || T < 6 || T > 88) continue;
+        if (!collides(L, T)) { left = L; top = T; placed = true; break; }
+      }
+      if (!placed) {
+        /* Last resort: keep both, slightly below the earlier one. */
+        top = Math.min(88, top + 12);
+      }
     }
     labels.push({ name, left, top });
   };
@@ -1678,7 +1730,31 @@ function renderPlaceLabels(city, hostId) {
 
 function renderPanel() {
   const city = state.cities.find((c) => c.slug === state.selected);
-  if (!city) return;
+  const stage = document.getElementById("compact-card");
+  let note = document.getElementById("map-only-note");
+  if (!note) {
+    note = document.createElement("p");
+    note.id = "map-only-note";
+    note.className = "map-only-note";
+    note.hidden = true;
+    if (stage && stage.parentNode) stage.parentNode.insertBefore(note, stage.nextSibling);
+  }
+  if (!city) {
+    if (stage) {
+      stage.hidden = true;
+      clearCompactMapSizing(stage);
+    }
+    if (isMapOnlySlug(state.selected)) {
+      const d = SECONDARY_DOTS.find((x) => x.slug === state.selected);
+      note.hidden = false;
+      note.textContent = `${(d && (d.name || d.short_name)) || state.selected} — no geofence card yet.`;
+    } else {
+      note.hidden = true;
+    }
+    return;
+  }
+  if (stage) stage.hidden = false;
+  note.hidden = true;
   renderCityCard(city);
 }
 
@@ -1744,10 +1820,12 @@ function renderCityCard(city) {
   const lowConf = !!(window.hasLowSampleConfidence && window.hasLowSampleConfidence(city));
   setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, lowConf);
   setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, lowConf);
+  setProdWeeksLine(document.getElementById("stat-prod-weeks"), city);
+  setProdWeeksLine(document.getElementById("full-stat-prod-weeks"), city);
 
   const obs = observedWeeklyLabel(city);
-  setTrioGrowth(document.getElementById("stat-growth"), obs.text);
-  setTrioGrowth(document.getElementById("full-stat-growth"), obs.text);
+  setTrioGrowth(document.getElementById("stat-growth"), obs.text, obs.flag);
+  setTrioGrowth(document.getElementById("full-stat-growth"), obs.text, obs.flag);
 
   let n = city.robotaxis;
   if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
@@ -1900,7 +1978,8 @@ function parseViewHash() {
   const queryCity = snap.city
     || new URLSearchParams(location.search).get("city")
     || "";
-  const slug = isCitySlug(hashPart) ? hashPart : (isCitySlug(queryCity) ? queryCity : "");
+  const slug = isViewSlug(hashPart) ? hashPart : (isViewSlug(queryCity) ? queryCity : "");
+  /* Map-only cities have no full card; keep #los-angeles, not #los-angeles/full. */
   const full = isCitySlug(hashPart) && view === "full";
   return { slug, full };
 }
@@ -2021,6 +2100,37 @@ window.fillDoumaNowCounts = function fillDoumaNowCounts(city) {
 }
 
 window.setGoal50Line = setGoal50Line;
+
+const CYBERCAB_PROD_PER_WEEK = 106;
+
+function fleetGoalForCity(city) {
+  /* 100% fleet = the Douma goal already used as the card's 400-per-100k
+     denominator (1 robotaxi per 250 residents). Not a VMT-derived fleet. */
+  if (!city) return null;
+  const raw = (typeof goalForCity === "function" ? goalForCity(city) : null)
+    ?? city.douma_goal
+    ?? city.K;
+  const n = Number(raw);
+  return (!Number.isNaN(n) && n > 0) ? n : null;
+}
+
+function weeksOfProductionTo50(city) {
+  const fleet = fleetGoalForCity(city);
+  if (fleet == null) return null;
+  return Math.round((0.5 * fleet) / CYBERCAB_PROD_PER_WEEK);
+}
+
+function setProdWeeksLine(el, city) {
+  if (!el) return;
+  const n = weeksOfProductionTo50(city);
+  el.classList.toggle("na", n == null);
+  const num = el.querySelector(".prod-weeks-n");
+  const units = el.querySelector(".prod-weeks-units");
+  if (num) num.textContent = n == null ? "n/a" : String(n);
+  if (units) units.hidden = n == null;
+}
+
+window.setProdWeeksLine = setProdWeeksLine;
 window.USE_ADJUSTED_GOAL = USE_ADJUSTED_GOAL;
 
 function setOtherFleets(id, infoId, slug) {
@@ -2500,7 +2610,7 @@ function revealJumpTarget(target, opts) {
     if (node.tagName === "DETAILS") node.open = true;
     node = node.parentElement;
   }
-  const color = opts.color || cityAccent(opts.slug || (window.state && state.selected));
+  const color = opts.color || cityAccent(opts.slug || state.selected);
   const pulse = (el) => {
     if (!el) return;
     el.style.setProperty("--jump-color", color);
@@ -2638,12 +2748,28 @@ function setupFullCard() {
     ["btn-other-info", "other-info-pop"],
     ["btn-map-info", "map-info-pop"],
     ["btn-vmt-info", "vmt-info-pop"],
+    ["btn-prod-weeks-info", "prod-weeks-info-pop"],
+    ["full-btn-prod-weeks-info", "full-prod-weeks-info-pop"],
     ["map-expand-btn-info", "map-expand-info-pop"],
   ].forEach(([b, pop]) => setupInfoButton(b, pop));
 }
 
 function selectCity(slug, opts = {}) {
-  if (!state.cities.some((c) => c.slug === slug)) return;
+  if (!isViewSlug(slug)) return;
+  if (isMapOnlySlug(slug)) {
+    state.selected = slug;
+    if (opts.fromPicker && !opts.keepStatus) setStatus("");
+    if (opts.statusHtml) setStatus(opts.statusHtml, opts.statusKind || "");
+    if (!opts.skipHash) setViewHash(slug, false);
+    if (document.body.classList.contains("full-card-open") && typeof closeFullCard === "function") {
+      closeFullCard({ skipHash: true, skipScroll: true });
+    }
+    buildChips();
+    buildMiniMap();
+    renderPanel();
+    renderCityTiles();
+    return;
+  }
   state.selected = slug;
   if (opts.fromPicker) {
     // Keep last lookup message if this is the named nearest fence; otherwise clear a stale "inside" note when picking manually.
@@ -2808,7 +2934,7 @@ async function init() {
   state.cities.forEach((c, i) => state.fences.set(c.slug, feats[i]));
 
   const boot = parseViewHash();
-  if (boot.slug && state.cities.some((c) => c.slug === boot.slug)) state.selected = boot.slug;
+  if (boot.slug && isViewSlug(boot.slug)) state.selected = boot.slug;
 
   setupSatDetail();
   setupSatInfo();
@@ -2862,7 +2988,7 @@ function bootScrollToTop() {
   const raw = decodeURIComponent((location.hash || "").replace(/^#/, ""));
   const id = raw.split("/")[0];
   const section = id && document.getElementById(id);
-  const isCity = !!(state.cities && state.cities.some((c) => c.slug === id));
+  const isCity = isViewSlug(id);
   /* City slugs and empty hash stay at the top. Only a real section id is a deep link. */
   if (!raw || isCity || raw.endsWith("/full") || !section) {
     window.scrollTo(0, 0);

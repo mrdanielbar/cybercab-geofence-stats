@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
-ROOT = Path("/workspace/cybercab-geofence-stats")
+ROOT = Path(__file__).resolve().parents[2]
 GEOF = ROOT / "geofences"
 VIEW_PATH = GEOF / "data" / "map_view.json"
 CUTOUT = ROOT / "assets" / "cybercab-cutout.png"
