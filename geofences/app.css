@@ -520,10 +520,11 @@ button:disabled { opacity: 0.55; cursor: default; }
 .source-line {
   color: var(--dim);
   font-size: 0.78rem;
-  line-height: 1.35;
-  margin: 8px 0 0;
+  line-height: 1.5;
+  margin: 12px 0 0;
+  padding-top: 10px;
 }
-#sat-info-pop .source-line { margin-top: 8px; }
+.sat-info-pop .source-line { margin-top: 12px; padding-top: 10px; }
 .sat-info-btn {
   display: inline-flex;
   align-items: center;
@@ -558,20 +559,27 @@ button:disabled { opacity: 0.55; cursor: default; }
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(100% + 6px);
-  z-index: 8;
+  top: calc(100% + 8px);
+  z-index: 20;
   background: var(--bg-2);
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 10px 12px 12px;
+  padding: 15px 16px 16px;
+  max-width: 320px;
+  width: min(320px, 90vw);
+  box-sizing: border-box;
+  font-size: 0.92rem;
+  line-height: 1.5;
   box-shadow: 0 8px 24px rgba(0,0,0,0.35);
 }
-.sat-info-spark { margin: 0 0 8px; }
+.sat-info-pop p { line-height: 1.5; margin: 0 0 10px; }
+.sat-info-pop p:last-child { margin-bottom: 0; }
+.sat-info-spark { margin: 0 0 12px; }
 .stage-nonoverlap, .sat-info-note {
   color: var(--muted);
   font-size: 0.78rem;
-  line-height: 1.4;
-  margin: 0 0 8px;
+  line-height: 1.5;
+  margin: 0 0 10px;
 }
 .sat-info-note { color: var(--dim); margin: 8px 0 0; }
 .sat-info-counts {
@@ -936,7 +944,7 @@ footer.fine {
 }
 .panel-links a { color: var(--muted); border-bottom: 1px solid var(--line); }
 .panel-links a:hover { color: var(--ink); }
-#douma-info-pop { min-width: 16rem; max-width: 22rem; }
+#douma-info-pop { min-width: 16rem; max-width: 320px; }
 #douma-info-pop .sat-detail { border-top: 0; margin-top: 8px; padding-top: 8px; }
 
 .metric-per100k { align-items: baseline; }
@@ -977,7 +985,7 @@ footer.fine {
   position: relative;
   color: var(--muted);
 }
-#douma-info-pop { min-width: 16rem; max-width: 22rem; }
+#douma-info-pop { min-width: 16rem; max-width: 320px; }
 #douma-info-pop .sat-detail { border-top: 0; margin-top: 8px; padding-top: 8px; }
 
 .map-place-labels {
@@ -1145,11 +1153,11 @@ body.full-card-open .wrap > :not(header.top):not(#full-card-view) { display: non
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  width: min(22rem, 70vw);
+  width: min(320px, 90vw);
+  max-width: 320px;
   text-align: left;
   z-index: 20;
 }
-#trio-week .sat-info-pop, #trio-growth .sat-info-pop { width: min(18rem, 70vw); }
 .rank-line { position: relative; margin: 0; display: flex; align-items: baseline; gap: 6px; flex: 0 0 auto; }
 .panel { overflow: visible; }
 .panel-title-row { align-items: baseline; }

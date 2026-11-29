@@ -896,6 +896,21 @@ function closeAllInfoPops(except) {
   }
 }
 
+const INFO_POP_BUFFER_PX = 14;
+const INFO_POP_CLOSE_MS = 300;
+
+function pointInInflated(x, y, el, buffer) {
+  if (!el || el.hidden) return false;
+  const r = el.getBoundingClientRect();
+  return x >= r.left - buffer && x <= r.right + buffer && y >= r.top - buffer && y <= r.bottom + buffer;
+}
+
+function pointerInInfoItem(x, y, item) {
+  if (pointInInflated(x, y, item.btn, INFO_POP_BUFFER_PX)) return true;
+  if (item.btn.getAttribute("aria-expanded") === "true" && pointInInflated(x, y, item.pop, INFO_POP_BUFFER_PX)) return true;
+  return false;
+}
+
 function bindInfoPopovers() {
   if (bindInfoPopovers.bound) return;
   bindInfoPopovers.bound = true;
@@ -906,6 +921,11 @@ function bindInfoPopovers() {
     const hit = infoPops.some((item) => item.btn.contains(e.target) || item.pop.contains(e.target));
     if (!hit) closeAllInfoPops();
   });
+  document.addEventListener("pointermove", (e) => {
+    for (const item of infoPops) {
+      if (typeof item.onPointerMove === "function") item.onPointerMove(e);
+    }
+  });
 }
 
 function setupInfoButton(btnId, popId) {
@@ -914,7 +934,7 @@ function setupInfoButton(btnId, popId) {
   if (!btn || !pop || btn.dataset.bound) return;
   btn.dataset.bound = "1";
   bindInfoPopovers();
-  const item = { btn, pop, pinned: false, sync: null };
+  const item = { btn, pop, pinned: false, sync: null, lastPtr: null, onPointerMove: null };
   const desktopHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   let closeTimer = null;
   const sync = (open) => {
@@ -930,15 +950,22 @@ function setupInfoButton(btnId, popId) {
     sync(true);
   };
   const scheduleClose = () => {
-    if (item.pinned) return;
-    cancelClose();
+    if (item.pinned || closeTimer) return;
     closeTimer = setTimeout(() => {
       closeTimer = null;
       if (item.pinned) return;
+      const pt = item.lastPtr;
+      if (pt && pointerInInfoItem(pt.x, pt.y, item)) return;
       const active = document.activeElement;
       if (active === btn || pop.contains(active)) return;
       sync(false);
-    }, 280);
+    }, INFO_POP_CLOSE_MS);
+  };
+  item.onPointerMove = (e) => {
+    item.lastPtr = { x: e.clientX, y: e.clientY };
+    if (pop.hidden || item.pinned || !desktopHover()) return;
+    if (pointerInInfoItem(e.clientX, e.clientY, item)) cancelClose();
+    else scheduleClose();
   };
   btn.addEventListener("click", (e) => {
     e.preventDefault();
@@ -949,9 +976,6 @@ function setupInfoButton(btnId, popId) {
   btn.addEventListener("focus", () => { if (desktopHover()) openNow(); });
   btn.addEventListener("blur", () => { if (!item.pinned) scheduleClose(); });
   btn.addEventListener("pointerenter", () => { if (desktopHover()) openNow(); });
-  btn.addEventListener("pointerleave", () => { if (desktopHover() && !item.pinned) scheduleClose(); });
-  pop.addEventListener("pointerenter", () => { if (desktopHover()) { cancelClose(); if (btn.getAttribute("aria-expanded") === "true") openNow(); } });
-  pop.addEventListener("pointerleave", () => { if (desktopHover() && !item.pinned) scheduleClose(); });
 }
 
 function setupSatInfo() {
