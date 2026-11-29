@@ -92,7 +92,8 @@ const model = {
   chartHoverMark: null,
   lastPickedSlug: null,
   zoom: { lo: 0, hi: 1 },
-  yZoom: { lo: 0, hi: 0.85 },
+  yZoom: { lo: 0, hi: 1 },
+  zoomUser: false,
 };
 
 function qs(sel, root) { return (root || document).querySelector(sel); }
@@ -1309,6 +1310,7 @@ function setupChartToggles() {
     }
     if (btn.dataset.timeline) {
       model.timeline = btn.dataset.timeline;
+      model.zoomUser = false;
       root.querySelectorAll("[data-timeline]").forEach((b) => {
         const on = b === btn;
         b.classList.toggle("is-on", on);
@@ -1436,9 +1438,7 @@ function parkFleetLine() {
   if (!slot) return;
   if (expanded) slot.appendChild(line);
   else {
-    const caption = slot.querySelector(".growth-chart-caption");
-    if (caption && caption.nextSibling) slot.insertBefore(line, caption.nextSibling);
-    else slot.appendChild(line);
+    slot.appendChild(line);
   }
 }
 
@@ -1451,6 +1451,7 @@ function openChartFrame() {
   parkPicker();
   parkCamera();
   parkFleetLine();
+  parkToolbar();
   const back = qs("#growth-chart-back");
   if (back) back.focus();
   renderChart();
@@ -1464,6 +1465,7 @@ function closeChartFrame() {
   parkToggles();
   parkPicker();
   parkCamera();
+  parkToolbar();
   renderChart();
 }
 
@@ -1619,10 +1621,12 @@ function bindChartHover(svg, histPts, wrap, W, H) {
 function ensureChartParts(host) {
   let box = host.querySelector(":scope > .growth-chart-stack");
   if (!box) {
+    const strayToolbar = host.querySelector(".growth-chart-toolbar");
+    if (strayToolbar && host.parentElement) host.parentElement.insertBefore(strayToolbar, host);
     host.innerHTML = "";
     box = document.createElement("div");
     box.className = "growth-chart-stack";
-    box.innerHTML = '<div class="growth-chart-legend"></div><div class="growth-chart-y-scrubber" role="group" aria-label="Share zoom"></div><div class="growth-chart-plot"></div><div class="growth-chart-scrubber" role="group" aria-label="Time zoom"></div><p class="growth-low-conf-line" hidden></p>';
+    box.innerHTML = '<div class="growth-chart-chrome"><div class="growth-chart-legend"></div></div><div class="growth-chart-y-scrubber" role="group" aria-label="Share zoom"></div><div class="growth-chart-plot"></div><div class="growth-chart-scrubber" role="group" aria-label="Time zoom"></div>';
     host.appendChild(box);
   } else if (!box.querySelector(".growth-chart-y-scrubber")) {
     const yEl = document.createElement("div");
@@ -1633,13 +1637,56 @@ function ensureChartParts(host) {
     if (plotEl) box.insertBefore(yEl, plotEl);
     else box.appendChild(yEl);
   }
+  let chrome = box.querySelector(":scope > .growth-chart-chrome");
+  if (!chrome) {
+    chrome = document.createElement("div");
+    chrome.className = "growth-chart-chrome";
+    const legend = box.querySelector(".growth-chart-legend");
+    box.insertBefore(chrome, box.firstChild);
+    if (legend) chrome.appendChild(legend);
+  } else {
+    const legend = box.querySelector(".growth-chart-legend");
+    if (legend && legend.parentElement !== chrome) chrome.appendChild(legend);
+  }
+  const leftover = box.querySelector(".growth-low-conf-line");
+  if (leftover) leftover.remove();
   return {
-    legend: box.querySelector(".growth-chart-legend"),
+    chrome,
+    legend: chrome.querySelector(".growth-chart-legend") || box.querySelector(".growth-chart-legend"),
     plot: box.querySelector(".growth-chart-plot"),
     yScrub: box.querySelector(".growth-chart-y-scrubber"),
     scrub: box.querySelector(".growth-chart-scrubber"),
-    low: box.querySelector(".growth-low-conf-line"),
+    low: null,
   };
+}
+
+function parkToolbar() {
+  const toolbar = qs("#growth-chart-toolbar") || qs(".growth-chart-toolbar");
+  if (!toolbar) return;
+  const host = chartExpanded() ? qs("#growth-chart-frame-plot") : qs("#growth-chart");
+  const chrome = host && host.querySelector(".growth-chart-chrome");
+  if (chrome && toolbar.parentElement !== chrome) chrome.appendChild(toolbar);
+}
+
+function alignChartChrome(parts, svg, m, W) {
+  const chrome = parts && parts.chrome;
+  const plot = parts && parts.plot;
+  if (!chrome || !plot || !svg) return;
+  const plotRect = plot.getBoundingClientRect();
+  const vbW = (svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) || W;
+  if (!(plotRect.width > 0) || !(vbW > 0)) return;
+  const scale = plotRect.width / vbW;
+  let leftPx = Math.max(0, (m.l - 8) * scale);
+  let minLeft = Infinity;
+  svg.querySelectorAll(".y-tick").forEach((t) => {
+    const r = t.getBoundingClientRect();
+    if (r.width > 0) minLeft = Math.min(minLeft, r.left - plotRect.left);
+  });
+  if (Number.isFinite(minLeft)) leftPx = Math.max(0, minLeft);
+  const rightAxis = (m.l + (W - m.l - m.r)) * scale;
+  const rightPad = Math.max(0, plotRect.width - rightAxis);
+  chrome.style.paddingLeft = `${Math.round(leftPx)}px`;
+  chrome.style.paddingRight = `${Math.round(rightPad)}px`;
 }
 
 function renderChartLegend(el) {
@@ -1665,8 +1712,15 @@ function renderChartLegend(el) {
   el.appendChild(key);
 }
 
-function renderLowConfLine(el) {
-  if (!el) return;
+function renderLowConfLine() {
+  const pop = qs("#chart-info-pop");
+  if (!pop) return;
+  let el = pop.querySelector(".chart-tip-low-conf");
+  if (!el) {
+    el = document.createElement("p");
+    el.className = "chart-tip-low-conf";
+    pop.appendChild(el);
+  }
   const names = [];
   for (const slug of model.selected) {
     const c = rec(slug);
@@ -1678,7 +1732,32 @@ function renderLowConfLine(el) {
     return;
   }
   el.hidden = false;
-  el.textContent = "⚠ Low confidence (<5 wks data): " + names.join(", ");
+  el.textContent = "Low confidence (<5 wks data): " + names.join(", ");
+}
+
+function defaultXZoom(weekMax, origin) {
+  /* Default time window: launch (0 adoption) to the latest 84% point
+     among shown cities, plus 10% of that 0→84% duration. */
+  weekMax = Math.max(Number(weekMax) || 0, 1e-6);
+  let wEnd = null;
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (!c) continue;
+    const d84 = dateForFrac(c, 0.84);
+    if (!d84) continue;
+    const w = chartWeekOf(c, d84, origin);
+    if (w == null || !Number.isFinite(w) || w <= 0) continue;
+    wEnd = wEnd == null ? w : Math.max(wEnd, w);
+  }
+  if (wEnd == null) return { lo: 0, hi: 1 };
+  const hi = Math.min(1, (wEnd * 1.10) / weekMax);
+  return { lo: 0, hi: Math.max(hi, 0.03) };
+}
+
+function applyDefaultXZoom(weekMax, origin) {
+  const d = defaultXZoom(weekMax, origin);
+  if (!model.zoom) model.zoom = { lo: d.lo, hi: d.hi };
+  clampZoom(d.lo, d.hi);
 }
 
 function clampZoom(lo, hi) {
@@ -1826,12 +1905,12 @@ function renderScrubber(el, opts) {
     apply: () => { renderChart(); },
     liveKey: "_scrubLive",
     axis: "x",
-    reset: () => clampZoom(0, 1),
+    reset: () => { model.zoomUser = false; applyDefaultXZoom(weekMax, opts.origin); },
   });
   el.appendChild(svg);
 }
 
-const DEFAULT_Y_ZOOM = { lo: 0, hi: 0.85 };
+const DEFAULT_Y_ZOOM = { lo: 0, hi: 1 };
 
 function clampYZoom(lo, hi) {
   lo = Math.max(0, Math.min(1, lo));
@@ -1921,6 +2000,7 @@ function bindAxisScrubEvents(svg, opts) {
     if (!moved) {
       moved = true;
       mode = (which === "lo" || which === "hi") ? which : "pan";
+      if (axis === "x") model.zoomUser = true;
     }
     const t = tFromEvent(ev);
     if (mode === "lo") clamp(t, getHi());
@@ -1934,7 +2014,10 @@ function bindAxisScrubEvents(svg, opts) {
       const t = ev && ev.clientX != null ? tFromEvent(ev) : startT;
       const lo = getLo(), hi = getHi();
       const span = hi - lo;
-      if (t < lo || t > hi) clamp(t - span / 2, t + span / 2);
+      if (t < lo || t > hi) {
+        if (axis === "x") model.zoomUser = true;
+        clamp(t - span / 2, t + span / 2);
+      }
       apply();
       syncAria();
     }
@@ -1954,6 +2037,7 @@ function bindAxisScrubEvents(svg, opts) {
   svg.addEventListener("wheel", (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
+    if (axis === "x") model.zoomUser = true;
     const t = tFromEvent(ev);
     const lo = getLo(), hi = getHi();
     const span = Math.max(1e-6, hi - lo);
@@ -1968,9 +2052,10 @@ function bindAxisScrubEvents(svg, opts) {
     const lo = getLo(), hi = getHi();
     const span = hi - lo;
     const step = ev.shiftKey ? 0.08 : 0.03;
-    const pan = (d) => { ev.preventDefault(); clamp(lo + d, hi + d); apply(); syncAria(); };
+    const pan = (d) => { ev.preventDefault(); if (axis === "x") model.zoomUser = true; clamp(lo + d, hi + d); apply(); syncAria(); };
     const zoomAt = (factor) => {
       ev.preventDefault();
+      if (axis === "x") model.zoomUser = true;
       const mid = (lo + hi) / 2;
       const newSpan = Math.min(1, Math.max(0.05, span * factor));
       clamp(mid - newSpan / 2, mid + newSpan / 2);
@@ -2220,8 +2305,9 @@ function renderChart() {
   } else {
     weekMax = Math.max(4, weeksBetween(origin, calEnd));
   }
-  if (!model.zoom) model.zoom = { lo: 0, hi: 1 };
-  clampZoom(model.zoom.lo, model.zoom.hi);
+  if (!model.zoomUser) applyDefaultXZoom(weekMax, origin);
+  else if (!model.zoom) model.zoom = { lo: 0, hi: 1 };
+  else clampZoom(model.zoom.lo, model.zoom.hi);
   const w0 = model.zoom.lo * weekMax;
   const w1 = model.zoom.hi * weekMax;
   const xOfDate = (date, city) => {
@@ -2345,14 +2431,14 @@ function renderChart() {
     const pct = p * 100;
     const label = Math.abs(pct - Math.round(pct)) < 1e-9 ? `${Math.round(pct)}%` : `${parseFloat(pct.toFixed(1))}%`;
     const yTickY = p === 0 ? yOf(p) - 2 : yOf(p) + 4;
-    add("text", { x: m.l - 8, y: yTickY, fill: th.axis, "font-size": tickFont, "text-anchor": "end" }).textContent = label;
+    add("text", { class: "y-tick", x: m.l - 8, y: yTickY, fill: th.axis, "font-size": tickFont, "text-anchor": "end" }).textContent = label;
   }
   if (!yTicks.some((p) => yInView(p) && Math.abs(p - yHi) < 0.02)) {
     const pct = yHi * 100;
     const label = Math.abs(pct - Math.round(pct)) < 1e-9 ? `${Math.round(pct)}%` : `${parseFloat(pct.toFixed(1))}%`;
-    add("text", { class: "y-tick-edge", x: m.l - 8, y: yOf(yHi) + 4, fill: th.axis, "font-size": tickFont, "text-anchor": "end" }).textContent = label;
+    add("text", { class: "y-tick y-tick-edge", x: m.l - 8, y: yOf(yHi) + 4, fill: th.axis, "font-size": tickFont, "text-anchor": "end" }).textContent = label;
   }
-  add("text", { x: 14, y: m.t + ih / 2, fill: th.axis, "font-size": 11, "text-anchor": "middle", transform: `rotate(-90 14 ${m.t + ih / 2})` }).textContent = "Adoption (% of saturation)";
+  add("text", { x: 14, y: m.t + ih / 2, fill: th.axis, "font-size": 11, "text-anchor": "middle", transform: `rotate(-90 14 ${m.t + ih / 2})` }).textContent = "Adoption";
 
   const yLines = [
     { p: 0.025, label: "2.5%", kind: "subtle" },
@@ -2597,13 +2683,15 @@ function renderChart() {
     });
   }
 
-  // 13:07: 50% drop to the time axis and "MMM YY est" labels below axis ticks, city color, no collisions.
+  // 50% drop to the time axis. Absolute: "MMM YY est". Relative: "Week N (est.)". Hover shows date + week.
   const fiftyMarks = marks.filter((cr) => cr.p === 0.50).sort((a, b) => a.x - b.x);
   const fiftyLabs = [];
   const fs50 = 10;
   for (const cr of fiftyMarks) {
-    const text = `${fmtMonYY(cr.date)} est`;
-    const tw = text.length * 6.1;
+    const text = relative
+      ? (cr.week != null ? `Week ${cr.week} (est.)` : "n/a")
+      : `${fmtMonYY(cr.date)} est`;
+    const tw = text.length * (relative ? 6.4 : 6.1);
     fiftyLabs.push({ cr, text, tw, x: cr.x });
   }
   const minGap = 8;
@@ -2728,8 +2816,10 @@ function renderChart() {
   }
   parts.plot.innerHTML = "";
   parts.plot.appendChild(svg);
+  parkToolbar();
   renderChartLegend(parts.legend);
-  renderLowConfLine(parts.low);
+  renderLowConfLine();
+  requestAnimationFrame(() => alignChartChrome(parts, svg, m, W));
   renderScrubber(parts.scrub, { weekMax, origin, relative, W });
   renderYScrubber(parts.yScrub, { weekMax, origin, relative, H: parts.plot.getBoundingClientRect().height || H, plotH: H, m });
   syncRightGoalCounts(svg);

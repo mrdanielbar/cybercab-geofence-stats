@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.012";
+const APP_VERSION = "v1.013";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -329,7 +329,7 @@ function circleHitsRect(cx, cy, r, x0, y0, x1, y1) {
 
 function pickHoverPlacement(pin, pins, W, H) {
   const { w, h } = hoverLabelSize(pin.city);
-  const gap = 11;
+  const gap = 8;
   const r = pin.r * 1.25; // hovered pin is slightly enlarged
   const candidates = [
     { side: "right",  cx: pin.x + r + gap + w / 2, cy: pin.y },
@@ -371,6 +371,10 @@ const SECONDARY_DOTS = [
   { slug: "phoenix", short_name: "Phoenix", name: "Phoenix", lon: -112.0740, lat: 33.4484 },
 ];
 const SECONDARY_SLUGS = new Set(SECONDARY_DOTS.map((d) => d.slug));
+/* Extra US-map pin: San Francisco opens the existing Bay Area card. */
+const ALIAS_DOTS = [
+  { slug: "san-francisco", short_name: "San Francisco", name: "San Francisco", lon: -122.4194, lat: 37.7749, opens: "bay-area" },
+];
 
 function isMapOnlySlug(s) {
   /* LA and Phoenix are secondary dots with no geofence card. */
@@ -405,7 +409,7 @@ function buildMiniMap() {
     const [x, y] = albers(c.lon, c.lat);
     bump(x, y);
   }
-  for (const d of SECONDARY_DOTS) {
+  for (const d of [...SECONDARY_DOTS, ...ALIAS_DOTS]) {
     const city = (state.cities || []).find((c) => c.slug === d.slug);
     const lon = city ? city.lon : d.lon;
     const lat = city ? city.lat : d.lat;
@@ -448,6 +452,16 @@ function buildMiniMap() {
     pins.push({
       city: { ...d, pct_of_goal: null, secondaryOnly: true },
       slug: d.slug, x, y, r: sel ? 4 : 3, sel, secondary: true, hasCard: false,
+    });
+  }
+  for (const d of ALIAS_DOTS) {
+    if (d.lon == null || d.lat == null) continue;
+    const [x, y] = project(d.lon, d.lat);
+    const opens = d.opens || d.slug;
+    const sel = opens === state.selected;
+    pins.push({
+      city: { ...d, pct_of_goal: null, secondaryOnly: true },
+      slug: opens, x, y, r: sel ? 4 : 3, sel, secondary: true, hasCard: true, opens,
     });
   }
 
@@ -1180,6 +1194,30 @@ function showNoconcealPop(btn, pop) {
     pop.style.boxShadow = "0 8px 24px rgba(0,0,0,0.35)";
     return;
   }
+  const chartWrap = btn.closest(".growth-chart-wrap, .growth-chart-frame, .growth-chart-stack");
+  if (chartWrap) {
+    if (!pop._noconcealHome) {
+      pop._noconcealHome = { parent: pop.parentElement, next: pop.nextSibling };
+    }
+    const host = (chartWrap.classList.contains("growth-chart-stack") && chartWrap)
+      || chartWrap.querySelector(".growth-chart-stack")
+      || chartWrap;
+    if (pop.parentElement !== host) host.appendChild(pop);
+    pop.style.position = "static";
+    pop.style.left = "auto";
+    pop.style.right = "auto";
+    pop.style.top = "auto";
+    pop.style.bottom = "auto";
+    pop.style.transform = "none";
+    pop.style.width = "auto";
+    pop.style.maxWidth = "100%";
+    pop.style.maxHeight = "none";
+    pop.style.overflowY = "";
+    pop.style.margin = "10px 8px 8px";
+    pop.style.zIndex = "4";
+    pop.style.boxShadow = "none";
+    return;
+  }
   const panel = btn.closest(".panel");
   if (panel && pop.parentElement !== panel) {
     if (!pop._noconcealHome) {
@@ -1790,12 +1828,19 @@ function sizeCompactMapInner() {
   const aspect = FRAME_INNER_ASPECT;
 
   if (!desktop) {
+    const popOpen = !!panel.querySelector(".sat-info-pop[data-noconceal]:not([hidden])");
     stage.style.width = "100%";
-    panel.style.height = "auto";
-    void panel.offsetHeight;
-    const naturalH = Math.round(panel.getBoundingClientRect().height);
-    const panelH = Math.max(naturalH, COMPACT_LOCK.mobilePanelH);
-    panel.style.height = `${panelH}px`;
+    if (popOpen) {
+      panel.style.minHeight = `${COMPACT_LOCK.mobilePanelH}px`;
+      panel.style.height = "auto";
+    } else {
+      panel.style.minHeight = "";
+      panel.style.height = "auto";
+      void panel.offsetHeight;
+      const naturalH = Math.round(panel.getBoundingClientRect().height);
+      const panelH = Math.max(naturalH, COMPACT_LOCK.mobilePanelH);
+      panel.style.height = `${panelH}px`;
+    }
     crop.style.width = "100%";
     const cropW = Math.round(crop.getBoundingClientRect().width) || Math.round(stage.getBoundingClientRect().width);
     const mapBoxH = cropHeightForAspect(cropW, FRAME_INNER_ASPECT);
@@ -3074,6 +3119,7 @@ function setupFullCard() {
     ["btn-prod-weeks-info", "prod-weeks-info-pop"],
     ["full-btn-prod-weeks-info", "full-prod-weeks-info-pop"],
     ["map-expand-btn-info", "map-expand-info-pop"],
+    ["btn-chart-info", "chart-info-pop"],
   ].forEach(([b, pop]) => setupInfoButton(b, pop));
 }
 

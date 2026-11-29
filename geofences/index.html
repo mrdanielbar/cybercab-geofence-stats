@@ -12,8 +12,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.012">
-  <link rel="stylesheet" href="growth.css?v=1.012">
+  <link rel="stylesheet" href="app.css?v=1.013">
+  <link rel="stylesheet" href="growth.css?v=1.013">
   <script>
     (function () {
       var pref = "dark";
@@ -520,7 +520,12 @@
         <div class="growth-chart-layout">
           <div id="growth-chart"></div>
           <div class="growth-chart-side" id="growth-chart-side">
-          <div class="growth-chart-toolbar">
+          <div class="growth-chart-toolbar" id="growth-chart-toolbar">
+            <button type="button" class="sat-info-btn" id="btn-chart-info" aria-expanded="false" aria-controls="chart-info-pop" aria-label="About the S-curve chart">i</button>
+            <div class="sat-info-pop" id="chart-info-pop" hidden data-noconceal="1">
+              <p>Solid lines are published counts. Dashed lines are the logistic projection (est.), fading toward the ceiling. Thin lines mark 2.5%, 16%, 50%, and 84%. Hover a crossing for the month and year; “reached” appears on hover only when two published counts straddle the mark. Hollow dots and “(est.)” are projections.</p>
+              <p class="chart-tip-low-conf" hidden></p>
+            </div>
             <div id="growth-chart-camera-home" class="growth-chart-camera-home">
               <button type="button" class="growth-chart-camera" id="growth-chart-camera" aria-label="Save chart as image" data-tip="Save chart as image" title="Save chart as image">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
@@ -548,7 +553,6 @@
           </div>
           </div>
         </div>
-        <p class="growth-chart-caption">Solid lines are published counts. Dashed lines are the logistic projection (est.), fading toward the ceiling. Thin lines mark 2.5%, 16%, 50%, and 84%. Hover a crossing for the month and year; “reached” appears on hover only when two published counts straddle the mark. Hollow dots and “(est.)” are projections.</p>
         <p class="growth-fleet-50" id="growth-fleet-50"></p>
       </div>
         </div>
@@ -610,7 +614,7 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.012"></script>
-  <script src="growth.js?v=1.012"></script>
+  <script src="app.js?v=1.013"></script>
+  <script src="growth.js?v=1.013"></script>
 </body>
 </html>

@@ -1581,25 +1581,32 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 .stat-trio {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 12px;
+  grid-template-rows: auto auto auto;
+  column-gap: 12px;
+  row-gap: 6px;
   align-items: start;
   margin: 4px 0 10px;
+}
+.stat-trio > .trio-col {
+  display: contents;
 }
 .trio-col {
   position: relative;
   min-width: 0;
   text-align: center;
 }
-.trio-label {
+.stat-trio .trio-label {
   display: block;
   text-align: center;
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 650;
   line-height: 1.2;
-  margin: 0 0 6px;
+  margin: 0;
   position: relative;
-  min-height: 1.2em;
+  min-height: 2.4em; /* two-line labels stay in the label row */
+  grid-row: 1;
+  align-self: start;
 }
 .stat-trio .trio-num,
 .stat-trio #stat-week,
@@ -1614,6 +1621,12 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+  grid-row: 2;
+  align-self: start;
+  text-align: center;
+}
+.stat-trio .data-confidence-flag {
+  grid-row: 3;
 }
 .stat-trio .trio-num.na,
 .stat-trio #stat-week.na,
@@ -2618,6 +2631,7 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 /* Douma (i) no-conceal: in-flow at the bottom of the stats pane (390),
    or JS-positioned as an overlay on the map pane (desktop). */
 .panel > .sat-info-pop[data-noconceal]:not([hidden]) {
+  flex: 0 0 auto;
   position: static;
   left: auto;
   right: auto;
