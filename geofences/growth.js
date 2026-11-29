@@ -466,7 +466,12 @@ function rateFlagInfo(city) {
   const thin = isThinRateData(city);
   const over = !!(meas && meas.weekly > DEFAULT_WEEKLY_CAP);
   if (!thin && !over) return null;
-  return { label: "unsustainable", reason: unsustainableReason(city), est: thin };
+  return {
+    label: "unsustainable",
+    reason: unsustainableReason(city),
+    est: thin,
+    measured: (meas && meas.weekly) || null,
+  };
 }
 
 function appliedWeekly(city) {
@@ -2535,6 +2540,13 @@ function setTrioGrowth(el, text, flag) {
     word.textContent = "unsustainable";
     word.title = why;
     core.appendChild(word);
+    const measured = (flag && typeof flag === "object") ? Number(flag.measured) : NaN;
+    if (!Number.isNaN(measured) && measured > 0) {
+      const measEl = document.createElement("span");
+      measEl.className = "trio-rate-measured";
+      measEl.textContent = `measured ${(measured * 100).toFixed(1)}%/wk`;
+      core.appendChild(measEl);
+    }
   }
   el.appendChild(core);
 }
@@ -2549,8 +2561,8 @@ function applyToPanel(city) {
   const date50 = (c.N0 != null && d50) ? fmtMonthYear(d50) : null;
   const naReason = date50 ? "" : growthNaReason(c);
   const goalText = date50
-    ? `50% of adoption goal by ${date50} (est.)`
-    : (naReason ? `50% of adoption goal: n/a — ${naReason}` : "50% of adoption goal: n/a");
+    ? `50% adoption: ${date50} (est.)`
+    : "50% adoption: n/a";
   if (typeof window.setGoal50Line === "function") {
     const rateFlag = rateFlagInfo(c);
     window.setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, !rateFlag && hasLowSampleConfidence(c));

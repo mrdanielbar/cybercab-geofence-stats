@@ -16,7 +16,8 @@ are major cities (Vintage 2025 pop ≥ 50,000) with more than 10% of the city's
 population inside the geofence. Ranks: #9 Dallas, #260 Richardson (Vintage 2025).
 Robotaxi count is 252 (est.), Robotaxi Tracker, 28 Nov 2026.
 
-Writes geofences/<slug>-geofence-v4.14.png. Does not overwrite v4.12 or earlier files.
+Writes geofences/<slug>-geofence-v4.16.png. Does not overwrite v4.15 or earlier files.
+Also: python3 geofences/scripts/render_city_v412.py --uncoil-v416  applies +8% strand spacing and a 40 px right margin in image space, then pads each crop to the compact-card 4:3 frame and centers the range-plate text. --fit-card-v416 runs only the pad/center step.
 """
 from __future__ import annotations
 
@@ -45,6 +46,17 @@ DATA = ROOT / "data"
 OUT = ROOT / "geofences"
 import sys
 import time
+if "--uncoil-v416" in sys.argv:
+    # Image-space +8% pitch and right margin on the current v4.15 crops,
+    # then pad to the compact-card 4:3 frame and center the range-plate text.
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("uncoil_serpentine_v416.py")), run_name="__main__")
+    runpy.run_path(str(Path(__file__).with_name("fit_card_maps_v416.py")), run_name="__main__")
+    sys.exit(0)
+if "--fit-card-v416" in sys.argv:
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("fit_card_maps_v416.py")), run_name="__main__")
+    sys.exit(0)
 SLUG = sys.argv[1]
 GEOJSON = DATA / f"{SLUG}_current.geojson"
 SEGS = (
@@ -147,8 +159,8 @@ FENCE_PAD_PX = 24
 FENCE_MIN_WIDTH_FRAC = 0.61
 # Fence gets a larger pad than the tight coil (never cropped).
 FENCE_MARGIN_PX = 48.0
-COIL_RIGHT_PAD_PX = 16.0
-COIL_PITCH_PX = 20.0
+COIL_RIGHT_PAD_PX = 40.0
+COIL_PITCH_PX = 21.6
 CAB_LINE_ICON_PX = 48.0
 BOT_BAND_PX = 128.0
 CURRENT_PACK = None
@@ -1440,7 +1452,7 @@ def render():
         fontsize=7.6, color="#c8c8c8", va="top", linespacing=1.35,
     )
 
-    path = OUT / f"{SLUG}-geofence-v4.14.png"
+    path = OUT / f"{SLUG}-geofence-v4.16.png"
     fig.savefig(path, dpi=100, facecolor=fig.get_facecolor())
     plt.close(fig)
     print("wrote", path, path.stat().st_size)

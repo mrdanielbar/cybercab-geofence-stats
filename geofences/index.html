@@ -12,8 +12,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.008">
-  <link rel="stylesheet" href="growth.css?v=1.008">
+  <link rel="stylesheet" href="app.css?v=1.009">
+  <link rel="stylesheet" href="growth.css?v=1.009">
   <script>
     (function () {
       var pref = "dark";
@@ -82,9 +82,6 @@
             </div>
           </div>
         </div>
-        <p class="card-caption">
-          <button type="button" class="expand-card-btn" id="btn-expand-card">Expand card</button>
-        </p>
       </div>
       <aside class="panel" aria-label="Fleet statistics">
         <div class="card-sec card-sec-title">
@@ -154,16 +151,16 @@
                 </div></span>
               </div>
           </div>
-          <p class="goal-50" id="stat-50-line">50% of adoption goal by Jul 2027 (est.)</p>
+          <p class="goal-50" id="stat-50-line">50% adoption: Jul 2027 (est.)</p>
 
           <div class="prod-weeks" id="stat-prod-weeks">
             <span class="label-with-info">
-              <span class="prod-weeks-text">Weeks of Cybercab production to 50%:</span>
               <span class="prod-weeks-keep">
-                <span class="prod-weeks-n">—</span><span class="prod-weeks-units"> weeks (est.)</span>
+                <span class="prod-weeks-n">—</span><span class="prod-weeks-units"> weeks of current Cybercab production to fill demand (est.)</span>
                 <button type="button" class="sat-info-btn" id="btn-prod-weeks-info" aria-expanded="false" aria-controls="prod-weeks-info-pop" aria-label="About the Cybercab production rate">i</button>
                 <span class="sat-info-pop" id="prod-weeks-info-pop" hidden>
-                  <p>Rate: 106 Cybercabs/week.</p>
+                  <p>50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
+                <p>Rate: 106 Cybercabs/week.</p>
                   <p>Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
                 </span>
               </span>
@@ -219,6 +216,9 @@
           </div>
         </div>
       </aside>
+      <p class="card-caption">
+        <button type="button" class="expand-card-btn" id="btn-expand-card">Expand card</button>
+      </p>
     </div>
 
     <section id="full-card-view" class="full-card-view" hidden>
@@ -309,16 +309,16 @@
             </div>
           </div>
 
-          <p class="goal-50" id="full-stat-50-line">50% of adoption goal by Jul 2027 (est.)</p>
+          <p class="goal-50" id="full-stat-50-line">50% adoption: Jul 2027 (est.)</p>
 
           <div class="prod-weeks" id="full-stat-prod-weeks">
             <span class="label-with-info">
-              <span class="prod-weeks-text">Weeks of Cybercab production to 50%:</span>
               <span class="prod-weeks-keep">
-                <span class="prod-weeks-n">—</span><span class="prod-weeks-units"> weeks (est.)</span>
+                <span class="prod-weeks-n">—</span><span class="prod-weeks-units"> weeks of current Cybercab production to fill demand (est.)</span>
                 <button type="button" class="sat-info-btn" id="full-btn-prod-weeks-info" aria-expanded="false" aria-controls="full-prod-weeks-info-pop" aria-label="About the Cybercab production rate">i</button>
                 <span class="sat-info-pop" id="full-prod-weeks-info-pop" hidden>
-                  <p>Rate: 106 Cybercabs/week.</p>
+                  <p>50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
+                <p>Rate: 106 Cybercabs/week.</p>
                   <p>Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
                 </span>
               </span>
@@ -596,7 +596,7 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.008"></script>
-  <script src="growth.js?v=1.008"></script>
+  <script src="app.js?v=1.009"></script>
+  <script src="growth.js?v=1.009"></script>
 </body>
 </html>

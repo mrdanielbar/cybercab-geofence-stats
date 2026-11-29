@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.008";
+const APP_VERSION = "v1.009";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -101,7 +101,7 @@ function cardSrc(city) {
   const suffix =
     CARD_VERSION_OVERRIDE ||
     (state.data && state.data.card_image_suffix) ||
-    "-geofence-v4.15.png";
+    "-geofence-v4.16.png";
   return `${city.card_stem}${suffix}`;
 }
 
@@ -1344,6 +1344,13 @@ function setTrioGrowth(el, text, flag) {
     word.textContent = "unsustainable";
     word.title = why;
     core.appendChild(word);
+    const measured = (flag && typeof flag === "object") ? Number(flag.measured) : NaN;
+    if (!Number.isNaN(measured) && measured > 0) {
+      const measEl = document.createElement("span");
+      measEl.className = "trio-rate-measured";
+      measEl.textContent = `measured ${(measured * 100).toFixed(1)}%/wk`;
+      core.appendChild(measEl);
+    }
   }
   el.appendChild(core);
 }
@@ -1620,18 +1627,18 @@ function syncCompactMapHeight() {
    Values are the max natural stats/map needs across the 9 cities,
    filled in after typography (17:34) and tightened after verify. */
 const COMPACT_LOCK = {
-  desktopH: 570,
+  desktopH: 590,
   mobilePanelH: 526,
-  mobileMapH: 240,
+  mobileMapH: 278,
 };
-/* 8% size reduction (~5–10%) so the baked-in serpentine is not cramped. */
-const SERPENTINE_LOOSEN = 0.92;
-const MAP_PAD = { top: 14, right: 28, bottom: 14, left: 16 };
+/* Thin uniform margin around the contained map. v4.16 PNGs are padded
+   to this frame's 4:3 aspect so every city fills the box with no
+   distortion and no extra letterbox. */
+const MAP_PAD = { top: 12, right: 12, bottom: 12, left: 12 };
 
 function fitContainedMap(inner, host, mapW, mapH, availW, availH) {
-  const loosen = SERPENTINE_LOOSEN;
-  const boxW = Math.max(40, availW * loosen);
-  const boxH = Math.max(40, availH * loosen);
+  const boxW = Math.max(40, availW);
+  const boxH = Math.max(40, availH);
   const ar = (mapW > 0 && mapH > 0) ? (mapW / mapH) : 1.2;
   let w = boxW, h = w / ar;
   if (h > boxH) { h = boxH; w = h * ar; }
@@ -1699,6 +1706,7 @@ function sizeCompactMapInner() {
     const availW = Math.max(40, crop.getBoundingClientRect().width - pad.left - pad.right);
     const availH = Math.max(40, mapBoxH - pad.top - pad.bottom);
     fitContainedMap(inner, host, mapW, mapH, availW, availH);
+    requestAnimationFrame(relayoutAllPlaceLabels);
     return;
   }
 
@@ -1730,6 +1738,7 @@ function sizeCompactMapInner() {
   const availW = Math.max(40, cropW - pad.left - pad.right);
   const availH = Math.max(40, cropH - pad.top - pad.bottom);
   fitContainedMap(inner, host, mapW, mapH, availW, availH);
+  requestAnimationFrame(relayoutAllPlaceLabels);
 }
 
 function bindCompactMapHeight() {
@@ -1785,32 +1794,9 @@ function renderPlaceLabels(city, hostId) {
     const [x, y] = lonLatToMerc(lon, lat);
     let left = ((x - ext[0]) / (ext[2] - ext[0])) * 100;
     let top = ((ext[3] - y) / (ext[3] - ext[1])) * 100;
-    /* Keep labels off the range-bar column, scale bar, and edges. */
-    if (left < 4 || left > 82 || top < 6 || top > 88) return;
-    /* Nudge overlapping labels (SF/Oakland) instead of dropping one. */
-    const collides = (L, T) => labels.some((other) => {
-      const dx = other.left - L;
-      const dy = (other.top - T) * 1.4;
-      return dx * dx + dy * dy < 220;
-    });
-    if (collides(left, top)) {
-      const tries = [
-        [0, 9], [0, -9], [10, 0], [-10, 0],
-        [8, 8], [8, -8], [-8, 8], [-8, -8],
-        [0, 14], [0, -14], [14, 0], [-14, 0],
-        [12, 10], [-12, 10], [12, -10], [-12, -10],
-      ];
-      let placed = false;
-      for (const [dx, dy] of tries) {
-        const L = left + dx, T = top + dy;
-        if (L < 4 || L > 82 || T < 6 || T > 88) continue;
-        if (!collides(L, T)) { left = L; top = T; placed = true; break; }
-      }
-      if (!placed) {
-        /* Last resort: keep both, slightly below the earlier one. */
-        top = Math.min(88, top + 12);
-      }
-    }
+    /* Keep labels off the range-bar column, scale bar, and edges.
+       Fine overlap is resolved after layout with real pixel boxes. */
+    if (left < 3 || left > 86 || top < 5 || top > 90) return;
     labels.push({ name, left, top });
   };
   const PRIORITY = { "bay-area": ["San Francisco", "Oakland", "San Jose", "Palo Alto"] };
@@ -1831,6 +1817,89 @@ function renderPlaceLabels(city, hostId) {
     el.style.top = `${lab.top.toFixed(2)}%`;
     host.appendChild(el);
   }
+  requestAnimationFrame(() => relayoutPlaceLabels(host));
+}
+
+function boxesOverlap(a, b, pad) {
+  pad = pad == null ? 2 : pad;
+  return !(a.right + pad <= b.left || a.left >= b.right + pad || a.bottom + pad <= b.top || a.top >= b.bottom + pad);
+}
+
+function relayoutPlaceLabels(host) {
+  if (!host) return;
+  host.querySelectorAll(".map-place-leader").forEach((el) => el.remove());
+  const labels = [...host.querySelectorAll(".map-place-label")];
+  if (labels.length < 2) return;
+  const hr = host.getBoundingClientRect();
+  if (hr.width < 8 || hr.height < 8) return;
+  const items = labels.map((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      el,
+      ax: r.left + r.width / 2 - hr.left,
+      ay: r.top + r.height / 2 - hr.top,
+      w: r.width,
+      h: r.height,
+      x: r.left - hr.left,
+      y: r.top - hr.top,
+    };
+  });
+  const pad = 2;
+  const inside = (x, y, w, h) => x >= 2 && y >= 2 && x + w <= hr.width - 2 && y + h <= hr.height - 2;
+  const hits = (it, i) => items.slice(0, i).some((o) => boxesOverlap(
+    { left: it.x, right: it.x + it.w, top: it.y, bottom: it.y + it.h },
+    { left: o.x, right: o.x + o.w, top: o.y, bottom: o.y + o.h },
+    pad
+  ));
+  const tries = [];
+  for (const d of [8, 12, 16, 22, 28, 36, 46, 58]) {
+    tries.push([0, d], [0, -d], [d, 0], [-d, 0], [d, d], [d, -d], [-d, d], [-d, -d]);
+  }
+  for (let i = 1; i < items.length; i++) {
+    const it = items[i];
+    if (!hits(it, i)) continue;
+    const ox = it.x, oy = it.y;
+    let placed = false;
+    for (const [dx, dy] of tries) {
+      const nx = ox + dx, ny = oy + dy;
+      if (!inside(nx, ny, it.w, it.h)) continue;
+      it.x = nx; it.y = ny;
+      if (!hits(it, i)) { placed = true; break; }
+    }
+    if (!placed) {
+      it.x = ox;
+      it.y = oy;
+      for (let step = 0; step < 60; step++) {
+        it.y += 4;
+        if (it.y + it.h > hr.height - 2) {
+          it.y = Math.max(2, hr.height - 2 - it.h);
+          break;
+        }
+        if (!hits(it, i)) break;
+      }
+    }
+  }
+  for (const it of items) {
+    it.el.style.left = `${it.x + it.w / 2}px`;
+    it.el.style.top = `${it.y + it.h / 2}px`;
+    const cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+    const dist = Math.hypot(cx - it.ax, cy - it.ay);
+    if (dist > 10) {
+      const line = document.createElement("span");
+      line.className = "map-place-leader";
+      line.style.left = `${it.ax}px`;
+      line.style.top = `${it.ay}px`;
+      line.style.width = `${dist}px`;
+      line.style.transform = `rotate(${Math.atan2(cy - it.ay, cx - it.ax)}rad)`;
+      host.appendChild(line);
+    }
+  }
+}
+
+function relayoutAllPlaceLabels() {
+  for (const id of ["map-place-labels", "full-map-place-labels", "map-expand-place-labels"]) {
+    relayoutPlaceLabels(document.getElementById(id));
+  }
 }
 
 function renderPanel() {
@@ -1844,12 +1913,14 @@ function renderPanel() {
     note.hidden = true;
     if (stage && stage.parentNode) stage.parentNode.insertBefore(note, stage.nextSibling);
   }
+  const mapOnly = !city && isMapOnlySlug(state.selected);
+  document.body.classList.toggle("map-only-view", mapOnly);
   if (!city) {
     if (stage) {
       stage.hidden = true;
       clearCompactMapSizing(stage);
     }
-    if (isMapOnlySlug(state.selected)) {
+    if (mapOnly) {
       const d = SECONDARY_DOTS.find((x) => x.slug === state.selected);
       note.hidden = false;
       note.textContent = `${(d && (d.name || d.short_name)) || state.selected} — no geofence card yet.`;
@@ -2126,29 +2197,18 @@ function setGoal50Line(el, dateLabel, naReason, lowConf) {
   el.className = "goal-50" + (ok ? "" : " na");
   el.textContent = "";
   if (!ok) {
-    /* Bay Area and other true n/a cases stay n/a; a short sample still shows the date. */
-    el.textContent = naReason ? `50% of adoption goal: n/a — ${naReason}` : "50% of adoption goal: n/a";
+    /* Bay Area and other true n/a cases stay n/a; do not invent a date. */
+    el.textContent = "50% adoption: n/a";
+    if (naReason) el.title = naReason;
     return;
   }
-  el.append("50% of adoption goal by ");
+  el.append("50% adoption: ");
   const span = document.createElement("span");
   span.className = "goal-50-when";
   span.textContent = `${dateLabel} (est.)`;
   el.appendChild(span);
-  if (window.fmtDoublingForSlug) {
-    const dbl = window.fmtDoublingForSlug(state.selected);
-    if (dbl) {
-      const dline = document.createElement("span");
-      dline.className = "goal-50-doubling";
-      dline.textContent = dbl;
-      el.appendChild(dline);
-    }
-  }
   if (lowConf) {
-    const flag = document.createElement("span");
-    flag.className = "data-confidence-flag";
-    flag.textContent = (window.LOW_SAMPLE_FLAG || "low confidence (<5 weeks of data)");
-    el.appendChild(flag);
+    el.title = (window.LOW_SAMPLE_FLAG || "low confidence (<5 weeks of data)");
   }
 }
 
@@ -2232,7 +2292,7 @@ function setProdWeeksLine(el, city) {
   const num = el.querySelector(".prod-weeks-n");
   const units = el.querySelector(".prod-weeks-units");
   if (num) num.textContent = n == null ? "n/a" : String(n);
-  if (units) units.hidden = n == null;
+  if (units) units.hidden = false;
 }
 
 window.setProdWeeksLine = setProdWeeksLine;
@@ -2741,13 +2801,21 @@ window.setViewHash = setViewHash;
 function openFullCard(opts) {
   opts = opts || {};
   closeMapExpand({ skipRestore: true });
+  if (isMapOnlySlug(state.selected)) {
+    const view = document.getElementById("full-card-view");
+    if (view) view.hidden = true;
+    document.body.classList.remove("full-card-open");
+    if (!opts.skipHash) setViewHash(state.selected, false);
+    return;
+  }
   const city = state.cities && state.cities.find((c) => c.slug === state.selected);
-  if (city) renderCityCard(city);
+  if (!city) return;
+  renderCityCard(city);
   const view = document.getElementById("full-card-view");
   if (view) view.hidden = false;
   document.body.classList.add("full-card-open");
   document.body.classList.remove("map-expand-open");
-  if (!opts.skipHash && city) setViewHash(city.slug, true);
+  if (!opts.skipHash) setViewHash(city.slug, true);
   const back = document.getElementById("full-card-back");
   if (back && !opts.skipFocus) back.focus();
   window.scrollTo(0, 0);
@@ -3053,7 +3121,7 @@ async function init() {
   setupInfoButton("btn-overview-info", "overview-info-pop");
   setupExplainerLink();
   setupFullCard();
-  if (boot.full) openFullCard({ skipHash: true });
+  if (boot.full && !isMapOnlySlug(boot.slug || state.selected)) openFullCard({ skipHash: true });
   loadBuildStamp();
   document.addEventListener("growthmodel:update", () => {
     const city = state.cities.find((c) => c.slug === state.selected);
@@ -3075,13 +3143,14 @@ async function init() {
     if (view.slug && view.slug !== state.selected) {
       selectCity(view.slug, { fromPicker: true, skipHash: true });
     }
-    if (view.full) openFullCard({ skipHash: true });
+    if (view.full && !isMapOnlySlug(view.slug || state.selected)) openFullCard({ skipHash: true });
     else if (document.body.classList.contains("full-card-open")) closeFullCard({ skipHash: true, skipScroll: true });
   });
 
   buildChips();
   buildMiniMap();
   renderPanel();
+  renderCityTiles();
   bootScrollToTop();
   /* Inbound ?city= already applied; drop it so the bar is #slug / #slug/full.
      growth.js reads window.INBOUND_SHARE for a one-time explainer scroll. */
