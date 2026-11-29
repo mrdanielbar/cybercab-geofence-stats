@@ -1,0 +1,63 @@
+{
+  "source": "Texas A&M Transportation Institute, 2025 Urban Mobility Report",
+  "source_url": "https://mobility.tamu.edu/umr/report/",
+  "data_year": 2024,
+  "published": 2025,
+  "metric": "Annual hours of delay per auto commuter",
+  "rank_universe": "101 intensively studied U.S. urban areas",
+  "note": "Dallas and Fort Worth share the Dallas-Fort Worth-Arlington urban area. The Bay Area geofence covers both San Francisco-Oakland and San Jose, which TTI reports separately; the table uses San Francisco-Oakland as the primary figure and notes San Jose.",
+  "cities": {
+    "austin": {
+      "urban_area": "Austin TX",
+      "delay_hours_per_auto_commuter": 64,
+      "rank_of_101": 30
+    },
+    "dallas": {
+      "urban_area": "Dallas-Fort Worth-Arlington TX",
+      "delay_hours_per_auto_commuter": 69,
+      "rank_of_101": 23
+    },
+    "fort-worth": {
+      "urban_area": "Dallas-Fort Worth-Arlington TX",
+      "delay_hours_per_auto_commuter": 69,
+      "rank_of_101": 23
+    },
+    "houston": {
+      "urban_area": "Houston TX",
+      "delay_hours_per_auto_commuter": 77,
+      "rank_of_101": 15
+    },
+    "san-antonio": {
+      "urban_area": "San Antonio TX",
+      "delay_hours_per_auto_commuter": 48,
+      "rank_of_101": 62
+    },
+    "miami": {
+      "urban_area": "Miami FL",
+      "delay_hours_per_auto_commuter": 93,
+      "rank_of_101": 6
+    },
+    "orlando": {
+      "urban_area": "Orlando FL",
+      "delay_hours_per_auto_commuter": 68,
+      "rank_of_101": 24
+    },
+    "tampa": {
+      "urban_area": "Tampa-St. Petersburg FL",
+      "delay_hours_per_auto_commuter": 64,
+      "rank_of_101": 30
+    },
+    "bay-area": {
+      "urban_area": "San Francisco-Oakland CA",
+      "delay_hours_per_auto_commuter": 134,
+      "rank_of_101": 2,
+      "also": [
+        {
+          "urban_area": "San Jose CA",
+          "delay_hours_per_auto_commuter": 94,
+          "rank_of_101": 5
+        }
+      ]
+    }
+  }
+}

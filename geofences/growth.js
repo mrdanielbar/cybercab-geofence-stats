@@ -89,6 +89,49 @@ function chartTheme() {
   };
 }
 
+const VEHICLES_PER_100K = 400;
+
+function rawGoalVehicles(city) {
+  const residents = city && city.residents;
+  if (residents == null || !Number.isFinite(residents) || residents <= 0) return null;
+  return residents * VEHICLES_PER_100K / 100000;
+}
+
+function vehiclesAtShare(city, share) {
+  const k = rawGoalVehicles(city);
+  if (k == null || share == null || !Number.isFinite(share)) return null;
+  return share * k;
+}
+
+function fmtVehicles(n, withUnit) {
+  if (n == null || !Number.isFinite(n)) return "";
+  const s = Math.round(n).toLocaleString("en-US");
+  return withUnit === false ? s : `${s} robotaxis`;
+}
+
+function axisCountSlug() {
+  return todayColorSlug();
+}
+
+function syncRightGoalCounts(svg) {
+  if (!svg) return;
+  const g = svg.querySelector(".right-goal-counts");
+  if (!g) return;
+  const slug = axisCountSlug();
+  const city = rec(slug);
+  const k = rawGoalVehicles(city);
+  const color = slug ? cityColor(slug) : "";
+  g.querySelectorAll("[data-share]").forEach((el) => {
+    const share = Number(el.getAttribute("data-share"));
+    if (k == null) {
+      el.textContent = "";
+      return;
+    }
+    el.setAttribute("fill", color);
+    el.textContent = fmtVehicles(k * share);
+  });
+}
+
 
 function yearsBetween(a, b) {
   return (b - a) / (365.25 * 24 * 3600 * 1000);
@@ -220,13 +263,22 @@ function measuredWeekly(city) {
 function fmtShort(iso) {
   if (!iso) return "";
   const [y, m, d] = iso.split("-").map(Number);
-  return `${d} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1]} ${y}`;
+  if (!y || !m || !d) return String(iso);
+  return `${d}/${m}/${y}`;
+}
+
+function fmtCountDateSafe(value) {
+  if (typeof window.fmtCountDate === "function") return window.fmtCountDate(value);
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return `${value.getDate()}/${value.getMonth() + 1}/${value.getFullYear()}`;
+  }
+  return fmtShort(String(value).slice(0, 10));
 }
 
 /* Real elapsed weeks between the first and last published in-service
  * counts. Not the display week number (floor(days/7)+1). */
 const GROWTH_AS_OF = new Date(2026, 10, 29);
-const LOW_SAMPLE_FLAG = "<5 weeks of data, low confidence";
+const LOW_SAMPLE_FLAG = "low confidence (<5 weeks of data)";
 
 function sampleWeeks(city) {
   const first = firstSighting(city);
@@ -244,8 +296,11 @@ function displayWeekCount(city) {
   return Math.floor(days / 7) + 1;
 }
 
+window.LOW_SAMPLE_FLAG = LOW_SAMPLE_FLAG;
+window.hasLowSampleConfidence = hasLowSampleConfidence;
 function hasLowSampleConfidence(city) {
-  const w = displayWeekCount(city);
+  /* Span of published in-service counts, not weeks since first sighting. */
+  const w = sampleWeeks(city);
   if (w == null) return false;
   return w < 5;
 }
@@ -269,9 +324,34 @@ function usingCappedDefault(city) {
   return measuredExceedsCap(city);
 }
 
+
+function publishedInServiceCount(city) {
+  return ((city && city.points) || []).filter((p) => p.in_service != null).length;
+}
+
+function asGrowthCity(cityOrSlug) {
+  if (!cityOrSlug) return null;
+  if (typeof cityOrSlug === "string") return rec(cityOrSlug);
+  if (cityOrSlug.slug) return rec(cityOrSlug.slug) || cityOrSlug;
+  return cityOrSlug;
+}
+
+function growthNaReason(cityOrSlug) {
+  const city = asGrowthCity(cityOrSlug);
+  const n = publishedInServiceCount(city);
+  if (!city || (city.fit && city.fit.kind === "none") || city.N0 == null || n === 0) {
+    return "no published in-service count";
+  }
+  return "not enough weekly counts";
+}
+
+function growthNaLabel(cityOrSlug) {
+  return `growth n/a: ${growthNaReason(cityOrSlug)}`;
+}
+
 function fmtAppliedRateLabel(city) {
   const applied = appliedWeekly(city);
-  if (applied == null) return "growth n/a";
+  if (applied == null) return growthNaLabel(city);
   let s = fmtRate(applied);
   const meas = measuredWeekly(city);
   if (usingCappedDefault(city) && meas) {
@@ -614,9 +694,12 @@ function syncSliderReadouts(activeInput) {
       valEl.textContent = recCity ? fmtAppliedRateLabel(recCity) : fmtRate(weekly);
     }
     if (meta) {
-      const d50 = date50 ? fmtMonthYear(date50) : "n/a";
       const dateSpan = meta.querySelector(".date");
-      if (dateSpan) dateSpan.textContent = `50% by ${d50} (est.)`;
+      if (dateSpan) {
+        dateSpan.textContent = date50
+          ? `50% by ${fmtMonthYear(date50)} (est.)`
+          : "50% of goal: n/a";
+      }
     }
   }
 }
@@ -713,8 +796,10 @@ function sliderCard(opts) {
   });
   const meta = document.createElement("p");
   meta.className = "growth-slider-meta";
-  const d50 = opts.date50 ? fmtMonthYear(opts.date50) : "n/a";
-  meta.innerHTML = `<span class="date">50% by ${d50} (est.)</span>${opts.note ? " · " + opts.note : ""}`;
+  const d50 = opts.date50
+    ? `50% by ${fmtMonthYear(opts.date50)} (est.)`
+    : "50% of goal: n/a";
+  meta.innerHTML = `<span class="date">${d50}</span>${opts.note ? " · " + opts.note : ""}`;
   wrap.appendChild(head);
   wrap.appendChild(input);
   wrap.appendChild(meta);
@@ -818,6 +903,9 @@ function todayColorSlug() {
   if (model.chartHoverSlug && model.selected.includes(model.chartHoverSlug)) {
     return model.chartHoverSlug;
   }
+  if (model.lastHoverSlug && model.selected.includes(model.lastHoverSlug)) {
+    return model.lastHoverSlug;
+  }
   if (model.lastPickedSlug && model.selected.includes(model.lastPickedSlug)) {
     return model.lastPickedSlug;
   }
@@ -838,9 +926,12 @@ function syncTodayMark(svg) {
 
 function syncCrossingLabels(svg) {
   if (!svg) return;
-  const slug = labeledChartSlug();
-  svg.querySelectorAll(".x-label").forEach((el) => {
-    el.setAttribute("visibility", el.getAttribute("data-slug") === slug ? "visible" : "hidden");
+  /* 14:01: only the 50% drop/label stays on. Other milestone drops + MMM YY
+     labels appear only while that city is hovered. */
+  const hover = model.chartHoverSlug;
+  svg.querySelectorAll(".moore-drop, .x-label").forEach((el) => {
+    const on = hover && el.getAttribute("data-slug") === hover;
+    el.setAttribute("visibility", on ? "visible" : "hidden");
   });
 }
 
@@ -1010,6 +1101,73 @@ function chartExpanded() {
   return document.body.classList.contains("growth-chart-expanded");
 }
 
+
+function chartExportBackground() {
+  const expanded = chartExpanded();
+  const el = expanded ? qs("#growth-chart-frame") : qs(".growth-chart-wrap");
+  if (el) {
+    const bg = getComputedStyle(el).backgroundColor;
+    if (bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") return bg;
+  }
+  return themeColor("--bg", "#0c0e11");
+}
+
+function downloadChartPng() {
+  const expanded = chartExpanded();
+  const host = expanded ? qs("#growth-chart-frame-plot") : qs("#growth-chart");
+  const svg = host && host.querySelector("svg.growth-plot");
+  if (!svg) return;
+  const clone = svg.cloneNode(true);
+  clone.classList.remove("is-hovering");
+  clone.querySelectorAll(".city-series").forEach((g) => g.classList.remove("is-active"));
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const vb = (clone.getAttribute("viewBox") || "0 0 1040 460").split(/\s+/).map(Number);
+  const W = vb[2] || 1040, H = vb[3] || 460;
+  clone.setAttribute("width", String(W));
+  clone.setAttribute("height", String(H));
+  const bg = chartExportBackground();
+  const halo = themeColor("--chart-halo", "#0c0e11");
+  const firstRect = clone.querySelector("rect");
+  if (firstRect) firstRect.setAttribute("fill", bg);
+  const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+  style.textContent = `svg,text{font-family:Inter,"Segoe UI",system-ui,sans-serif}` +
+    `.today-label,.goal-count-label{paint-order:stroke;stroke:${halo};stroke-width:3px;stroke-linejoin:round}`;
+  clone.insertBefore(style, clone.firstChild);
+  const xml = new XMLSerializer().serializeToString(clone);
+  const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const scale = 2;
+  const go = () => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(W * scale);
+      canvas.height = Math.round(H * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((out) => {
+        if (!out) return;
+        const a = document.createElement("a");
+        const stamp = new Date().toISOString().slice(0, 10);
+        const mode = `${model.timeline}-${model.yScale}`;
+        a.href = URL.createObjectURL(out);
+        a.download = `s-curve-${mode}-${stamp}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }, "image/png");
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go);
+  else go();
+}
+
 function setupChartExpand() {
   if (setupChartExpand.bound) return;
   setupChartExpand.bound = true;
@@ -1018,6 +1176,11 @@ function setupChartExpand() {
   const frame = qs("#growth-chart-frame");
   if (btn) btn.addEventListener("click", () => openChartFrame());
   if (back) back.addEventListener("click", () => closeChartFrame());
+  const cam = qs("#growth-chart-camera");
+  if (cam && !cam.dataset.bound) {
+    cam.dataset.bound = "1";
+    cam.addEventListener("click", () => downloadChartPng());
+  }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || !chartExpanded()) return;
     e.preventDefault();
@@ -1031,12 +1194,41 @@ function parkToggles() {
   if (toggles && slot && toggles.parentElement !== slot) slot.appendChild(toggles);
 }
 
+function parkPicker() {
+  const picker = qs("#growth-picker");
+  const slot = chartExpanded() ? qs("#growth-chart-frame-picker") : qs("#growth-picker-home");
+  if (picker && slot && picker.parentElement !== slot) slot.appendChild(picker);
+}
+
+function parkCamera() {
+  const cam = qs("#growth-chart-camera");
+  const slot = chartExpanded() ? qs("#growth-chart-frame-camera") : qs("#growth-chart-camera-home");
+  if (cam && slot && cam.parentElement !== slot) slot.appendChild(cam);
+}
+
+function parkFleetLine() {
+  const line = qs("#growth-fleet-50");
+  if (!line) return;
+  const expanded = chartExpanded();
+  const slot = expanded ? qs("#growth-fleet-50-expanded") : qs(".growth-chart-wrap");
+  if (!slot) return;
+  if (expanded) slot.appendChild(line);
+  else {
+    const caption = slot.querySelector(".growth-chart-caption");
+    if (caption && caption.nextSibling) slot.insertBefore(line, caption.nextSibling);
+    else slot.appendChild(line);
+  }
+}
+
 function openChartFrame() {
   const frame = qs("#growth-chart-frame");
   if (!frame) return;
   document.body.classList.add("growth-chart-expanded");
   frame.hidden = false;
   parkToggles();
+  parkPicker();
+  parkCamera();
+  parkFleetLine();
   const back = qs("#growth-chart-back");
   if (back) back.focus();
   renderChart();
@@ -1046,7 +1238,10 @@ function closeChartFrame() {
   const frame = qs("#growth-chart-frame");
   document.body.classList.remove("growth-chart-expanded");
   if (frame) frame.hidden = true;
+  parkFleetLine();
   parkToggles();
+  parkPicker();
+  parkCamera();
   renderChart();
 }
 
@@ -1085,6 +1280,7 @@ function bindChartHover(svg, histPts, wrap, W, H) {
     model.chartHoverSlug = null;
     syncCrossingLabels(svg);
     syncTodayMark(svg);
+    syncRightGoalCounts(svg);
   };
   const highlight = (slug) => {
     svg.classList.add("is-hovering");
@@ -1092,8 +1288,10 @@ function bindChartHover(svg, histPts, wrap, W, H) {
       g.classList.toggle("is-active", g.getAttribute("data-slug") === slug);
     });
     model.chartHoverSlug = slug;
+    if (slug) model.lastHoverSlug = slug;
     syncCrossingLabels(svg);
     syncTodayMark(svg);
+    syncRightGoalCounts(svg);
   };
   const showTip = (pt, ev) => {
     tip.textContent = pt.tip || pt.label || "";
@@ -1115,9 +1313,13 @@ function bindChartHover(svg, histPts, wrap, W, H) {
     if (!loc) return;
     const thresh = 12 * loc.scale;
     let best = null, bestD = thresh;
-    for (const pt of histPts) {
-      const d = Math.hypot(pt.x - loc.x, pt.y - loc.y);
-      if (d <= bestD) { best = pt; bestD = d; }
+    for (const preferProjected of [false, true]) {
+      for (const pt of histPts) {
+        if (Boolean(pt.projected) !== preferProjected) continue;
+        const d = Math.hypot(pt.x - loc.x, pt.y - loc.y);
+        if (d <= bestD) { best = pt; bestD = d; }
+      }
+      if (best) break;
     }
     if (best) {
       highlight(best.slug);
@@ -1143,8 +1345,13 @@ function renderChart() {
   const host = expanded ? qs("#growth-chart-frame-plot") : qs("#growth-chart");
   const wrap = expanded ? qs("#growth-chart-frame") : qs(".growth-chart-wrap");
   if (!host) return;
-  const W = expanded ? 1400 : 1040, H = expanded ? 760 : 460;
-  const m = { l: 58, r: 96, t: 18, b: 72 };
+  const narrow = !expanded && window.innerWidth <= 800;
+  const expNarrow = expanded && window.innerWidth <= 800;
+  const compact = narrow || expNarrow;
+  const W = expanded ? (expNarrow ? 400 : 1400) : (narrow ? 400 : 1040);
+  const H = expanded ? (expNarrow ? 420 : 760) : (narrow ? 380 : 460);
+  const m = compact ? { l: 42, r: 64, t: 22, b: 86 } : { l: 58, r: 96, t: 22, b: 78 };
+  const tickFont = compact ? 12 : 11;
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const yAxis = m.t + ih;
   const axisLabelY = yAxis + 14;
@@ -1204,9 +1411,11 @@ function renderChart() {
 
   const week0 = 0;
   const week1 = Math.floor(weekMax / 26) * 26;
-  for (let w = week0; w <= week1; w += 26) {
+  let tickIndex = 0;
+  for (let w = week0; w <= week1; w += 26, tickIndex++) {
     const x = xOfWeek(w);
-    add("line", { x1: x, y1: m.t, x2: x, y2: m.t + ih, stroke: th.grid, "stroke-width": 1 });
+    /* No vertical grid lines. Show every other date/week label (50% fewer). */
+    if (tickIndex % 2 !== 0) continue;
     let tickLabel;
     if (relative) {
       tickLabel = w === 0 ? "week 0" : `week ${w}`;
@@ -1215,7 +1424,14 @@ function renderChart() {
       tickLabel = fmtMonthYear(d);
       if (tickLabel === "n/a") tickLabel = "";
     }
-    add("text", { x, y: axisLabelY, fill: th.axis, "font-size": 11, "text-anchor": "middle" }).textContent = tickLabel;
+    const first = w === week0;
+    add("text", {
+      x: first ? x + 2 : x,
+      y: axisLabelY,
+      fill: th.axis,
+      "font-size": tickFont,
+      "text-anchor": first ? "start" : "middle",
+    }).textContent = tickLabel;
   }
 
   const yTicks = logY
@@ -1224,7 +1440,8 @@ function renderChart() {
   for (const p of yTicks) {
     const pct = p * 100;
     const label = Math.abs(pct - Math.round(pct)) < 1e-9 ? `${Math.round(pct)}%` : `${parseFloat(pct.toFixed(1))}%`;
-    add("text", { x: m.l - 8, y: yOf(p) + 4, fill: th.axis, "font-size": 11, "text-anchor": "end" }).textContent = label;
+    const yTickY = p === 0 ? yOf(p) - 2 : yOf(p) + 4;
+    add("text", { x: m.l - 8, y: yTickY, fill: th.axis, "font-size": tickFont, "text-anchor": "end" }).textContent = label;
   }
   add("text", { x: 16, y: m.t + ih / 2, fill: th.axis, "font-size": 11, "text-anchor": "middle", transform: `rotate(-90 16 ${m.t + ih / 2})` }).textContent = "Share of saturation (K)";
 
@@ -1251,6 +1468,34 @@ function renderChart() {
       "font-weight": line.kind === "chasm" ? 650 : 400,
     }).textContent = line.label;
   }
+
+  const goalCounts = add("g", { class: "right-goal-counts" });
+  add("text", {
+    class: "goal-count-label",
+    "data-share": "0.5",
+    x: W - m.r + 8,
+    y: yOf(0.50) + 16,
+    fill: th.axis,
+    "font-size": compact ? 11 : 10,
+    "font-weight": 650,
+  }, goalCounts);
+  add("text", {
+    class: "goal-count-label",
+    "data-share": "1",
+    x: W - m.r + 8,
+    y: yOf(1) + 11,
+    fill: th.axis,
+    "font-size": compact ? 11 : 10,
+    "font-weight": 650,
+  }, goalCounts);
+  add("text", {
+    class: "right-axis-unit",
+    x: W - m.r + 8,
+    y: yOf(1) - 6,
+    fill: th.axis,
+    "font-size": compact ? 9 : 8,
+    "font-weight": 650,
+  }, goalCounts).textContent = "robotaxis";
 
   const projEnd = calEnd;
   const histPts = [];
@@ -1292,9 +1537,10 @@ function renderChart() {
         add("circle", { cx: x.toFixed(1), cy: cy.toFixed(1), r: 10, fill: "transparent", class: "growth-pt-hit" }, series);
         add("circle", { cx: x.toFixed(1), cy: cy.toFixed(1), r: 2.4, fill: color, class: "growth-pt" }, series);
         const wk = pointWeekNumber(c, dt);
-        const tip = [c.short_name, fmtMonthYear(dt), wk != null ? `week ${wk}` : ""]
+        const veh = fmtVehicles(p.in_service);
+        const tip = [c.short_name, fmtDayMonYear(dt), wk != null ? `week ${wk}` : "", veh]
           .filter(Boolean).join(" · ");
-        const pt = { slug, name: c.short_name, x, y: cy, date: dt, week: wk, label: fmtDayMonYear(dt), tip };
+        const pt = { slug, name: c.short_name, x, y: cy, date: dt, week: wk, label: fmtDayMonYear(dt), tip, vehicles: p.in_service, projected: false };
         histPts.push(pt);
         hoverPts.push(pt);
       }
@@ -1338,6 +1584,17 @@ function renderChart() {
         endLabels.push({
           slug, name: c.short_name, color, x: lastSeg.x, y: lastSeg.y, na: false,
         });
+        for (let i = 1; i < segs.length; i += 5) {
+          const u = i / steps;
+          const dt = new Date(last.getTime() + u * (projEnd - last));
+          const t = yearsBetween(T0, dt);
+          const N = logisticN(Math.max(0, t), c.N0, c.K, r);
+          const wk = pointWeekNumber(c, dt);
+          const veh = fmtVehicles(vehiclesAtShare(c, N / c.K) ?? N);
+          const tip = [c.short_name, fmtDayMonYear(dt), wk != null ? `week ${wk}` : "", veh ? `${veh} (est.)` : ""]
+            .filter(Boolean).join(" · ");
+          hoverPts.push({ slug, name: c.short_name, x: segs[i].x, y: segs[i].y, date: dt, week: wk, tip, vehicles: N, projected: true });
+        }
       }
     }
     if (!endLabels.some((e) => e.slug === slug)) {
@@ -1381,7 +1638,23 @@ function renderChart() {
           stroke: color, "stroke-width": "1.15", "stroke-dasharray": "3 3",
           "stroke-opacity": "0.85", "stroke-linecap": "round",
           class: "moore-drop", "data-slug": slug,
+          visibility: "hidden",
         }, series || svg);
+        const lab = add("text", {
+          x: x, y: yAxis + 12,
+          fill: color,
+          "font-size": 10,
+          "font-weight": 650,
+          "text-anchor": "middle",
+          class: "x-label",
+          "data-slug": slug,
+          visibility: "hidden",
+          "paint-order": "stroke",
+          stroke: th.halo,
+          "stroke-width": 3,
+          "stroke-linejoin": "round",
+        }, series || svg);
+        lab.textContent = `${fmtMonYY(hit.date)} est`;
       }
     }
   }
@@ -1404,8 +1677,11 @@ function renderChart() {
     }
     const wk = cr.week != null ? `week ${cr.week}` : "";
     const mon = fmtMonthYear(cr.date);
-    const tip = [cr.name, mon, wk].filter(Boolean).join(" · ") + (cr.historic ? "" : " (est.)");
-    hoverPts.push({ slug: cr.slug, name: cr.name, x: cr.x, y: cr.y, week: cr.week, tip });
+    const vehN = vehiclesAtShare(rec(cr.slug), cr.p);
+    const veh = fmtVehicles(vehN);
+    const vehBit = veh ? (cr.historic ? veh : `${veh} (est.)`) : "";
+    const tip = [cr.name, mon, wk, vehBit].filter(Boolean).join(" · ");
+    hoverPts.push({ slug: cr.slug, name: cr.name, x: cr.x, y: cr.y, week: cr.week, tip, vehicles: vehN, projected: !cr.historic });
   }
 
   // 13:07: 50% drop to the time axis and "MMM YY est" labels below axis ticks, city color, no collisions.
@@ -1531,7 +1807,7 @@ function renderChart() {
       const tLab = add("text", {
         class: "today-label",
         x: String(nearRight ? xToday - 5 : xToday + 5),
-        y: String(m.t + 11),
+        y: String(m.t + ih - 8),
         "font-size": "10",
         "font-weight": "650",
         "text-anchor": nearRight ? "end" : "start",
@@ -1549,11 +1825,26 @@ function renderChart() {
       endLabels[i].y = endLabels[i - 1].y + minEndGap;
     }
   }
+  const yTop = m.t + 11;
+  const yBot = m.t + ih - 4;
+  if (endLabels.length) {
+    const overflow = endLabels[endLabels.length - 1].y - yBot;
+    if (overflow > 0) {
+      for (const lab of endLabels) lab.y -= overflow;
+    }
+    if (endLabels[0].y < yTop) {
+      const shift = yTop - endLabels[0].y;
+      for (const lab of endLabels) lab.y += shift;
+    }
+    for (const lab of endLabels) {
+      lab.y = Math.min(yBot, Math.max(yTop, lab.y));
+    }
+  }
   for (const lab of endLabels) {
     const text = lab.na ? `${lab.name} (n/a)` : lab.name;
     const x = Math.min(lab.x, m.l + iw) - 4;
     const t = add("text", {
-      x, y: lab.y - 6,
+      x, y: lab.y,
       fill: lab.color,
       "font-size": 11,
       "font-weight": 700,
@@ -1583,8 +1874,8 @@ function renderChart() {
       for (const it of items) maxChars = Math.max(maxChars, it.name.length);
       const boxW = pad * 2 + sw + 6 + maxChars * 6.4;
       const boxH = pad * 2 + items.length * rowH - 2;
-      const x = m.l + iw - boxW - 2;
-      const y = m.t + 4;
+      const x = m.l + 6;
+      const y = m.t + ih - boxH - 6;
       const g = add("g", { class: "chart-legend", "pointer-events": "none" });
       add("rect", {
         x, y, width: boxW, height: boxH, rx: 5,
@@ -1605,8 +1896,11 @@ function renderChart() {
     }
   }
 
+  const other = expanded ? qs("#growth-chart") : qs("#growth-chart-frame-plot");
+  if (other && other !== host) other.innerHTML = "";
   host.innerHTML = "";
   host.appendChild(svg);
+  syncRightGoalCounts(svg);
   bindChartHover(svg, hoverPts, wrap || host, W, H);
 }
 
@@ -1635,7 +1929,7 @@ function renderTable() {
     if (!pts.length) {
       const tr = document.createElement("tr");
       tr.dataset.slug = c.slug;
-      tr.innerHTML = `<td>${c.short_name}</td><td>—</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">${(c.fit && c.fit.note) || "no published in-service count"}</td>`;
+      tr.innerHTML = `<td>${c.short_name}</td><td>—</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">${(c.fit && c.fit.note) || "no published in-service count"}</td>`;
       host.appendChild(tr);
       continue;
     }
@@ -1644,11 +1938,14 @@ function renderTable() {
       const g = prev ? periodWeekly(prev, p) : null;
       const tr = document.createElement("tr");
       tr.dataset.slug = c.slug;
-      const y = p.model_y == null ? `<td class="na">n/a</td>` : `<td>${comma(p.model_y)}</td>`;
-      const cc = p.cybercab == null ? `<td class="na">n/a</td>` : `<td>${comma(p.cybercab)}</td>`;
-      const rate = g ? `${(g.weekly * 100).toFixed(1)}%/wk over ${g.days}d` : "—";
+      const y = p.model_y == null ? `<td class="na">n/a</td>` : `<td>${comma(p.model_y)} robotaxis</td>`;
+      const cc = p.cybercab == null ? `<td class="na">n/a</td>` : `<td>${comma(p.cybercab)} robotaxis</td>`;
+      const rate = g ? `${(g.weekly * 100).toFixed(1)}%/wk over ${g.days} days` : "n/a";
       const note = p.note || "";
-      tr.innerHTML = `<td>${i === 0 ? c.short_name : ""}</td><td>${fmtShort(p.date)}</td><td>${comma(p.in_service)}</td>${y}${cc}<td>${rate}</td><td class="na">${note}</td>`;
+      const src = (p.source || "").trim();
+      const srcTd = src ? `<td>${String(src).replace(/</g, "&lt;")}</td>` : `<td class="na">n/a</td>`;
+      const noteTd = note ? `<td>${String(note).replace(/</g, "&lt;")}</td>` : `<td class="na">n/a</td>`;
+      tr.innerHTML = `<td>${i === 0 ? c.short_name : ""}</td><td>${fmtShort(p.date)}</td><td>${comma(p.in_service)} robotaxis</td>${y}${cc}<td>${rate}</td>${srcTd}${noteTd}`;
       host.appendChild(tr);
     });
   }
@@ -1666,8 +1963,8 @@ function setTrioGrowth(el, text) {
   const na = !text || text === "n/a";
   el.className = trioClass(na);
   el.textContent = "";
-  if (na || text === "growth n/a") {
-    el.textContent = "growth n/a";
+  if (na || text === "n/a" || text === "growth n/a" || String(text).startsWith("growth n/a")) {
+    el.textContent = (text && String(text).startsWith("growth n/a")) ? text : (text === "n/a" ? "growth n/a" : (text || "growth n/a"));
     return;
   }
   const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
@@ -1697,12 +1994,13 @@ function applyToPanel(city) {
   const d50 = dateForFrac(c, 0.5);
   const d90 = dateForFrac(c, 0.9);
   const date50 = (c.N0 != null && d50) ? fmtMonthYear(d50) : null;
+  const naReason = date50 ? "" : growthNaReason(c);
   const goalText = date50
     ? `50% of goal by ${date50} (est.)`
-    : "50% of goal: n/a";
+    : (naReason ? `50% of goal: n/a — ${naReason}` : "50% of goal: n/a");
   if (typeof window.setGoal50Line === "function") {
-    window.setGoal50Line(document.getElementById("stat-50-line"), date50);
-    window.setGoal50Line(document.getElementById("full-stat-50-line"), date50);
+    window.setGoal50Line(document.getElementById("stat-50-line"), date50, naReason, hasLowSampleConfidence(c));
+    window.setGoal50Line(document.getElementById("full-stat-50-line"), date50, naReason, hasLowSampleConfidence(c));
   }
   if (typeof window.fillDoumaNowCounts === "function") window.fillDoumaNowCounts(c.card || city);
  else {
@@ -1739,7 +2037,7 @@ function applyToPanel(city) {
       weekEl.textContent = "n/a";
       weekEl.className = trioClass(true);
     } else {
-      weekEl.textContent = String(weekBits);
+      weekEl.textContent = `${weekBits} wk`;
       weekEl.className = trioClass(false);
     }
   }
@@ -1749,23 +2047,28 @@ function applyToPanel(city) {
     if (taxiEl) taxiEl.textContent = taxiText;
   }
   const asOf = lastPublishedDate(c);
-  const asOfText = asOf ? fmtDayMonYear(asOf) : "";
+  const asOfText = asOf ? fmtCountDateSafe(asOf) : "";
   for (const id of ["stat-robotaxis-date", "full-stat-robotaxis-date"]) {
     const el = document.getElementById(id);
     if (el) el.textContent = asOfText ? `(${asOfText})` : "";
   }
   const detailTaxi = document.getElementById("detail-robotaxis");
   if (detailTaxi) {
-    detailTaxi.textContent = c.N0 == null ? "n/a" : (asOfText ? `${taxiText} · ${asOfText}` : taxiText);
+    const unitTaxi = c.N0 == null ? "n/a" : `${taxiText} robotaxis`;
+    detailTaxi.textContent = c.N0 == null ? "n/a" : (asOfText ? `${unitTaxi} · ${asOfText}` : unitTaxi);
     detailTaxi.className = c.N0 == null ? "na" : "";
+  }
+  if (typeof window.fillRobotaxiHistoryLists === "function") {
+    window.fillRobotaxiHistoryLists(c.slug);
   }
   const meas = measuredWeekly(c);
   const growText = fmtAppliedRateLabel(c);
   setTrioGrowth(document.getElementById("stat-growth"), growText);
   setTrioGrowth(document.getElementById("full-stat-growth"), growText);
-  const flag = document.getElementById("full-data-flag");
-  if (flag) {
-    const low = hasLowSampleConfidence(c);
+  const low = hasLowSampleConfidence(c);
+  for (const id of ["full-data-flag", "data-flag"]) {
+    const flag = document.getElementById(id);
+    if (!flag) continue;
     flag.hidden = !low;
     flag.textContent = low ? LOW_SAMPLE_FLAG : "";
   }
@@ -1785,6 +2088,9 @@ window.growthModel = {
   applyToPanel,
   paramsFor,
   firstSighting,
+  growthNaReason,
+  growthNaLabel,
+  publishedInServiceCount,
   focusCity,
   notePicked,
   cityColor,
@@ -1792,12 +2098,12 @@ window.growthModel = {
   fmtMonthYear,
 };
 
-async function init() {
+async function initGrowth() {
   const section = qs("#growth");
   if (!section) return;
   const [cards, history] = await Promise.all([
-    fetch("data/cards.json").then((r) => r.json()),
-    fetch("data/city_history.json").then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/cards.json") : "data/cards.json?v=1.002")).then((r) => r.json()),
+    fetch((window.withAssetVersion ? window.withAssetVersion("data/city_history.json") : "data/city_history.json?v=1.002")).then((r) => r.json()),
   ]);
   mergeData(cards, history);
   model.ready = true;
@@ -1806,6 +2112,9 @@ async function init() {
     pendingPanel = null;
   }
   renderAll();
+  const chartSection = qs("#growth-chart-section");
+  if (chartSection) chartSection.open = true;
+  parkFleetLine();
   applyExplainerDeepLink();
   window.addEventListener("hashchange", () => {
     if ((location.hash || "").replace(/^#/, "") === "growth-explainers") {
@@ -1821,5 +2130,5 @@ window.addEventListener("themechange", () => {
   }
 });
 
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-else init();
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGrowth);
+else initGrowth();
