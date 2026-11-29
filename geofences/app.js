@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.006";
+const APP_VERSION = "v1.007";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -1183,6 +1183,51 @@ function parseRankLabel(raw) {
   return { parts, extra };
 }
 
+function setRankExplainerText(expEl, text) {
+  /* Keep the (i) button glued to the last word so it never wraps alone. */
+  if (!expEl) return;
+  const parent = expEl.parentElement;
+  if (!parent) {
+    expEl.textContent = text || "";
+    return;
+  }
+  let keep = parent.querySelector(":scope > .rank-keep");
+  const btn = parent.querySelector(":scope > .sat-info-btn")
+    || (keep && keep.querySelector(":scope > .sat-info-btn"));
+  const pop = parent.querySelector(":scope > .sat-info-pop")
+    || (keep && keep.querySelector(":scope > .sat-info-pop"));
+  if (!keep) {
+    keep = document.createElement("span");
+    keep.className = "rank-keep";
+    const last = document.createElement("span");
+    last.className = "rank-last";
+    keep.appendChild(last);
+    if (btn) keep.appendChild(btn);
+    if (pop) keep.appendChild(pop);
+    parent.appendChild(keep);
+  }
+  const lastEl = keep.querySelector(".rank-last");
+  const raw = String(text || "").trim();
+  if (!raw) {
+    expEl.textContent = "";
+    if (lastEl) lastEl.textContent = "";
+    return;
+  }
+  /* A trailing "(San Jose)" stays with the (i), not just the last token. */
+  const paren = raw.match(/^(.*?)(\s+)(\([^)]*\))$/);
+  let lead, last;
+  if (paren) {
+    lead = paren[1].trim();
+    last = paren[3];
+  } else {
+    const words = raw.split(/\s+/);
+    last = words.pop();
+    lead = words.join(" ");
+  }
+  expEl.textContent = lead;
+  if (lastEl) lastEl.textContent = last;
+}
+
 function renderRankLine(city) {
   const line = document.getElementById("rank-line");
   const ordEl = document.getElementById("stat-rank");
@@ -1191,7 +1236,7 @@ function renderRankLine(city) {
   const parsed = parseRankLabel(city && city.rank_label);
   if (!parsed.parts.length) {
     ordEl.textContent = "n/a";
-    expEl.textContent = "";
+    setRankExplainerText(expEl, "");
     line.removeAttribute("title");
     line.setAttribute("aria-label", "City rank n/a");
     const empty = document.getElementById("rank-info-text");
@@ -1201,9 +1246,9 @@ function renderRankLine(city) {
   const primary = parsed.parts[0];
   ordEl.textContent = `#${primary.rank}`;
   if (city.slug === "bay-area" && primary.name) {
-    expEl.textContent = `largest US city (${primary.name})`;
+    setRankExplainerText(expEl, `largest US city (${primary.name})`);
   } else {
-    expEl.textContent = "largest US city";
+    setRankExplainerText(expEl, "largest US city");
   }
   const info = document.getElementById("rank-info-text");
   const size = rankSizeLine(city, parsed);
@@ -1742,15 +1787,35 @@ function mapExtentForFence(geom, lat) {
   return e;
 }
 
+function clearCompactMapSizing(stage) {
+  if (!stage) return;
+  stage.style.width = "";
+  stage.style.gridTemplateColumns = "";
+  const pane = stage.querySelector(":scope > .card-pane");
+  const crop = stage.querySelector(".card-crop");
+  const host = stage.querySelector(".card-map");
+  const inner = stage.querySelector(".card-map-inner");
+  if (pane) pane.style.height = "";
+  for (const el of [crop, host, inner]) {
+    if (!el) continue;
+    el.style.width = "";
+    el.style.height = "";
+    el.style.maxWidth = "";
+    el.style.maxHeight = "";
+    el.style.aspectRatio = "";
+    el.style.position = "";
+    el.style.left = "";
+    el.style.right = "";
+    el.style.top = "";
+  }
+}
+
 function syncCompactMapHeight() {
   const stage = document.getElementById("compact-card");
-  const pane = stage && stage.querySelector(":scope > .card-pane");
-  const inner = stage && stage.querySelector(".card-map-inner");
-  if (!pane) return;
-  pane.style.height = "";
-  if (inner && window.innerWidth <= 800) {
-    inner.style.width = "";
-    inner.style.height = "";
+  if (!stage) return;
+  if (window.innerWidth <= 800) {
+    clearCompactMapSizing(stage);
+    return;
   }
   sizeCompactMapInner();
 }
@@ -1761,10 +1826,9 @@ function sizeCompactMapInner() {
   const inner = stage.querySelector(".card-map-inner");
   const crop = stage.querySelector(".card-crop");
   const host = stage.querySelector(".card-map") || (inner && inner.parentElement);
-  if (!inner || !host) return;
-  const pw = host.clientWidth;
-  const ph = host.clientHeight;
-  if (pw <= 0 || ph <= 0) return;
+  const pane = stage.querySelector(":scope > .card-pane");
+  const panel = stage.querySelector(":scope > .panel");
+  if (!inner || !host || !crop || !pane || !panel) return;
   const slug = window.state && state.selected;
   const view = (state.mapView || {})[slug] || {};
   const mapW = Number(view.map_w) || Number(getComputedStyle(inner).getPropertyValue("--map-w")) || 1272;
@@ -1773,10 +1837,6 @@ function sizeCompactMapInner() {
   const mapX = view.map_x == null ? 0 : Number(view.map_x);
   const figW = Number(view.fig_w) || mapW;
   const figH = Number(view.fig_h) || mapH;
-  /* Map-only source (no baked stats panel, no credit strip). Show the
-     full image so the zigzag, scale bar, and two-line Cybercab caption
-     stay unclipped. The map aspect sizes the column; the stats pane
-     stretches to the same height. */
   for (const el of [inner, crop].filter(Boolean)) {
     el.style.setProperty("--fig-w", figW);
     el.style.setProperty("--fig-h", figH);
@@ -1785,11 +1845,96 @@ function sizeCompactMapInner() {
     el.style.setProperty("--map-w", mapW);
     el.style.setProperty("--map-h", mapH);
   }
-  inner.style.width = "100%";
-  inner.style.height = "auto";
-  inner.style.maxWidth = "100%";
-  inner.style.maxHeight = "none";
-  inner.style.aspectRatio = `${mapW} / ${mapH}`;
+
+  /* Reset JS sizing so we can measure the stats pane at a trial width,
+     then size the tight fence crop to that height (scale, no empty
+     basemap, no letterbox). */
+  clearCompactMapSizing(stage);
+
+  const maxStage = Math.min(1180, Math.max(320, window.innerWidth - 48));
+  const gap = 20;
+  const minStats = 264;
+  const maxStats = 352;
+  const aspect = (mapW > 0 && mapH > 0) ? (mapW / mapH) : 1.2;
+
+  const trialStats = Math.min(maxStats, Math.max(minStats, Math.round(maxStage * 0.30)));
+  stage.style.width = `${maxStage}px`;
+  stage.style.gridTemplateColumns = `${trialStats}px minmax(0, 1fr)`;
+  void panel.offsetHeight;
+  let statsH = Math.round(panel.getBoundingClientRect().height);
+  if (statsH < 120) return;
+
+  let cropH = statsH;
+  let cropW = Math.round(cropH * aspect);
+  let statsW;
+  if (cropW + minStats + gap <= maxStage) {
+    statsW = Math.min(maxStats, Math.max(minStats, maxStage - gap - cropW));
+    /* Prefer a tight stage: give leftover width back by shrinking the stage
+       once stats has a comfortable column. */
+    const tight = statsW + gap + cropW;
+    stage.style.width = `${Math.min(maxStage, tight)}px`;
+    stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
+    void panel.offsetHeight;
+    const statsH2 = Math.round(panel.getBoundingClientRect().height);
+    if (Math.abs(statsH2 - cropH) > 2) {
+      cropH = statsH2;
+      cropW = Math.round(cropH * aspect);
+      if (statsW + gap + cropW > maxStage) {
+        cropW = maxStage - gap - statsW;
+      } else {
+        statsW = Math.min(maxStats, Math.max(minStats, maxStage - gap - cropW));
+      }
+      stage.style.width = `${Math.min(maxStage, statsW + gap + cropW)}px`;
+      stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
+    }
+  } else {
+    /* Very wide fences (Miami, Orlando): use the remaining width and
+       cover-zoom the tight crop to the stats height, keeping the
+       zigzag / caption on the right. */
+    statsW = minStats;
+    cropW = maxStage - gap - statsW;
+    cropH = statsH;
+    stage.style.width = `${maxStage}px`;
+    stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
+    void panel.offsetHeight;
+    cropH = Math.round(panel.getBoundingClientRect().height);
+  }
+
+  crop.style.width = `${cropW}px`;
+  crop.style.height = `${cropH}px`;
+  host.style.width = "100%";
+  host.style.height = "100%";
+  host.style.position = "relative";
+  host.style.overflow = "hidden";
+
+  const cropAspect = cropW / Math.max(1, cropH);
+  const needCover = aspect > cropAspect + 0.01;
+  if (needCover) {
+    /* Fill the frame height; overflow the extra width to the left so the
+       range coil and two-line caption stay in view. */
+    const pad = 6; /* .card-map 3px inset on each side */
+    const visH = Math.max(1, cropH - pad);
+    const visW = visH * aspect;
+    inner.style.position = "absolute";
+    inner.style.height = `${visH}px`;
+    inner.style.width = `${visW}px`;
+    inner.style.maxWidth = "none";
+    inner.style.maxHeight = "none";
+    inner.style.aspectRatio = `${mapW} / ${mapH}`;
+    inner.style.top = "3px";
+    inner.style.right = "3px";
+    inner.style.left = "auto";
+  } else {
+    inner.style.position = "";
+    inner.style.width = "100%";
+    inner.style.height = "100%";
+    inner.style.maxWidth = "100%";
+    inner.style.maxHeight = "100%";
+    inner.style.aspectRatio = `${mapW} / ${mapH}`;
+    inner.style.top = "";
+    inner.style.right = "";
+    inner.style.left = "";
+  }
 }
 
 function bindCompactMapHeight() {
@@ -1913,14 +2058,17 @@ function renderCityCard(city) {
   if (ordEl && expEl) {
     if (!parsed.parts.length) {
       ordEl.textContent = "n/a";
-      expEl.textContent = "";
+      setRankExplainerText(expEl, "");
       if (infoEl) infoEl.textContent = RANK_SOURCE;
     } else {
       const primary = parsed.parts[0];
       ordEl.textContent = `#${primary.rank}`;
-      expEl.textContent = (city.slug === "bay-area" && primary.name)
-        ? `largest US city (${primary.name})`
-        : "largest US city";
+      setRankExplainerText(
+        expEl,
+        (city.slug === "bay-area" && primary.name)
+          ? `largest US city (${primary.name})`
+          : "largest US city"
+      );
       if (infoEl) infoEl.textContent = `${rankSizeLine(city, parsed)} ${RANK_SOURCE}`.trim();
     }
   }

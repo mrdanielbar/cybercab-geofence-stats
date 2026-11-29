@@ -25,7 +25,7 @@ html[data-theme="dark"] {
   --stage-laggards: #C5CDD6;
   --tick: #e8e8e8;
   --radius: 12px;
-  --max: 62vw;
+  --max: min(1180px, calc(100vw - 48px));
   --chart-grid: #686f7a;
   --chart-axis: #8b939e;
   --chart-fifty: #c5cad1;
@@ -89,7 +89,7 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 .wrap {
-  width: 62vw;
+  width: min(1180px, calc(100vw - 48px));
   max-width: var(--max);
   margin: 0 auto;
   padding: 20px 20px 48px;
@@ -1627,13 +1627,22 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   white-space: normal;
   justify-content: flex-end;
   text-align: right;
-  overflow: hidden;
+  overflow: visible;
 }
 .panel-title-row .rank-line .label-with-info {
   min-width: 0;
   max-width: 100%;
   flex-wrap: wrap;
   justify-content: flex-end;
+  row-gap: 0;
+}
+.rank-keep {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  max-width: 100%;
 }
 .panel-title-row .rank-explainer {
   white-space: normal;
@@ -2012,12 +2021,13 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 }
 .card-sec .other-fleets { margin: 0; }
 
-/* Compact card: deflate the stats pane so it can match the map height. */
+/* Compact card: deflate the stats pane. The map crop is then scaled to
+   this pane's height (JS), so the two cards match without empty basemap. */
 .stage:not(.full-stage) > .panel {
   padding: 12px 14px 12px;
-  align-self: stretch;
+  align-self: start;
   height: auto;
-  min-height: 100%;
+  min-height: 0;
   box-sizing: border-box;
 }
 .stage:not(.full-stage) .card-sec + .card-sec { margin-top: 14px; }
@@ -2116,52 +2126,64 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 
 
 @media (min-width: 801px) {
+  /* Compact card is sized in JS so the tight fence crop matches the
+     stats-card height at its native aspect. */
+  #compact-card.stage:not(.full-stage) {
+    width: 100%;
+    max-width: none;
+    margin-inline: auto;
+    align-items: start;
+    grid-template-columns: minmax(16.5rem, 20rem) minmax(0, 1fr);
+  }
   .stage:not(.full-stage) {
-    align-items: stretch;
+    align-items: start;
   }
   .stage:not(.full-stage) > .card-pane {
-    display: grid;
-    grid-template-rows: auto auto;
-    align-self: stretch;
-    /* Map aspect may be taller than the stats column; grow the row and
-       stretch the stats pane rather than letterboxing or clipping. */
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    align-items: stretch;
     height: auto;
-    min-height: 100%;
+    min-height: 0;
     min-width: 0;
+    background: transparent;
   }
   .stage:not(.full-stage) .card-crop {
-    grid-row: 1;
     min-height: 0;
     min-width: 0;
     width: 100%;
     height: auto;
+    flex: 0 0 auto;
     align-self: start;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
+    background: var(--card-crop-bg);
   }
   .stage:not(.full-stage) .card-map {
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
     width: 100%;
-    height: auto;
+    height: 100%;
     display: flex;
-    align-items: flex-start;
+    align-items: stretch;
     justify-content: center;
+    overflow: hidden;
   }
   .stage:not(.full-stage) .card-map-inner {
-    /* Full map-only image; aspect sizes the column. */
     width: 100%;
-    height: auto;
+    height: 100%;
     max-width: 100%;
-    max-height: none;
+    max-height: 100%;
     aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
   }
   .stage:not(.full-stage) .card-caption {
-    grid-row: 2;
-    margin-top: 0;
+    margin-top: 8px;
+    background: transparent;
+    border-top: 0;
+    padding: 0;
   }
 }
 
@@ -2185,9 +2207,21 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 }
 .stage:not(.full-stage) .per100k-label,
 .stage:not(.full-stage) .per100k-unit,
-.stage:not(.full-stage) .metric-vmt .vmt-text,
-.stage:not(.full-stage) .metric-taxi-row .taxi-count {
+.stage:not(.full-stage) .metric-vmt .vmt-text {
   white-space: nowrap;
+}
+.stage:not(.full-stage) .metric-taxi-row .taxi-count {
+  white-space: normal;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  max-width: 100%;
+}
+.stage:not(.full-stage) .metric-taxi-row .count-date {
+  display: block;
+  margin-left: 0;
+  max-width: 100%;
 }
 .stage:not(.full-stage) .panel-metrics {
   column-gap: 10px;
