@@ -1,15 +1,15 @@
 {
- "slug": "tampa",
- "city": "Tampa",
- "majors": [
-  {
-   "name": "Tampa",
-   "rank": 49,
-   "share": 0.22371997740813046,
-   "pop_in_geofence": 86207.36121453936
-  }
- ],
- "robotaxis": 26,
- "valid_from": "2026-07-27",
- "source": "robotaxi_tracker"
+  "slug": "tampa",
+  "city": "Tampa",
+  "majors": [
+    {
+      "name": "Tampa",
+      "rank": 49,
+      "share": 0.22371997740813046,
+      "pop_in_geofence": 86207.36121453936
+    }
+  ],
+  "robotaxis": 28,
+  "valid_from": "2026-07-27",
+  "source": "robotaxi_tracker"
 }

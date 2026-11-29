@@ -1,15 +1,15 @@
 {
- "slug": "fort-worth",
- "city": "Fort Worth",
- "majors": [
-  {
-   "name": "Fort Worth",
-   "rank": 10,
-   "share": 0.38564212881043974,
-   "pop_in_geofence": 354363.4670268826
-  }
- ],
- "robotaxis": 43,
- "valid_from": "2026-11-02",
- "source": "tesla_map"
+  "slug": "fort-worth",
+  "city": "Fort Worth",
+  "majors": [
+    {
+      "name": "Fort Worth",
+      "rank": 10,
+      "share": 0.38564212881043974,
+      "pop_in_geofence": 354363.4670268826
+    }
+  ],
+  "robotaxis": 43,
+  "valid_from": "2026-11-02",
+  "source": "tesla_map"
 }

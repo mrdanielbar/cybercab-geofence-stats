@@ -1,15 +1,15 @@
 {
- "slug": "austin-2026-11-09",
- "city": "Austin",
- "majors": [
-  {
-   "name": "Austin",
-   "rank": 12,
-   "share": 0.8820994285115074,
-   "pop_in_geofence": 845184.4495277293
-  }
- ],
- "robotaxis": 778,
- "valid_from": "2026-11-09",
- "source": "tesla_map"
+  "slug": "austin-2026-11-09",
+  "city": "Austin",
+  "majors": [
+    {
+      "name": "Austin",
+      "rank": 12,
+      "share": 0.8820994285115074,
+      "pop_in_geofence": 845184.4495277293
+    }
+  ],
+  "robotaxis": 777,
+  "valid_from": "2026-11-09",
+  "source": "tesla_map"
 }

@@ -1,15 +1,15 @@
 {
- "slug": "orlando",
- "city": "Orlando",
- "majors": [
-  {
-   "name": "Orlando",
-   "rank": 58,
-   "share": 0.16781197900043696,
-   "pop_in_geofence": 51703.03854201363
-  }
- ],
- "robotaxis": 13,
- "valid_from": "2026-07-27",
- "source": "robotaxi_tracker"
+  "slug": "orlando",
+  "city": "Orlando",
+  "majors": [
+    {
+      "name": "Orlando",
+      "rank": 58,
+      "share": 0.16781197900043696,
+      "pop_in_geofence": 51703.03854201363
+    }
+  ],
+  "robotaxis": 13,
+  "valid_from": "2026-07-27",
+  "source": "robotaxi_tracker"
 }

@@ -5,17 +5,17 @@
     "In-service figures are Robotaxi Tracker counts (est.), not a Tesla forecast.",
     "Model Y / Cybercab splits are recorded only where the source published them. Otherwise the split is n/a.",
     "A growth rate is fitted only when a city has at least two comparable in-service points. Cities with fewer points use the Austin post-Cybercab weekly rate, labeled assumed (Austin rate).",
-    "Austin's October 2026 jump (265 to 676) coincided with the Cybercab rollout and is not used as the current rate."
+    "Austin's October 2026 jump (265 to 675) coincided with the Cybercab rollout and is not used as the current rate."
   ],
   "austin_reference": {
-    "weekly": 0.035465252874578024,
-    "r_per_year": 2.228439037963669,
+    "weekly": 0.034552271700593495,
+    "r_per_year": 2.2058571780157714,
     "window_start": "2026-10-31",
     "window_end": "2026-11-29",
-    "n0": 676,
-    "n1": 781,
-    "label": "3.5%/wk (est., 31 Oct\u201329 Nov 2026, 676\u2192781)",
-    "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+    "n0": 675,
+    "n1": 777,
+    "label": "3.5%/wk (est., 31 Oct–29 Nov 2026, 675→777)",
+    "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
   },
   "cities": {
     "austin": {
@@ -28,11 +28,11 @@
         "kind": "fitted",
         "window_start": "2026-10-31",
         "window_end": "2026-11-29",
-        "n0": 676,
-        "n1": 781,
-        "weekly": 0.035465252874578024,
-        "r_per_year": 2.228439037963669,
-        "note": "Post-Cybercab window on the current fence. The Sep\u2013Oct Cybercab injection (265\u2192676, 23.5%/wk) is excluded so that one-month jump is not over-fit."
+        "n0": 675,
+        "n1": 777,
+        "weekly": 0.034552271700593495,
+        "r_per_year": 2.2058571780157714,
+        "note": "Post-Cybercab window on the current fence. The Sep–Oct Cybercab injection (265→675, 23.5%/wk) is excluded so that one-month jump is not over-fit."
       },
       "points": [
         {
@@ -41,23 +41,23 @@
           "model_y": 57,
           "cybercab": 0,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-07-31",
-          "in_service": 84,
-          "model_y": 84,
+          "in_service": 83,
+          "model_y": 83,
           "cybercab": 0,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-08-31",
-          "in_service": 130,
-          "model_y": 129,
+          "in_service": 129,
+          "model_y": 128,
           "cybercab": 1,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-09-30",
@@ -65,15 +65,15 @@
           "model_y": 199,
           "cybercab": 66,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-10-31",
-          "in_service": 676,
+          "in_service": 675,
           "model_y": 238,
-          "cybercab": 438,
+          "cybercab": 437,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-11-28",
@@ -82,15 +82,15 @@
           "cybercab": 530,
           "metric": "in_service_unsupervised",
           "source": "Robotaxi Tracker city chips, contemporaneous snapshot 28 Nov 2026. https://robotaxitracker.com/",
-          "note": "Chip count as published on 28 Nov 2026. The official monthly table later lists 781 on 29 Nov."
+          "note": "Chip count as published on 28 Nov 2026. The official monthly table later lists 777 on 29 Nov."
         },
         {
           "date": "2026-11-29",
-          "in_service": 781,
-          "model_y": 248,
-          "cybercab": 533,
+          "in_service": 777,
+          "model_y": 247,
+          "cybercab": 530,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
         }
       ]
     },
@@ -104,10 +104,10 @@
         "window_start": "2026-10-30",
         "window_end": "2026-11-29",
         "n0": 47,
-        "n1": 163,
-        "weekly": 0.33665996615907434,
-        "r_per_year": 15.428920159750284,
-        "note": "33.7%/wk (est., 30 Oct\u201329 Nov 2026, 47\u2192163). This window includes Tesla's roughly 10\u00d7 Houston geofence expansion around 26 Oct 2026, so the rate is not a steady-state pace."
+        "n1": 161,
+        "weekly": 0.33281499719458063,
+        "r_per_year": 15.488478230010555,
+        "note": "33.3%/wk (est., 30 Oct–29 Nov 2026, 47→161). This window includes Tesla's roughly 10× Houston geofence expansion around 26 Oct 2026, so the rate is not a steady-state pace."
       },
       "points": [
         {
@@ -121,7 +121,7 @@
         },
         {
           "date": "2026-11-29",
-          "in_service": 163,
+          "in_service": 161,
           "model_y": null,
           "cybercab": null,
           "metric": "spotted_by_riders",
@@ -147,7 +147,7 @@
         "kind": "assumed",
         "assumed_from": "austin",
         "label": "assumed (Austin rate)",
-        "note": "Not enough comparable in-service history (only 28\u201329 Nov chip counts, one day apart). The 19 Nov figure of 192 is Cybercabs on Tesla's lookup, a different metric."
+        "note": "Not enough comparable in-service history (only 28–29 Nov chip counts, one day apart). The 19 Nov figure of 192 is Cybercabs on Tesla's lookup, a different metric."
       },
       "points": [
         {
@@ -160,7 +160,7 @@
         },
         {
           "date": "2026-11-29",
-          "in_service": 253,
+          "in_service": 255,
           "model_y": null,
           "cybercab": null,
           "metric": "spotted_by_riders",
@@ -229,7 +229,7 @@
         },
         {
           "date": "2026-11-29",
-          "in_service": 64,
+          "in_service": 66,
           "model_y": null,
           "cybercab": null,
           "metric": "spotted_by_riders",
@@ -246,7 +246,7 @@
         "kind": "assumed",
         "assumed_from": "austin",
         "label": "assumed (Austin rate)",
-        "note": "Not enough in-service history (28\u201329 Nov counts are one day apart)."
+        "note": "Not enough in-service history (28–29 Nov counts are one day apart)."
       },
       "points": [
         {
@@ -276,7 +276,7 @@
         "kind": "assumed",
         "assumed_from": "austin",
         "label": "assumed (Austin rate)",
-        "note": "Not enough in-service history (28\u201329 Nov counts are one day apart)."
+        "note": "Not enough in-service history (28–29 Nov counts are one day apart)."
       },
       "points": [
         {
@@ -289,7 +289,7 @@
         },
         {
           "date": "2026-11-29",
-          "in_service": 18,
+          "in_service": 19,
           "model_y": null,
           "cybercab": null,
           "metric": "spotted_by_riders",

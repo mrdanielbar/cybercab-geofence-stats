@@ -1,21 +1,21 @@
 {
- "slug": "miami",
- "city": "Miami",
- "majors": [
-  {
-   "name": "Miami",
-   "rank": 41,
-   "share": 0.8677746618626738,
-   "pop_in_geofence": 383761.19536350144
-  },
-  {
-   "name": "Doral",
-   "rank": 455,
-   "share": 0.10831079693251142,
-   "pop_in_geofence": 8217.756784863506
-  }
- ],
- "robotaxis": 17,
- "valid_from": "2026-11-16",
- "source": "tesla_map"
+  "slug": "miami",
+  "city": "Miami",
+  "majors": [
+    {
+      "name": "Miami",
+      "rank": 41,
+      "share": 0.8677746618626738,
+      "pop_in_geofence": 383761.19536350144
+    },
+    {
+      "name": "Doral",
+      "rank": 455,
+      "share": 0.10831079693251142,
+      "pop_in_geofence": 8217.756784863506
+    }
+  ],
+  "robotaxis": 19,
+  "valid_from": "2026-11-16",
+  "source": "tesla_map"
 }
