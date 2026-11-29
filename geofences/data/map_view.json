@@ -26,13 +26,13 @@
   },
   "miami": {
     "extent": [
-      -8948783.374977106,
-      2981972.2699552616,
-      -8914473.699064454,
-      3006171.4587918445
+      -8947948.920189638,
+      2963012.6809469676,
+      -8914958.847196704,
+      2978634.450805387
     ],
-    "serpentine_left": -8924312.503186464,
-    "serpentine_left_frac": 0.7132,
+    "serpentine_left": null,
+    "serpentine_left_frac": null,
     "labels": [
       {
         "name": "Miami",
@@ -45,14 +45,17 @@
         "lat": 25.797443929897618
       }
     ],
-    "map_w": 1768,
-    "map_h": 1247,
-    "fig_w": 1768,
-    "fig_h": 1247,
+    "map_w": 1508,
+    "map_h": 1064,
+    "fig_w": 1508,
+    "fig_h": 1064,
     "map_x": 0,
     "map_y": 0,
-    "aspect": 1.4178,
-    "fence_frac": 0.6599
+    "aspect": 1.4173,
+    "layout": "horizontal",
+    "n_runs": 15.22,
+    "scale_vs_v415": 0.6957,
+    "source": "miami-geofence-v4.15.png"
   },
   "dallas": {
     "extent": [

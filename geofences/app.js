@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.013";
+const APP_VERSION = "v1.014";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -100,6 +100,7 @@ function setupTheme() {
 function cardSrc(city) {
   const suffix =
     CARD_VERSION_OVERRIDE ||
+    (city && city.card_image_suffix) ||
     (state.data && state.data.card_image_suffix) ||
     "-geofence-v4.18.png";
   return `${city.card_stem}${suffix}`;
@@ -329,7 +330,7 @@ function circleHitsRect(cx, cy, r, x0, y0, x1, y1) {
 
 function pickHoverPlacement(pin, pins, W, H) {
   const { w, h } = hoverLabelSize(pin.city);
-  const gap = 8;
+  const gap = 4;
   const r = pin.r * 1.25; // hovered pin is slightly enlarged
   const candidates = [
     { side: "right",  cx: pin.x + r + gap + w / 2, cy: pin.y },
@@ -475,7 +476,7 @@ function buildMiniMap() {
 
   function placeAllPinLabels(pinList) {
     const margin = 6;
-    const gap = 10;
+    const gap = 6;
     const placed = [];
     const ordered = [...pinList].sort((a, b) => {
       const near = (p) => pinList.filter((o) => o !== p && Math.hypot(o.x - p.x, o.y - p.y) < 90).length;

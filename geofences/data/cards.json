@@ -204,7 +204,8 @@
       "projected_90pct_date": "Dec 2029",
       "lon": -80.26917,
       "lat": 25.77845,
-      "in_picker": true
+      "in_picker": true,
+      "card_image_suffix": "-geofence-v4.19.png"
     },
     {
       "slug": "bay-area",
