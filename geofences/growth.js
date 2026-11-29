@@ -20,7 +20,7 @@ const WEEK = 7 / 365.25;
 const SLIDER_MIN = 0.5;
 const SLIDER_MAX = 40;
 const DEFAULT_SELECTED = ["austin", "dallas", "houston"];
-const MAX_SELECTED = 3;
+const MAX_SELECTED = Infinity;
 
 /* Cumulative Rogers/Moore stage boundaries (share of K). */
 const CHASM = [
@@ -64,6 +64,15 @@ function fmtMonthYear(d) {
   if (!d || Number.isNaN(d.getTime())) return "n/a";
   if (d.getFullYear() > 2035) return "after 2035";
   return d.toLocaleString("en-US", { month: "short", year: "numeric" });
+}
+
+function fmtMonYY(d) {
+  if (!d || Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-US", { month: "short", year: "2-digit" });
+}
+
+function weeksFromT0(d) {
+  return (d - T0) / (7 * 24 * 3600 * 1000);
 }
 
 function fmtWholePct(n) {
@@ -194,7 +203,9 @@ function fleetDateForFrac(frac) {
 function mergeData(cards, history) {
   model.cards = cards;
   model.history = history;
-  model.globalWeekly = history.austin_reference.weekly;
+  model.globalWeekly = (history.austin_reference && history.austin_reference.weekly != null)
+    ? history.austin_reference.weekly
+    : 0.035;
   const ratio = (cards && cards.douma_ratio) || 250;
   model.cities = (cards.cities || []).map((card) => {
     const h = history.cities[card.slug] || {};
@@ -230,6 +241,7 @@ function renderAll() {
   renderTiles();
   renderTable();
   renderFleetLine();
+  renderStageExplainer();
   document.dispatchEvent(new CustomEvent("growthmodel:update"));
   const selected = (window.state && window.state.selected) || (document.getElementById("panel-title") && null);
   // Re-apply panel hook for the currently shown city.
@@ -264,7 +276,7 @@ function renderPicker() {
   }
   const hint = document.createElement("span");
   hint.className = "growth-picker-hint";
-  hint.textContent = "Toggle to compare. Default: Austin, Dallas, Houston.";
+  hint.textContent = "Toggle cities to compare. Default: Austin, Dallas, Houston. No limit.";
   host.appendChild(hint);
 }
 
@@ -503,6 +515,60 @@ function applyExplainerDeepLink() {
 
 /* ---------------- Chart ---------------- */
 
+
+function renderStageExplainer() {
+  const host = qs("#stage-curve");
+  if (!host) return;
+  host.innerHTML = "";
+  const W = 900, H = 220;
+  const m = { l: 44, r: 150, t: 12, b: 16 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const add = (tag, attrs, parent) => {
+    const el = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    (parent || svg).appendChild(el);
+    return el;
+  };
+  // Generic logistic with inflection at mid-x, so the S-shape and stage bands are clear.
+  const k = 8;
+  const share = (u) => 1 / (1 + Math.exp(-k * (u - 0.5)));
+  const xOf = (u) => m.l + u * iw;
+  const yOf = (p) => m.t + (1 - p) * ih;
+  const bands = [
+    { from: 0, to: 0.025, title: "innovators", color: "var(--stage-innovators)" },
+    { from: 0.025, to: 0.16, title: "early adopters", color: "var(--stage-early-adopters)" },
+    { from: 0.16, to: 0.50, title: "early majority", color: "var(--stage-early-majority)" },
+    { from: 0.50, to: 0.84, title: "late majority", color: "var(--stage-late-majority)" },
+    { from: 0.84, to: 1, title: "laggards", color: "var(--stage-laggards)" },
+  ];
+  for (const b of bands) {
+    add("rect", {
+      x: m.l, y: yOf(b.to), width: iw, height: Math.max(0.8, yOf(b.from) - yOf(b.to)),
+      fill: b.color, "fill-opacity": 0.18,
+    });
+    const mid = (b.from + Math.min(b.to, 0.99)) / 2;
+    add("text", {
+      x: W - m.r + 10, y: yOf(mid) + 4,
+      fill: b.color, "font-size": 12, "font-weight": 650,
+    }).textContent = b.title;
+  }
+  const steps = 80;
+  for (let i = 0; i < steps; i++) {
+    const u0 = i / steps, u1 = (i + 1) / steps;
+    const p0 = share(u0), p1 = share(u1);
+    const mid = (p0 + p1) / 2;
+    const band = bands.find((b) => mid < b.to || b.to === 1) || bands[bands.length - 1];
+    add("line", {
+      x1: xOf(u0), y1: yOf(p0), x2: xOf(u1), y2: yOf(p1),
+      stroke: band.color, "stroke-width": 3, "stroke-linecap": "round",
+    });
+  }
+  host.appendChild(svg);
+}
+
 function renderChart() {
   const host = qs("#growth-chart");
   if (!host) return;
@@ -529,11 +595,15 @@ function renderChart() {
 
   add("rect", { x: 0, y: 0, width: W, height: H, fill: "none" });
 
-  // Year grid
-  for (let y = 2026; y <= 2033; y++) {
-    const x = xOf(new Date(y, 0, 1));
+  // Week grid, counted from T0 (29 Nov 2026).
+  const week0 = Math.ceil(weeksFromT0(tStart) / 26) * 26;
+  const week1 = Math.floor(weeksFromT0(tEnd) / 26) * 26;
+  for (let w = week0; w <= week1; w += 26) {
+    const dt = new Date(T0.getTime() + w * 7 * 24 * 3600 * 1000);
+    const x = xOf(dt);
     add("line", { x1: x, y1: m.t, x2: x, y2: m.t + ih, stroke: "#2a2f36", "stroke-width": 1 });
-    add("text", { x, y: H - 14, fill: "#6b7380", "font-size": 11, "text-anchor": "middle" }).textContent = String(y);
+    const lab = w === 0 ? "wk 0" : `wk ${w}`;
+    add("text", { x, y: H - 14, fill: "#6b7380", "font-size": 11, "text-anchor": "middle" }).textContent = lab;
   }
   // Y ticks
   for (const p of [0, 0.25, 0.5, 0.75, 1]) {
@@ -669,9 +739,12 @@ function renderChart() {
         "data-slug": cr.slug, class: "x-dot",
       });
     }
-    const wk = cr.week != null ? ` · wk ${cr.week}` : "";
-    const kind = cr.historic ? "reached" : "(est.)";
-    const text = `${fmtDMY(cr.date)}${wk} ${kind}`;
+    const wk = cr.week != null ? `wk ${cr.week}` : "";
+    const base = cr.historic ? wk : `${wk} (est.)`.trim();
+    const mon = fmtMonYY(cr.date);
+    const hover = cr.historic
+      ? `${mon}${wk ? ` · ${wk}` : ""} reached`
+      : `${mon}${wk ? ` · ${wk}` : ""} (est.)`.trim();
     const prefer = crossLabelSide[cr.p];
     let nearRight = cr.x > m.l + iw - 130;
     if (prefer === "left") nearRight = cr.x > m.l + 140;
@@ -690,8 +763,10 @@ function renderChart() {
       stroke: "#0c0e11",
       "stroke-width": 3,
       "stroke-linejoin": "round",
+      "data-base": base,
+      "data-hover": hover,
     });
-    lab.textContent = text;
+    lab.textContent = base;
   }
   syncCrossingLabels(svg);
 
@@ -706,18 +781,27 @@ function renderChart() {
       }
     }
   });
+  const applyLabelHover = (on) => {
+    svg.querySelectorAll(".x-label").forEach((el) => {
+      const show = on && el.getAttribute("data-slug") === labeledChartSlug();
+      const text = show ? el.getAttribute("data-hover") : el.getAttribute("data-base");
+      if (text) el.textContent = text;
+    });
+  };
   svg.addEventListener("pointerover", (e) => {
     const slug = e.target && e.target.getAttribute && e.target.getAttribute("data-slug");
     if (slug && model.selected.includes(slug) && model.chartHoverSlug !== slug) {
       model.chartHoverSlug = slug;
       syncCrossingLabels(svg);
     }
+    if (slug && slug === labeledChartSlug()) applyLabelHover(true);
   });
   svg.addEventListener("pointerleave", () => {
     if (model.chartHoverSlug) {
       model.chartHoverSlug = null;
       syncCrossingLabels(svg);
     }
+    applyLabelHover(false);
   });
 
   host.innerHTML = "";
@@ -730,53 +814,7 @@ function parseISO(iso) {
 }
 
 function renderTiles() {
-  const host = qs("#growth-tiles");
-  if (!host) return;
-  host.innerHTML = "";
-  const ordered = model.cities.slice().sort((a, b) => {
-    const av = a.pct_of_K, bv = b.pct_of_K;
-    if (av == null && bv == null) return 0;
-    if (av == null) return 1;
-    if (bv == null) return -1;
-    return bv - av;
-  });
-  for (const c of ordered) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "growth-tile" + (model.selected.includes(c.slug) ? " is-on" : "");
-    const name = document.createElement("div");
-    name.className = "t-name";
-    const sw = document.createElement("span");
-    sw.className = "swatch";
-    sw.style.cssText = `width:8px;height:8px;border-radius:50%;background:${COLORS[c.slug] || "#aaa"}`;
-    name.appendChild(sw);
-    name.appendChild(document.createTextNode(c.short_name));
-    const sat = document.createElement("div");
-    sat.className = "t-sat";
-    sat.textContent = c.pct_of_K != null ? (fmtWholePct(c.pct_of_K) || "n/a") : "n/a";
-    const rate = document.createElement("div");
-    rate.className = "t-rate";
-    const meas = measuredWeekly(c);
-    const src = appliedSource(c);
-    if (c.fit && c.fit.kind === "none") rate.textContent = "growth n/a";
-    else if (meas) rate.textContent = `${fmtRate(meas.weekly)} (est.) · ${meas.window}`;
-    else if (src === "assumed") rate.textContent = "growth n/a · not enough history; curve uses assumed (Austin rate)";
-    else rate.textContent = `${fmtRate(appliedWeekly(c))} (est.)`;
-    b.appendChild(name);
-    b.appendChild(sat);
-    b.appendChild(rate);
-    b.addEventListener("click", () => {
-      if (c.fit && c.fit.kind === "none") return;
-      if (!model.selected.includes(c.slug)) {
-        if (model.selected.length >= MAX_SELECTED) model.selected.shift();
-        model.selected.push(c.slug);
-      } else if (model.selected.length > 1) {
-        model.selected = model.selected.filter((s) => s !== c.slug);
-      }
-      renderAll();
-    });
-    host.appendChild(b);
-  }
+  if (typeof window.renderCityTiles === "function") window.renderCityTiles();
 }
 
 function periodWeekly(a, b) {
@@ -848,18 +886,20 @@ function applyToPanel(city) {
     growDd.textContent = "";
     if (!meas) {
       growDd.className = "na";
-      growDd.appendChild(document.createTextNode("n/a"));
-      const note = document.createElement("span");
-      note.className = "note";
-      note.textContent = (c.fit && c.fit.kind === "none") ? "no published count" : "not enough history";
-      growDd.appendChild(note);
+      growDd.textContent = "n/a";
     } else {
       growDd.className = "";
-      growDd.appendChild(document.createTextNode(`${fmtRate(meas.weekly)} (est.)`));
-      const note = document.createElement("span");
-      note.className = "note";
-      note.textContent = meas.window + (meas.weekly >= 0.10 ? " — window shown because this rate is double-digit" : "");
-      growDd.appendChild(note);
+      growDd.textContent = `${fmtRate(meas.weekly)} (est.)`;
+    }
+  }
+  const growInfo = document.getElementById("growth-info-text");
+  if (growInfo) {
+    if (!meas) {
+      growInfo.textContent = (c.fit && c.fit.kind === "none")
+        ? "No published in-service count."
+        : "Not enough history for a measured weekly rate.";
+    } else {
+      growInfo.textContent = meas.window + (meas.weekly >= 0.10 ? " — window shown because this rate is double-digit." : "");
     }
   }
 }

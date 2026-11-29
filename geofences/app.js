@@ -441,11 +441,11 @@ function pendingOr(value, formatted) {
 
 
 const STAGE_BANDS = [
-  { key: "innovators", from: 0, to: 0.025, title: "innovators", color: "#8B7CFF" },
-  { key: "early-adopters", from: 0.025, to: 0.16, title: "early adopters", color: "#2EC4B6" },
-  { key: "early-majority", from: 0.16, to: 0.50, title: "early majority", color: "#4C9BE8" },
-  { key: "late-majority", from: 0.50, to: 0.84, title: "late majority", color: "#E6B84A" },
-  { key: "laggards", from: 0.84, to: 1, title: "laggards", color: "#8E949C" },
+  { key: "innovators", from: 0, to: 0.025, title: "innovators", color: "#FF5AD9" },
+  { key: "early-adopters", from: 0.025, to: 0.16, title: "early adopters", color: "#00E0C0" },
+  { key: "early-majority", from: 0.16, to: 0.50, title: "early majority", color: "#4D9FFF" },
+  { key: "late-majority", from: 0.50, to: 0.84, title: "late majority", color: "#FFB020" },
+  { key: "laggards", from: 0.84, to: 1, title: "laggards", color: "#C5CDD6" },
 ];
 
 const SPARK_Y_MARKS = [
@@ -795,6 +795,216 @@ function renderRankLine(city) {
   line.setAttribute("aria-label", aria);
 }
 
+
+function setupInfoButton(btnId, popId) {
+  const btn = document.getElementById(btnId);
+  const pop = document.getElementById(popId);
+  if (!btn || !pop || btn.dataset.bound) return;
+  btn.dataset.bound = "1";
+  let pinned = false;
+  let closeTimer = null;
+  const desktopHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const sync = (open) => {
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    pop.hidden = !open;
+  };
+  const cancelClose = () => { if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; } };
+  const openNow = () => { cancelClose(); sync(true); };
+  const scheduleClose = () => {
+    if (pinned) return;
+    cancelClose();
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
+      if (pinned) return;
+      const active = document.activeElement;
+      if (active === btn || pop.contains(active)) return;
+      sync(false);
+    }, 280);
+  };
+  btn.addEventListener("click", () => {
+    if (pinned) { pinned = false; sync(false); }
+    else { pinned = true; openNow(); }
+  });
+  btn.addEventListener("focus", openNow);
+  btn.addEventListener("blur", () => { if (!pinned) scheduleClose(); });
+  btn.addEventListener("pointerenter", () => { if (desktopHover()) openNow(); });
+  btn.addEventListener("pointerleave", () => { if (desktopHover() && !pinned) scheduleClose(); });
+  pop.addEventListener("pointerenter", () => { if (desktopHover()) { cancelClose(); if (btn.getAttribute("aria-expanded") === "true") openNow(); } });
+  pop.addEventListener("pointerleave", () => { if (desktopHover() && !pinned) scheduleClose(); });
+}
+
+function rankLineText(city) {
+  const parsed = parseRankLabel(city && city.rank_label);
+  if (!parsed.parts.length) return { ordinal: "n/a", explainer: "", tip: "City rank n/a" };
+  const primary = parsed.parts[0];
+  const explainer = (city.slug === "bay-area" && primary.name)
+    ? `largest city in the U.S. (${primary.name})`
+    : "largest city in the U.S.";
+  const bits = parsed.parts.map((p) => {
+    const who = p.name || city.short_name || "city";
+    return `${who} is ${ordinal(p.rank)}`;
+  });
+  if (parsed.extra) bits.push(`and ${parsed.extra} other incorporated places in the geofence`);
+  const tip = bits.join("; ") + ". " + RANK_SOURCE;
+  return { ordinal: ordinal(primary.rank), explainer, tip, primary };
+}
+
+function tileGrowthLabel(city) {
+  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
+    const p = window.growthModel.paramsFor(city.slug);
+    if (p && p.source === "none") return { text: "growth n/a", na: true };
+    if (p && p.source === "fitted" && p.weekly != null) {
+      return { text: `${(p.weekly * 100).toFixed(1)}%/wk (est.)`, na: false };
+    }
+    return { text: "growth n/a", na: true };
+  }
+  if (city.weekly_fleet_growth == null) return { text: "growth n/a", na: true };
+  return { text: `${fmtPctWhole(city.weekly_fleet_growth * 100) || "n/a"}/wk (est.)`, na: city.weekly_fleet_growth == null };
+}
+
+function renderCityTiles() {
+  const host = document.getElementById("city-tiles");
+  if (!host || !state.cities) return;
+  const expanded = host.dataset.expanded || "";
+  host.innerHTML = "";
+  const cities = state.cities.slice().sort((a, b) => {
+    const av = a.pct_of_goal, bv = b.pct_of_goal;
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    return bv - av;
+  });
+  for (const city of cities) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "city-tile" + (city.slug === expanded ? " is-expanded" : "");
+    b.setAttribute("aria-expanded", city.slug === expanded ? "true" : "false");
+    const name = document.createElement("div");
+    name.className = "t-name";
+    name.textContent = city.short_name || city.name;
+    const chev = document.createElement("span");
+    chev.className = "t-chevron";
+    chev.setAttribute("aria-hidden", "true");
+    chev.textContent = "▸";
+    const rank = document.createElement("div");
+    rank.className = "t-rank";
+    const rl = rankLineText(city);
+    rank.textContent = rl.ordinal === "n/a" ? "U.S. city rank n/a" : `${rl.ordinal} ${rl.explainer}`;
+    rank.title = rl.tip;
+    const satRow = document.createElement("div");
+    satRow.className = "t-sat-row";
+    const sat = document.createElement("div");
+    sat.className = "t-sat";
+    const pct = fmtPctWhole(city.pct_of_goal);
+    sat.textContent = pct || "n/a";
+    const satLab = document.createElement("span");
+    satLab.className = "t-sat-label";
+    satLab.textContent = "market sat";
+    satRow.append(sat, satLab);
+    const rate = document.createElement("div");
+    const g = tileGrowthLabel(city);
+    rate.className = "t-rate" + (g.na ? " na" : "");
+    rate.textContent = g.text;
+    b.append(name, chev, rank, satRow, rate);
+    b.addEventListener("click", () => {
+      const cur = host.dataset.expanded || "";
+      const next = cur === city.slug ? "" : city.slug;
+      host.dataset.expanded = next;
+      if (next) selectCity(next, { fromPicker: true });
+      renderCityTiles();
+      renderTileExpand(next);
+    });
+    host.appendChild(b);
+  }
+  if (expanded) renderTileExpand(expanded);
+}
+
+function renderTileExpand(slug) {
+  const host = document.getElementById("tile-expand");
+  if (!host) return;
+  if (!slug) {
+    host.hidden = true;
+    host.innerHTML = "";
+    return;
+  }
+  const city = state.cities.find((c) => c.slug === slug);
+  if (!city) { host.hidden = true; host.innerHTML = ""; return; }
+  host.hidden = false;
+  host.innerHTML = "";
+  const stage = document.createElement("div");
+  stage.className = "stage";
+  const pane = document.createElement("div");
+  pane.className = "card-pane";
+  const crop = document.createElement("div");
+  crop.className = "card-crop";
+  const img = document.createElement("img");
+  img.alt = `${city.title || city.name} geofence map`;
+  img.src = cardSrc(city);
+  crop.appendChild(img);
+  const cap = document.createElement("p");
+  cap.className = "card-caption";
+  const full = document.createElement("a");
+  full.href = cardSrc(city);
+  full.target = "_blank";
+  full.rel = "noopener";
+  full.textContent = "Full card";
+  cap.appendChild(full);
+  pane.append(crop, cap);
+  const aside = document.createElement("aside");
+  aside.className = "panel";
+  const rl = rankLineText(city);
+  const pct = fmtPctWhole(city.pct_of_goal) || "n/a";
+  const g = tileGrowthLabel(city);
+  const vmtFrac = city.robotaxi_share_of_local_vmt;
+  const vmt = vmtFrac == null ? "n/a" : (fmtPctWhole(vmtFrac * 100) || "n/a");
+  const d50 = city.projected_50pct_date ? `50% saturation by ${city.projected_50pct_date} (est.)` : "50% saturation date n/a";
+  aside.innerHTML = `
+    <div class="panel-heading">
+      <div class="panel-heading-text">
+        <h2></h2>
+        <p class="meta"></p>
+      </div>
+      <div class="rank-line">
+        <span class="rank-ordinal"></span>
+        <span class="rank-explainer"></span>
+      </div>
+    </div>
+    <div class="headline">
+      <div class="headline-row">
+        <div class="headline-num">${pct}</div>
+        <p class="market-sat"><span>market saturation</span></p>
+      </div>
+      <div class="sat-spark-wrap"><div class="sat-spark exp-spark" role="img" aria-label="Estimated adoption S-curve"></div></div>
+      <p class="headline-50">${d50}</p>
+    </div>
+    <div class="vmt-row growth-row"><div class="stat"><dt>Weekly fleet growth</dt><dd class="${g.na ? "na" : ""}"></dd></div></div>
+    <dl class="stats secondary">
+      <div class="stat"><dt>Geofence VMT</dt><dd></dd></div>
+      <div class="stat"><dt>Robotaxis per 100,000 residents</dt><dd></dd></div>
+    </dl>
+    <p class="panel-hist"><a href="#history-table">Historical counts</a></p>`;
+  aside.querySelector("h2").textContent = city.title || city.name;
+  aside.querySelector(".meta").textContent = city.fence_date_label || "";
+  aside.querySelector(".rank-ordinal").textContent = rl.ordinal;
+  aside.querySelector(".rank-explainer").textContent = rl.explainer;
+  aside.querySelector(".rank-line").title = rl.tip;
+  aside.querySelector(".growth-row dd").textContent = g.text;
+  const dds = aside.querySelectorAll(".secondary dd");
+  dds[0].textContent = vmt;
+  const ratio = (state.data && state.data.douma_ratio) || 250;
+  const satPer100k = Math.round(100000 / ratio);
+  const current = city.robotaxis_per_100k;
+  const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
+  dds[1].textContent = `${curText} / ${satPer100k}`;
+  stage.append(pane, aside);
+  host.appendChild(stage);
+  const sparkHost = host.querySelector(".exp-spark");
+  if (sparkHost) drawSCurve(sparkHost, city, { mini: false });
+  host.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+window.renderCityTiles = renderCityTiles;
+
 function setupSatInfo() {
   const btn = document.getElementById("btn-sat-info");
   const pop = document.getElementById("sat-info-pop");
@@ -909,17 +1119,23 @@ function renderPanel() {
     muted.textContent = ` / ${satPer100k}`;
     perEl.append(muted);
     perEl.className = current == null || Number.isNaN(Number(current)) ? "na" : "";
-    const note = document.createElement("span");
-    note.className = "note sat-target";
-    note.textContent = `Reaching ${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) means saturation.`;
-    perEl.append(note);
+    const perInfo = document.getElementById("per100k-info-text");
+    if (perInfo) {
+      perInfo.textContent = `Reaching ${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) means saturation.`;
+    }
   }
   const grow = city.weekly_fleet_growth;
   if (grow == null) {
-    setStat("stat-growth", "n/a", true, "no weekly tracker history");
+    setStat("stat-growth", "n/a", true);
   } else {
     const gLabel = fmtPctWhole(grow * 100) || "n/a";
-    setStat("stat-growth", `${gLabel}/wk (est.)`, false, city.weekly_fleet_growth_note || "");
+    setStat("stat-growth", `${gLabel}/wk (est.)`, false);
+  }
+  const growInfo = document.getElementById("growth-info-text");
+  if (growInfo) {
+    growInfo.textContent = grow == null
+      ? "No published weekly tracker history for this city."
+      : (city.weekly_fleet_growth_note || "Weekly rate from published in-service counts (est.).");
   }
   const sub = $("#douma-explainer");
   if (sub) {
@@ -1061,6 +1277,7 @@ function selectCity(slug, opts = {}) {
   buildChips();
   buildMiniMap();
   renderPanel();
+  renderCityTiles();
 }
 
 async function geocodeAddress(q) {
@@ -1190,14 +1407,21 @@ async function init() {
 
   setupSatDetail();
   setupSatInfo();
+  setupInfoButton("btn-douma-info", "douma-info-pop");
+  setupInfoButton("btn-growth-info", "growth-info-pop");
+  setupInfoButton("btn-per100k-info", "per100k-info-pop");
   setupExplainerLink();
   document.addEventListener("growthmodel:update", () => {
     const city = state.cities.find((c) => c.slug === state.selected);
     if (city) renderSatSpark(city);
+    renderCityTiles();
   });
-  $("#lookup-form").addEventListener("submit", onSubmit);
-  $("#btn-locate").addEventListener("click", onLocate);
-  $("#status").addEventListener("click", (e) => {
+  const lookup = $("#lookup-form");
+  const locate = $("#btn-locate");
+  if (lookup) lookup.addEventListener("submit", onSubmit);
+  if (locate) locate.addEventListener("click", onLocate);
+  const status = $("#status");
+  if (status) status.addEventListener("click", (e) => {
     const go = e.target.closest("[data-go]");
     if (go) selectCity(go.getAttribute("data-go"), { fromPicker: true, keepStatus: true });
   });

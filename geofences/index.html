@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cybercab Geofence Stats</title>
-  <meta name="description" content="Look up a US address against current Tesla Robotaxi geofences and compare fleet build toward a Douma saturation goal.">
+  <meta name="description" content="Compare Tesla Robotaxi geofences and fleet build toward a Douma saturation goal.">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="growth.css">
 </head>
@@ -16,14 +16,7 @@
         <a href="../scurve/">S-curve model</a>
       </div>
     </header>
-    <p class="lede">Type a US address to see whether it sits inside a current Tesla Robotaxi geofence, or pick a city. Figures are estimates. The heat on each card is ordinary traffic, not Tesla miles.</p>
-
-    <form id="lookup-form" class="search" autocomplete="off">
-      <input id="address" type="text" name="address" placeholder="US address, e.g. Texas State Capitol, Austin TX" aria-label="US address">
-      <button type="submit" class="primary" id="btn-search">Look up</button>
-      <button type="button" id="btn-locate">Use my location</button>
-    </form>
-    <p class="attrib">Geocoding © OpenStreetMap</p>
+    <p class="lede">Pick a city to compare fleet build toward a Douma saturation goal. Figures are estimates. The heat on each card is ordinary traffic, not Tesla miles.</p>
     <div id="status" class="status" role="status" aria-live="polite"></div>
 
     <div id="chips" class="chips" role="list" aria-label="Geofence picker"></div>
@@ -71,12 +64,17 @@
                 <p class="stage-nonoverlap">The stages don’t overlap: for a given product, each adopter (and each city) is in exactly one stage at a time.</p>
                 <ul class="sat-info-counts" id="sat-info-counts"></ul>
                 <p class="sat-info-note">The laggards mark is at 99% of the ceiling; 100% is asymptotic and is not a reachable crossing.</p>
+                <p class="sat-cite">Adoption stages per Geoffrey Moore’s Crossing the Chasm (based on Rogers’ diffusion curve) <a href="#growth-explainers" id="stage-explainer-link">Full explainer →</a></p>
               </div>
             </div>
-            <p class="sat-cite">Adoption stages per Geoffrey Moore’s Crossing the Chasm (based on Rogers’ diffusion curve) <a href="#growth-explainers" id="stage-explainer-link">Full explainer →</a></p>
           </div>
-          <p class="headline-sub" id="douma-explainer">according to James Douma’s Chicago model (1 robotaxi per ~250 people = saturation/equilibrium)</p>
-          <p class="headline-50" id="stat-50-date">50% saturation by Jul 2027 (est.)</p>
+          <div class="headline-50-row">
+            <p class="headline-50" id="stat-50-date">50% saturation by Jul 2027 (est.)</p>
+            <button type="button" class="sat-info-btn" id="btn-douma-info" aria-expanded="false" aria-controls="douma-info-pop" aria-label="About the Douma saturation model">i</button>
+            <div class="sat-info-pop" id="douma-info-pop" hidden>
+              <p id="douma-explainer">according to James Douma’s Chicago model (1 robotaxi per ~250 people = saturation/equilibrium)</p>
+            </div>
+          </div>
           <div id="sat-detail" class="sat-detail" hidden>
             <dl class="sat-detail-stats">
               <div class="stat"><dt>Current robotaxis</dt><dd id="detail-robotaxis">—</dd></div>
@@ -90,26 +88,45 @@
           </div>
         </div>
 
-        <div class="vmt-row">
+        <div class="vmt-row growth-row">
           <div class="stat">
-            <dt>Geofence VMT</dt>
-            <dd id="stat-vmt">—</dd>
+            <div class="stat-head">
+              <dt>Weekly fleet growth</dt>
+              <button type="button" class="sat-info-btn" id="btn-growth-info" aria-expanded="false" aria-controls="growth-info-pop" aria-label="About weekly fleet growth">i</button>
+            </div>
+            <dd id="stat-growth">—</dd>
+            <div class="sat-info-pop" id="growth-info-pop" hidden>
+              <p id="growth-info-text"></p>
+            </div>
           </div>
         </div>
 
         <dl class="stats secondary">
           <div class="stat">
-            <dt>Robotaxis per 100,000 residents</dt>
-            <dd id="stat-per100k">—</dd>
+            <dt>Geofence VMT</dt>
+            <dd id="stat-vmt">—</dd>
           </div>
           <div class="stat">
-            <dt>Weekly fleet growth</dt>
-            <dd id="stat-growth">n/a<span class="note">no weekly tracker history</span></dd>
+            <div class="stat-head">
+              <dt>Robotaxis per 100,000 residents</dt>
+              <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About robotaxis per 100,000 residents">i</button>
+            </div>
+            <dd id="stat-per100k">—</dd>
+            <div class="sat-info-pop" id="per100k-info-pop" hidden>
+              <p id="per100k-info-text"></p>
+            </div>
           </div>
         </dl>
+        <p class="panel-hist"><a href="#history-table">Historical counts</a></p>
 
       </aside>
     </div>
+
+    <section class="city-tiles-section" id="city-tiles-section" aria-label="All geofences">
+      <h3>All geofences</h3>
+      <div class="city-tiles" id="city-tiles"></div>
+      <div class="tile-expand" id="tile-expand" hidden></div>
+    </section>
 
     <section class="growth" id="growth" aria-label="Fleet growth S-curve">
       <h2>S-curve · fleet growth (est.)</h2>
@@ -117,13 +134,14 @@
       <div class="growth-picker" id="growth-picker"></div>
       <div class="growth-chart-wrap">
         <div id="growth-chart"></div>
-        <p class="growth-chart-caption">Solid lines are published counts. Dashed lines are the logistic projection (est.), fading toward the ceiling. Thin white line is 50% saturation; the amber dashed line is the Crossing-the-Chasm mark (16%). Dots mark where a curve crosses 2.5, 13.5, 16, 34, 50, 84, and 99%. A solid dot with “reached” is interpolated only when two published counts straddle the threshold; a hollow dot with “(est.)” is a projection. The laggards end is shown at 99% because 100% is asymptotic.</p>
+        <p class="growth-chart-caption">Solid lines are published counts. Dashed lines are the logistic projection (est.), fading toward the ceiling. The x-axis is weeks from 29 Nov 2026. Hover a crossing for the month and year; “reached” appears on hover only when two published counts straddle the mark. Hollow dots and “(est.)” are projections. The laggards end is shown at 99% because 100% is asymptotic.</p>
       </div>
       <div class="growth-sliders" id="growth-sliders"></div>
       <p class="growth-fleet-50" id="growth-fleet-50"></p>
       <section class="growth-explainers" id="growth-explainers">
         <h3>Adoption stages</h3>
         <p>Geoffrey Moore’s Crossing the Chasm, based on Everett Rogers’ diffusion of innovations. The stages are a partition: for a given product, each adopter — and each city — is in exactly one stage at a time.</p>
+        <div id="stage-curve" class="stage-curve" role="img" aria-label="Overall adoption S-curve, segmented by stage"></div>
         <ul class="growth-stage-list">
           <li><span class="sg-swatch" style="background:var(--stage-innovators)"></span><strong>Innovators</strong> — 0–2.5% of the ceiling.</li>
           <li><span class="sg-swatch" style="background:var(--stage-early-adopters)"></span><strong>Early adopters</strong> — 2.5–16%. The 13.5 point is the width of this band; 16% is the end of it.</li>
@@ -132,9 +150,7 @@
           <li><span class="sg-swatch" style="background:var(--stage-laggards)"></span><strong>Laggards</strong> — 84–100%. The marked end is 99% of the ceiling, because 100% is asymptotic and is not a reachable crossing.</li>
         </ul>
       </section>
-      <h3 style="font-size:1rem;margin:16px 0 8px;">All geofences</h3>
-      <div class="growth-tiles" id="growth-tiles"></div>
-      <details class="growth-table-wrap">
+      <details class="growth-table-wrap" id="history-table">
         <summary>Historical counts and period growth</summary>
         <p class="tbl-note">Model Y / Cybercab splits are shown only where Robotaxi Tracker published them; otherwise n/a. Period rates are computed from successive published points (est.). A one-day change is shown but is not used as a fitted rate.</p>
         <div style="overflow-x:auto">
@@ -154,9 +170,8 @@
     <footer class="fine">
       Geofence polygons from EwoutH/robotaxi_stats (CC BY 4.0, Robotaxi Tracker and AV Map).
       Robotaxi counts (est.) from Robotaxi Tracker, 28 Nov 2026.
-      The 50% and 90% dates are from the base-case S-curve (est.).
-      Address lookup uses the public Nominatim API and is not stored.
-      Geocoding © OpenStreetMap. Basemap tiles on the cards © OpenStreetMap contributors.
+      The 50% and 90% dates are from the S-curve (est.).
+      Basemap tiles on the cards © OpenStreetMap contributors.
     </footer>
   </div>
   <script src="app.js"></script>

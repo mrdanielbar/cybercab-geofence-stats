@@ -264,3 +264,6 @@
   flex: 0 0 auto;
   margin-top: 0.4em;
 }
+
+.stage-curve { width: 100%; height: auto; display: block; margin: 0 0 14px; }
+.stage-curve svg { width: 100%; height: auto; display: block; }
