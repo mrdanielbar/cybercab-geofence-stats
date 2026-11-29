@@ -986,15 +986,18 @@ function applyToPanel(city) {
   if (!c) return;
   const d50 = dateForFrac(c, 0.5);
   const d90 = dateForFrac(c, 0.9);
+  const goalText = (c.N0 == null || !d50)
+    ? "50% of goal date n/a"
+    : `50% of goal by ${fmtMonthYear(d50)} (est.)`;
+  const el50line = document.getElementById("stat-50-line");
+  if (el50line) {
+    el50line.textContent = goalText;
+    el50line.className = "goal-50" + (c.N0 != null && d50 ? "" : " na");
+  }
   const el50 = document.getElementById("stat-50-date");
   if (el50) {
-    if (c.N0 == null) {
-      el50.textContent = "50% saturation date n/a";
-      el50.className = "sat-detail-note na";
-    } else {
-      el50.textContent = d50 ? `50% saturation by ${fmtMonthYear(d50)} (est.)` : "50% saturation date n/a";
-      el50.className = d50 ? "sat-detail-note" : "sat-detail-note na";
-    }
+    el50.textContent = goalText;
+    el50.className = "sat-detail-note" + (c.N0 != null && d50 ? "" : " na");
   }
   const setDetail = (id, text, muted) => {
     const el = document.getElementById(id);

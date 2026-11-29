@@ -1235,15 +1235,18 @@ function renderPanel() {
 
   renderSatSpark(city);
 
+  const goalText = city.projected_50pct_date
+    ? `50% of goal by ${city.projected_50pct_date} (est.)`
+    : "50% of goal date n/a";
+  const el50line = document.getElementById("stat-50-line");
+  if (el50line) {
+    el50line.textContent = goalText;
+    el50line.className = "goal-50" + (city.projected_50pct_date ? "" : " na");
+  }
   const el50 = $("#stat-50-date");
   if (el50) {
-    if (city.projected_50pct_date) {
-      el50.textContent = `50% saturation by ${city.projected_50pct_date} (est.)`;
-      el50.className = "sat-detail-note";
-    } else {
-      el50.textContent = "50% saturation date n/a";
-      el50.className = "sat-detail-note na";
-    }
+    el50.textContent = goalText;
+    el50.className = "sat-detail-note" + (city.projected_50pct_date ? "" : " na");
   }
 
   const taxiEl = document.getElementById("stat-robotaxis");
