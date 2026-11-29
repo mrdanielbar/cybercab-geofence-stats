@@ -1807,28 +1807,52 @@ function renderChart() {
       ticks.push({ w, label: String(d.getFullYear()) });
     }
   }
-  let lastTickRight = -1e9;
-  for (const tick of ticks) {
+  const visibleTicks = ticks.filter((tick) => {
     const x = xOfWeek(tick.w);
-    if (x < m.l - 2 || x > m.l + iw + 2) continue;
-    const tickLabel = tick.label;
-    if (!tickLabel) continue;
+    return x >= m.l - 2 && x <= m.l + iw + 2;
+  });
+  const shortYear = (label) => {
+    if (/^20\d\d$/.test(label)) return `’${label.slice(2)}`;
+    return label;
+  };
+  const tickFits = (labels, font, gap) => {
+    let lastRight = -1e9;
+    for (let i = 0; i < visibleTicks.length; i++) {
+      const x = xOfWeek(visibleTicks[i].w);
+      const first = i === 0 && x <= m.l + 8;
+      const estW = labels[i].length * font * 0.62;
+      const left = first ? x + 2 : x - estW / 2;
+      const right = left + estW;
+      if (left < lastRight + gap) return false;
+      if (right > m.l + iw + m.r - 2) return false;
+      lastRight = right;
+    }
+    return true;
+  };
+  let axisFont = tickFont;
+  let labels = visibleTicks.map((t) => t.label);
+  if (!tickFits(labels, axisFont, 6)) {
+    labels = visibleTicks.map((t) => shortYear(t.label));
+  }
+  while (axisFont > 9 && !tickFits(labels, axisFont, 4)) axisFont -= 1;
+  let lastTickRight = -1e9;
+  visibleTicks.forEach((tick, i) => {
+    const tickLabel = labels[i];
+    const x = xOfWeek(tick.w);
     const first = lastTickRight < 0 && x <= m.l + 8;
-    const estW = tickLabel.length * tickFont * 0.62;
+    const estW = tickLabel.length * axisFont * 0.62;
     const tx = first ? x + 2 : x;
     const left = first ? tx : tx - estW / 2;
     const right = left + estW;
-    if (left < lastTickRight + 8) continue;
-    if (right > m.l + iw + m.r - 2) continue;
     lastTickRight = right;
     add("text", {
       x: tx,
       y: axisLabelY,
       fill: th.axis,
-      "font-size": tickFont,
+      "font-size": axisFont,
       "text-anchor": first ? "start" : "middle",
     }).textContent = tickLabel;
-  }
+  });
 
   const yTicks = logY
     ? [0.002, 0.01, 0.025, 0.16, 0.50, 1]
