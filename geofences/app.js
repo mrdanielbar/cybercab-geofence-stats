@@ -8,6 +8,15 @@
  */
 "use strict";
 
+if (history.scrollRestoration) history.scrollRestoration = "manual";
+
+/* Snapshot inbound share before any later replaceState. ?city= is an
+   inbound deep link only; after boot it is normalized to #slug. */
+window.INBOUND_SHARE = {
+  city: new URLSearchParams(location.search).get("city") || "",
+  hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
+};
+
 const APP_VERSION = "v1.004";
 window.APP_VERSION = APP_VERSION;
 
@@ -507,7 +516,7 @@ function buildMiniMap() {
   const selectedPin = pins.find((p) => p.sel);
   if (selectedPin && selectedPin.group) svg.appendChild(selectedPin.group);
 
-  /* Labels in one layer above pins: one box treatment for every city. */
+  /* Labels in one layer above pins: plain name + sat, no frame (15:49). */
   const labelsG = document.createElementNS(svgNS, "g");
   labelsG.setAttribute("class", "pin-labels-layer");
   for (const pin of pins) {
@@ -767,10 +776,14 @@ function drawSCurve(host, city, opts) {
   const mini = !!(opts && opts.mini);
   const cssW = host.getBoundingClientRect().width;
   const W = (opts && opts.width) || (cssW >= 160 ? Math.round(cssW) : (mini ? 360 : 520));
-  const H = mini ? Math.max(130, Math.round(W * 0.40)) : Math.max(150, Math.round(W * 0.48));
+  const H = mini
+    ? Math.max(130, Math.round(W * 0.40))
+    : Math.max(150, Math.round(W * 0.48));
   const m = mini
     ? { l: 52, r: 8, t: 10, b: 16 }
-    : { l: 56, r: 10, t: 14, b: 22 };
+    : (opts && opts.compactCard)
+      ? { l: 52, r: 10, t: 10, b: 32 }
+      : { l: 56, r: 10, t: 14, b: 22 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const tStart = new Date(2026, 5, 1);
   const tEnd = new Date(2033, 0, 1);
@@ -910,10 +923,15 @@ function drawSCurve(host, city, opts) {
     }
   }
 
-  const canDraw = params && params.K && params.N0 != null && params.N0 > 0 && params.source !== "none";
-  if (canDraw) {
-    const { N0, K, r, points, source } = params;
-    const hist = (points || []).filter((p) => p.in_service != null && p.date);
+  const hist = ((params && params.points) || []).filter((p) => p.in_service != null && p.date);
+  const K = (params && params.K) || (city && city.douma_goal != null ? Number(city.douma_goal) : null);
+  const N0 = (params && params.N0 != null)
+    ? params.N0
+    : (hist.length ? Number(hist[hist.length - 1].in_service) : (city && city.robotaxis));
+  const r = params && params.r;
+  const canHist = !!(hist.length && K);
+  const canProj = !!(K && N0 != null && N0 > 0 && r != null);
+  if (canHist || canProj) {
     const lastDate = hist.length
       ? new Date(hist[hist.length - 1].date + "T00:00:00")
       : SPARK_T0;
@@ -930,7 +948,7 @@ function drawSCurve(host, city, opts) {
       return segs;
     };
 
-    if (hist.length) {
+    if (canHist) {
       for (let i = 0; i < hist.length - 1; i++) {
         const a = hist[i], b = hist[i + 1];
         const da = new Date(a.date + "T00:00:00");
@@ -943,6 +961,16 @@ function drawSCurve(host, city, opts) {
           "stroke-linecap": "round", fill: "none",
         });
         svg.appendChild(path);
+      }
+      for (const p of hist) {
+        const dt = new Date(p.date + "T00:00:00");
+        const share = p.in_service / K;
+        svg.appendChild(svgEl("circle", {
+          cx: xOf(dt), cy: yOf(share), r: mini ? 2.2 : 2.6,
+          fill: stageColorAt(share),
+          stroke: "#1a1010",
+          "stroke-width": 0.7,
+        }));
       }
     }
 
@@ -970,6 +998,19 @@ function drawSCurve(host, city, opts) {
       }
     }
 
+    if (canProj) {
+      const est = svgEl("text", {
+        x: m.l + iw - 2,
+        y: m.t + 10,
+        fill: themeColor("--chart-axis", "#6b7380"),
+        "font-size": mini ? 7 : 8,
+        "font-weight": 650,
+        "text-anchor": "end",
+      });
+      est.textContent = "dashed = est.";
+      svg.appendChild(est);
+    }
+
     const nowShare = N0 / K;
     const nowX = xOf(lastDate > SPARK_T0 ? lastDate : SPARK_T0);
     const nowY = yOf(nowShare);
@@ -991,7 +1032,6 @@ function drawSCurve(host, city, opts) {
       const accent = themeColor("--accent", "#ff2d2d");
       const mon = d50.toLocaleString("en-US", { month: "short" });
       const yy = String(d50.getFullYear()).slice(-2);
-      /* Keep the 50% dot and drop line; no date pill under the x-axis. */
       svg.appendChild(svgEl("line", {
         x1: x50, y1: y50, x2: x50, y2: yAxis,
         stroke: accent,
@@ -1006,6 +1046,16 @@ function drawSCurve(host, city, opts) {
         stroke: "#1a1010",
         "stroke-width": 1,
       }));
+      const dateLab = svgEl("text", {
+        x: x50,
+        y: axisLabelY + (opts && opts.compactCard ? 11 : 0),
+        fill: accent,
+        "font-size": opts && opts.compactCard ? 8 : 8,
+        "font-weight": 650,
+        "text-anchor": "middle",
+      });
+      dateLab.textContent = `${mon} ${yy} est`;
+      svg.appendChild(dateLab);
     }
   } else if (!mini) {
     const msg = svgEl("text", {
@@ -1055,15 +1105,36 @@ function bindSparkResize() {
   }
 }
 
+function bindSatSparkJump() {
+  const host = document.getElementById("sat-spark");
+  if (!host || host.dataset.jumpBound) return;
+  host.dataset.jumpBound = "1";
+  host.classList.add("sat-spark-jump");
+  host.setAttribute("tabindex", "0");
+  host.setAttribute("role", "link");
+  host.setAttribute("aria-label", "Estimated adoption S-curve. Open the S-curve chart.");
+  const go = () => {
+    const target = document.getElementById("growth-chart-section") || document.getElementById("growth");
+    if (!target) return;
+    if (typeof revealJumpTarget === "function") revealJumpTarget(target);
+    else target.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  host.addEventListener("click", go);
+  host.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
+  });
+}
+
 function renderSatSpark(city) {
   bindSparkResize();
   const host = document.getElementById("sat-spark");
   const mini = document.getElementById("sat-info-spark");
   const fullSpark = document.getElementById("full-sat-spark");
   const spark = document.getElementById("sat-spark");
-  if (host) drawSCurve(host, city, { mini: false, currentStageOnly: true });
+  if (host) drawSCurve(host, city, { mini: false, currentStageOnly: true, compactCard: true });
   if (mini) drawSCurve(mini, city, { mini: true });
   if (fullSpark) drawSCurve(fullSpark, city, { mini: false });
+  bindSatSparkJump();
   renderStageCounts(city);
   const st = stageAtPct(city && city.pct_of_goal);
   for (const id of ["sat-spark-stage", "full-sat-stage"]) {
@@ -1584,7 +1655,7 @@ function setupExplainerLink() {
   a.addEventListener("click", (e) => {
     const slug = state.selected;
     const url = new URL(location.href);
-    if (slug) url.searchParams.set("city", slug);
+    url.searchParams.delete("city");
     url.hash = "growth-explainers";
     history.pushState({}, "", url);
     if (window.growthModel && typeof window.growthModel.focusCity === "function") {
@@ -1692,19 +1763,44 @@ function sizeCompactMapInner() {
   const stage = document.getElementById("compact-card");
   if (!stage || window.innerWidth <= 800) return;
   const inner = stage.querySelector(".card-map-inner");
-  const host = inner && (inner.parentElement);
+  const crop = stage.querySelector(".card-crop");
+  const host = stage.querySelector(".card-map") || (inner && inner.parentElement);
   if (!inner || !host) return;
   const pw = host.clientWidth;
   const ph = host.clientHeight;
   if (pw <= 0 || ph <= 0) return;
-  const cs = getComputedStyle(inner);
-  const mapW = Number(cs.getPropertyValue("--map-w")) || 1272;
-  const mapH = Number(cs.getPropertyValue("--map-h")) || 1058;
-  const aspect = mapW / mapH;
-  let w = pw, h = pw / aspect;
-  if (h > ph) { h = ph; w = ph * aspect; }
-  inner.style.width = `${Math.round(w)}px`;
-  inner.style.height = `${Math.round(h)}px`;
+  const slug = window.state && state.selected;
+  const view = (state.mapView || {})[slug] || {};
+  const mapW = Number(view.map_w) || Number(getComputedStyle(inner).getPropertyValue("--map-w")) || 1272;
+  const mapH = Number(view.map_h) || Number(getComputedStyle(inner).getPropertyValue("--map-h")) || 1058;
+  const mapY0 = view.map_y == null ? 112 : Number(view.map_y);
+  const mapX = view.map_x == null ? 462 : Number(view.map_x);
+  const figW = Number(view.fig_w) || 2366;
+  const figH = Number(view.fig_h) || 1300;
+  /* Fill the pane: crop a vertical window of the (taller) source so the
+     visible aspect matches the pane. Extra N/S basemap is clipped, never
+     the left/right (fence + zigzag). */
+  const paneAspect = pw / ph;
+  let visH = mapW / paneAspect;
+  let visY = mapY0;
+  if (visH <= mapH) {
+    visY = mapY0 + (mapH - visH) / 2;
+  } else {
+    visH = mapH;
+  }
+  for (const el of [inner, crop].filter(Boolean)) {
+    el.style.setProperty("--fig-w", figW);
+    el.style.setProperty("--fig-h", figH);
+    el.style.setProperty("--map-x", mapX);
+    el.style.setProperty("--map-y", visY);
+    el.style.setProperty("--map-w", mapW);
+    el.style.setProperty("--map-h", visH);
+  }
+  inner.style.width = "100%";
+  inner.style.height = "100%";
+  inner.style.maxWidth = "100%";
+  inner.style.maxHeight = "100%";
+  inner.style.aspectRatio = `${mapW} / ${visH}`;
 }
 
 function bindCompactMapHeight() {
@@ -1997,10 +2093,19 @@ function setStatus(html, kind) {
 }
 
 
+function isCitySlug(s) {
+  return !!(s && state.cities && state.cities.some((c) => c.slug === s));
+}
+
 function parseViewHash() {
   const raw = decodeURIComponent((location.hash || "").replace(/^#/, ""));
-  const [slug, view] = (raw || "").split("/");
-  return { slug: slug || "", full: view === "full" };
+  const [hashPart, view] = (raw || "").split("/");
+  const queryCity = new URLSearchParams(location.search).get("city")
+    || (window.INBOUND_SHARE && window.INBOUND_SHARE.city)
+    || "";
+  const slug = isCitySlug(hashPart) ? hashPart : (isCitySlug(queryCity) ? queryCity : "");
+  const full = isCitySlug(hashPart) && view === "full";
+  return { slug, full };
 }
 
 function extrasFor(slug) {
@@ -2548,8 +2653,26 @@ function fillFullCardDetails(city) {
 
 function setViewHash(slug, full) {
   const url = new URL(location.href);
+  /* Canonical share URL is #slug or #slug/full. Never leave a stale ?city=. */
+  url.searchParams.delete("city");
   url.hash = slug ? (full ? `${slug}/full` : slug) : "";
-  history.replaceState(null, "", url);
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  const cur = `${location.pathname}${location.search}${location.hash}`;
+  if (next !== cur) history.replaceState(null, "", url);
+}
+
+function normalizeShareUrl() {
+  if (!new URLSearchParams(location.search).has("city")) return;
+  const raw = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  const hashSlug = raw.split("/")[0];
+  const full = isCitySlug(hashSlug) && raw.endsWith("/full");
+  const slug = isCitySlug(hashSlug) ? hashSlug : state.selected;
+  if (slug) setViewHash(slug, full || document.body.classList.contains("full-card-open"));
+  else {
+    const url = new URL(location.href);
+    url.searchParams.delete("city");
+    history.replaceState(null, "", url);
+  }
 }
 
 function setupChartSectionCollapse() {
@@ -2567,7 +2690,7 @@ function cityAccent(slug) {
   return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff2d2d";
 }
 
-const JUMP_HIGHLIGHT_MS = 2200;
+const JUMP_HIGHLIGHT_MS = 1100;
 
 function revealJumpTarget(target, opts) {
   if (!target) return;
@@ -2598,6 +2721,8 @@ function revealJumpTarget(target, opts) {
 
 window.revealJumpTarget = revealJumpTarget;
 window.cityAccent = cityAccent;
+window.normalizeShareUrl = normalizeShareUrl;
+window.setViewHash = setViewHash;
 
 function openFullCard(opts) {
   opts = opts || {};
@@ -2683,7 +2808,7 @@ function setupFullCard() {
       closeMapExpand({ skipRestore: true });
       closeFullCard({ skipScroll: true, skipHash: true });
       const url = new URL(location.href);
-      if (slug) url.searchParams.set("city", slug);
+      url.searchParams.delete("city");
       url.hash = "growth-explainers";
       history.pushState({}, "", url);
       if (window.growthModel && typeof window.growthModel.focusCity === "function") {
@@ -2927,6 +3052,22 @@ async function init() {
   buildChips();
   buildMiniMap();
   renderPanel();
+  bootScrollToTop();
+  /* Inbound ?city= already applied; drop it so the bar is #slug / #slug/full.
+     growth.js reads window.INBOUND_SHARE for a one-time explainer scroll. */
+  normalizeShareUrl();
+}
+
+function bootScrollToTop() {
+  if (history.scrollRestoration) history.scrollRestoration = "manual";
+  const raw = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+  const id = raw.split("/")[0];
+  const section = id && document.getElementById(id);
+  const isCity = !!(state.cities && state.cities.some((c) => c.slug === id));
+  /* City slugs and empty hash stay at the top. Only a real section id is a deep link. */
+  if (!raw || isCity || raw.endsWith("/full") || !section) {
+    window.scrollTo(0, 0);
+  }
 }
 
 init().catch((err) => {

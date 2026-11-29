@@ -272,32 +272,36 @@ button:disabled { opacity: 0.55; cursor: default; }
 .minimap .pin.selected { fill: var(--accent); stroke: #fff; }
 .minimap .pin-label-group { cursor: pointer; pointer-events: auto; }
 /* Selected city's name + sat stay visible. Other names appear on hover
-   or keyboard focus only (explorer README; 13:43 was a stay-on-hover bug,
-   not an always-on rule). 14:39 box style still applies when shown. */
+   or keyboard focus only. Selected and hover use the earlier no-frame
+   style: plain name + sat line, no box or border (15:49). */
 .minimap .pin-label-group:not(.selected):not(.is-hover) {
   visibility: hidden;
   pointer-events: none;
 }
 .minimap .pin-label-bg {
-  fill: var(--map-hover-bg);
-  stroke: var(--map-hover-stroke);
-  stroke-width: 0.8;
+  /* Keep a transparent hit area; do not draw a frame. */
+  fill: transparent;
+  stroke: none;
 }
 .minimap .pin-label-group.selected .pin-label-bg,
 .minimap .pin-label-group.is-hover .pin-label-bg {
-  stroke: var(--accent);
-  stroke-width: 1.35;
+  fill: transparent;
+  stroke: none;
 }
 .minimap .pin-label {
-  fill: var(--map-hover-text);
+  fill: var(--map-label);
   font-family: inherit;
   pointer-events: none;
   opacity: 1;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
-.minimap .pin-name { font-size: 12px; font-weight: 650; fill: var(--map-hover-text); }
+.minimap .pin-name { font-size: 12px; font-weight: 650; fill: var(--map-label); }
 .minimap .pin-label-group.selected .pin-name,
-.minimap .pin-label-group.is-hover .pin-name { font-weight: 800; }
-.minimap .pin-sat { font-size: 8.4px; font-weight: 500; fill: var(--map-hover-sat); }
+.minimap .pin-label-group.is-hover .pin-name { font-weight: 700; }
+.minimap .pin-sat { font-size: 8.4px; font-weight: 500; fill: var(--map-sat); }
 .minimap .pin-label-group.selected .pin-sat,
 .minimap .pin-label-group.is-hover .pin-sat { fill: var(--map-sat-sel); }
 @media (hover: hover) and (pointer: fine) {
@@ -428,7 +432,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .card-map-inner {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
   width: 100%;
   height: auto;
   max-width: 100%;
@@ -497,7 +501,7 @@ button:disabled { opacity: 0.55; cursor: default; }
     width: 100%;
     height: auto;
     max-width: 100%;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
   }
 }
 
@@ -510,12 +514,17 @@ button:disabled { opacity: 0.55; cursor: default; }
 .panel-top { margin: 0 0 8px; position: relative; }
 .panel-title-row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 4px;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 12px;
 }
-.panel-title-row h2 { margin: 0; flex: 0 0 auto; width: 100%; min-width: 0; }
+.panel-title-row h2 {
+  margin: 0;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
 .panel-title-row .week-line {
   margin: 0;
   flex: 0 0 auto;
@@ -612,6 +621,8 @@ button:disabled { opacity: 0.55; cursor: default; }
   margin: 2px 0 4px;
   position: relative;
 }
+.sat-spark-jump { cursor: pointer; }
+.sat-spark-jump:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sat-spark, .sat-info-spark {
   width: 100%;
   height: auto;
@@ -1343,7 +1354,7 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   width: 100%;
   max-width: 100%;
   height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);
 }
 .full-card-view .panel { height: auto; }
 .full-card-view .stage-line a {
@@ -1578,8 +1589,20 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   z-index: 20;
 }
 .rank-line { position: relative; margin: 0; display: flex; align-items: baseline; gap: 6px; flex: 0 0 auto; width: 100%; }
+.panel-title-row .rank-line {
+  margin: 0 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  flex: 0 1 auto;
+  white-space: nowrap;
+  justify-content: flex-end;
+}
+.stage:not(.full-stage) .panel-title-row .rank-ordinal,
+.stage:not(.full-stage) .panel-title-row .rank-explainer {
+  font-size: 0.95rem;
+}
 .panel { overflow: visible; }
-.panel-title-row { align-items: flex-start; }
+.panel-title-row { align-items: baseline; }
 .douma-pop-heading {
   margin: 0 0 8px;
   font-size: 0.95rem;
@@ -1786,26 +1809,26 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   0%, 45% {
     outline-color: var(--jump-color, var(--accent));
     box-shadow:
-      0 0 0 8px color-mix(in srgb, var(--jump-color, var(--accent)) 70%, transparent),
-      0 0 28px 6px color-mix(in srgb, var(--jump-color, var(--accent)) 45%, transparent);
-    background-color: color-mix(in srgb, var(--jump-color, var(--accent)) 24%, transparent);
+      0 0 0 4px color-mix(in srgb, var(--jump-color, var(--accent)) 35%, transparent),
+      0 0 14px 3px color-mix(in srgb, var(--jump-color, var(--accent)) 22%, transparent);
+    background-color: color-mix(in srgb, var(--jump-color, var(--accent)) 12%, transparent);
   }
   100% {
     outline-color: transparent;
-    box-shadow: 0 0 0 16px transparent;
+    box-shadow: 0 0 0 8px transparent;
     background-color: transparent;
   }
 }
 .jump-highlight {
-  outline: 5px solid var(--jump-color, var(--accent));
-  outline-offset: 5px;
+  outline: 2.5px solid var(--jump-color, var(--accent));
+  outline-offset: 2.5px;
   border-radius: 10px;
-  animation: jump-outline-pulse 2.2s ease-out 1 both;
+  animation: jump-outline-pulse 1.1s ease-out 1 both;
 }
 tr.jump-highlight {
   outline-offset: 0;
   border-radius: 0;
-  background: color-mix(in srgb, var(--jump-color, var(--accent)) 32%, transparent);
+  background: color-mix(in srgb, var(--jump-color, var(--accent)) 16%, transparent);
 }
 
 /* Compact card on the main screen; expanded card is a Back view.
@@ -1906,6 +1929,16 @@ html[data-theme="light"] .map-expand-btn {
 .card-sec .goal-50 { margin: 0; }
 .card-sec .panel-metrics { margin: 0; gap: 6px; }
 .card-sec .other-fleets { margin: 0; }
+
+/* Compact card: deflate the stats pane so it can match the map height. */
+.stage:not(.full-stage) > .panel { padding: 12px 14px 12px; }
+.stage:not(.full-stage) .card-sec + .card-sec { margin-top: 14px; }
+.stage:not(.full-stage) .card-sec .stat-trio { margin: 0 0 4px; }
+.stage:not(.full-stage) .card-sec .data-confidence-flag { margin: 0 0 4px; }
+.stage:not(.full-stage) .card-sec .sat-spark-wrap { margin: 0 0 4px; }
+.stage:not(.full-stage) .panel-top { margin: 0 0 4px; }
+.stage:not(.full-stage) .trio-stage { margin-top: 4px; }
+.stage:not(.full-stage) .trio-flag { margin-top: 2px; }
 
 @media (max-width: 800px) {
   .stage:not(.full-stage) { grid-template-columns: 1fr; }
@@ -2011,11 +2044,11 @@ html[data-theme="light"] .map-expand-btn {
     min-height: 0;
     min-width: 0;
     width: 100%;
-    height: auto;
+    height: 100%;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    align-items: stretch;
+    justify-content: stretch;
   }
   .stage:not(.full-stage) .card-map {
     flex: 1 1 auto;
@@ -2028,11 +2061,10 @@ html[data-theme="light"] .map-expand-btn {
     justify-content: center;
   }
   .stage:not(.full-stage) .card-map-inner {
-    /* Contain in the grown crop: full width when the pane is taller than
-       the fence aspect, shrink both axes when it is shorter. Do not use
-       width:auto+height:auto — that collapses the frame to 0. */
+    /* Fill the pane: JS sets --map-h/--map-y to a pane-aspect window of
+       the taller source so this ratio matches the pane. */
     width: 100%;
-    height: auto;
+    height: 100%;
     max-width: 100%;
     max-height: 100%;
     aspect-ratio: var(--map-w, 1272) / var(--map-h, 1058);

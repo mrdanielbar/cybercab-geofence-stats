@@ -643,6 +643,27 @@ body.growth-chart-expanded { overflow: hidden; }
   border-radius: 2px;
   display: inline-block;
 }
+
+.growth-legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.growth-legend-key .swatch {
+  width: 16px;
+  height: 0;
+  border-top: 2.2px solid var(--ink);
+  background: none;
+  border-radius: 0;
+}
+.growth-legend-key .swatch-dash {
+  border-top-style: dashed;
+}
 .growth-chart-plot { width: 100%; min-width: 0; }
 .growth-chart-scrubber {
   width: 100%;

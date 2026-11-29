@@ -56,7 +56,7 @@ const SLIDER_MIN = 0.5;
 const SLIDER_MAX = 40;
 /* Default applied weekly rate is min(measured, this cap).
  * The user can still drag or type above the cap; Reset to data uses the uncapped measured rate. */
-const DEFAULT_WEEKLY_CAP = 0.035;
+const DEFAULT_WEEKLY_CAP = 0.05;
 const DEFAULT_SELECTED = ["austin", "dallas", "houston"];
 const MAX_SELECTED = Infinity;
 
@@ -483,8 +483,8 @@ function mergeData(cards, history) {
   model.cards = cards;
   model.history = history;
   model.globalWeekly = (history.austin_reference && history.austin_reference.weekly != null)
-    ? history.austin_reference.weekly
-    : 0.035;
+    ? Math.min(history.austin_reference.weekly, DEFAULT_WEEKLY_CAP)
+    : DEFAULT_WEEKLY_CAP;
   const ratio = (cards && cards.douma_ratio) || 250;
   model.cities = (cards.cities || []).map((card) => {
     const h = history.cities[card.slug] || {};
@@ -535,7 +535,7 @@ function renderAll(opts = {}) {
 function measuredGlobalWeekly() {
   const ref = model.history && model.history.austin_reference;
   if (ref && ref.weekly != null) return ref.weekly;
-  return 0.035;
+  return DEFAULT_WEEKLY_CAP;
 }
 
 function ratesClose(a, b) {
@@ -1071,16 +1071,27 @@ function focusCity(slug, opts) {
   }
 }
 
+function isShareCitySlug(s) {
+  const part = (s || "").split("/")[0];
+  return !!(part && model.cities && model.cities.some((c) => c.slug === part));
+}
+
 function applyExplainerDeepLink() {
+  const snap = window.INBOUND_SHARE;
+  const first = !!(snap && !snap.consumed);
+  if (first) snap.consumed = true;
   const params = new URLSearchParams(location.search);
-  const slug = params.get("city");
+  const slug = params.get("city") || (first && snap.city) || "";
   const hash = (location.hash || "").replace(/^#/, "");
-  if (slug) focusCity(slug, hash ? { scrollTo: hash } : null);
-  else if (hash === "growth-explainers") {
+  const inboundHash = first ? (snap.hash || "") : "";
+  const section = (!isShareCitySlug(hash) && hash) || (!isShareCitySlug(inboundHash) && inboundHash) || "";
+  if (slug) focusCity(slug, section ? { scrollTo: section } : null);
+  else if (section === "growth-explainers") {
     const el = document.getElementById("growth-explainers");
     if (typeof window.revealJumpTarget === "function") window.revealJumpTarget(el);
     else if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
+  if (typeof window.normalizeShareUrl === "function") window.normalizeShareUrl();
 }
 
 /* ---------------- Chart ---------------- */
@@ -1471,6 +1482,10 @@ function renderChartLegend(el) {
     item.appendChild(document.createTextNode(na ? `${c.short_name} (n/a)` : c.short_name));
     el.appendChild(item);
   }
+  const key = document.createElement("span");
+  key.className = "growth-legend-key";
+  key.innerHTML = '<span class="swatch swatch-solid"></span> published counts <span class="swatch swatch-dash"></span> est.';
+  el.appendChild(key);
 }
 
 function renderLowConfLine(el) {
@@ -1660,19 +1675,16 @@ function renderScrubber(el, opts) {
 }
 
 function placePackedEndLabels(endLabels, m, iw, ih, font) {
-  const plotL = m.l + 4, plotR = m.l + iw - 10, plotT = m.t + font, plotB = m.t + ih - 4;
+  /* City names live in a gutter to the right of the plot (and of the
+     right-axis goal counts). Nothing inside the plot covers a curve. */
+  const plotT = m.t + font, plotB = m.t + ih - 4;
   const minGap = font + 5;
+  const edgeX = m.l + iw;
+  const lx = edgeX + 52;
   const items = endLabels.map((lab) => {
     const text = lab.na ? `${lab.name} (n/a)` : lab.name;
     const tw = text.length * (font * 0.62);
-    let anchor = "end";
-    let x = Math.min(lab.x, plotR) - 4;
-    if (x - tw < plotL) {
-      anchor = "start";
-      x = Math.max(lab.x, plotL) + 6;
-      if (x + tw > plotR) x = Math.max(plotL, plotR - tw);
-    }
-    return { ...lab, text, tw, anchor, lx: x, ly: lab.y, px: lab.x, py: lab.y };
+    return { ...lab, text, tw, anchor: "start", lx, ly: lab.y, px: edgeX, py: lab.y };
   });
   items.sort((a, b) => a.ly - b.ly || a.lx - b.lx);
   const overlaps = (a, b) => {
@@ -1726,7 +1738,7 @@ function renderChart() {
   const compact = pageNarrow;
   const W = cssW > 0 ? Math.max(compact ? 320 : cssW, cssW) : (expanded ? (compact ? 400 : 1400) : (compact ? 400 : 1040));
   const H = expanded ? (compact ? Math.max(400, Math.round(W * 0.92)) : 760) : (compact ? Math.max(360, Math.round(W * 0.88)) : 460);
-  const m = compact ? { l: 56, r: 70, t: 28, b: 92 } : { l: 66, r: 96, t: 22, b: 78 };
+  const m = compact ? { l: 56, r: 132, t: 28, b: 92 } : { l: 66, r: 168, t: 22, b: 78 };
   const tickFont = compact ? 14 : 11;
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const yAxis = m.t + ih;
@@ -2141,13 +2153,27 @@ function renderChart() {
   for (const lab of fiftyLabs) {
     const cr = lab.cr;
     const series = svg.querySelector(`.city-series[data-slug="${cr.slug}"]`) || svg;
-    /* Dotted 50% drop to the time axis only — no date pill under the axis. */
     add("line", {
       x1: cr.x, y1: cr.y, x2: cr.x, y2: yAxis,
       stroke: cr.color, "stroke-width": "1.35", "stroke-dasharray": "3 3",
       "stroke-opacity": "0.95", "stroke-linecap": "round",
       class: "fifty-drop", "data-slug": cr.slug,
     }, series);
+    const tEl = add("text", {
+      x: lab.x,
+      y: fiftyLabelTop,
+      fill: cr.color,
+      "font-size": fs50,
+      "font-weight": 650,
+      "text-anchor": "middle",
+      class: "fifty-date-label",
+      "data-slug": cr.slug,
+      "paint-order": "stroke",
+      stroke: th.halo,
+      "stroke-width": 3,
+      "stroke-linejoin": "round",
+    }, series);
+    tEl.textContent = lab.text;
   }
   // Non-50% Moore drops already go to yAxis. Hide duplicate 50% drops from the generic loop
   // by not drawing those generic 50% drops — we drew them above to the label.
@@ -2205,10 +2231,11 @@ function renderChart() {
   // End-of-curve labels in the city's color; n/a cities get "(n/a)".
   const packed = placePackedEndLabels(endLabels, m, iw, ih, compact ? 13 : 11);
   for (const lab of packed) {
-    if (Math.abs(lab.ly - lab.py) > 8 || Math.abs(lab.lx - lab.px) > 16) {
+    /* Leaders stay in the gutter, never across the plot. */
+    if (Math.abs(lab.ly - lab.py) > 6) {
       add("line", {
-        x1: lab.px, y1: lab.py, x2: lab.lx, y2: lab.ly,
-        stroke: lab.color, "stroke-width": 0.8, "stroke-opacity": 0.6,
+        x1: lab.px + 2, y1: lab.py, x2: lab.lx - 3, y2: lab.ly,
+        stroke: lab.color, "stroke-width": 0.8, "stroke-opacity": 0.55,
         "pointer-events": "none",
       });
     }
