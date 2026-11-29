@@ -1,0 +1,898 @@
+/* Per-city S-curve comparison. Sliders live only in this section.
+ * Hook: window.growthModel.applyToPanel(city) — the main panel shows the
+ * resulting 50% date (and real weekly growth). It does not host sliders. */
+"use strict";
+
+const COLORS = {
+  austin: "#E6B84A",
+  dallas: "#62B0E8",
+  houston: "#E8834A",
+  "san-antonio": "#3CCF8E",
+  "fort-worth": "#A78BFA",
+  tampa: "#2DD4C8",
+  orlando: "#7DD3FC",
+  miami: "#FB7185",
+  "bay-area": "#9BA3AF",
+};
+
+const T0 = new Date(2026, 10, 29); // 29 Nov 2026
+const WEEK = 7 / 365.25;
+const SLIDER_MIN = 0.5;
+const SLIDER_MAX = 40;
+const DEFAULT_SELECTED = ["austin", "dallas", "houston"];
+const MAX_SELECTED = 3;
+
+/* Cumulative Rogers/Moore stage boundaries (share of K). */
+const CHASM = [
+  { p: 0.025, label: "innovators end", kind: "subtle" },
+  { p: 0.10,  label: "10%", kind: "subtle" },
+  { p: 0.16,  label: "chasm · early adopters end", kind: "chasm" },
+  { p: 0.50,  label: "50% · early majority end", kind: "fifty" },
+  { p: 0.84,  label: "late majority end", kind: "subtle" },
+  { p: 0.99,  label: "99% · laggards end (100% is asymptotic)", kind: "subtle" },
+];
+const BANDS = [
+  { mid: 0.0125, label: "innovators 2.5%" },
+  { mid: 0.0925, label: "early adopters 13.5%" },
+  { mid: 0.33,   label: "early majority 34%" },
+  { mid: 0.67,   label: "late majority 34%" },
+  { mid: 0.92,   label: "laggards 16%" },
+];
+
+const model = {
+  cards: null,
+  history: null,
+  cities: [], // merged records
+  selected: DEFAULT_SELECTED.slice(),
+  globalWeekly: null,       // null until the user moves the global slider
+  globalTouched: false,
+  custom: {},               // slug -> weekly override
+  ready: false,
+};
+
+function qs(sel, root) { return (root || document).querySelector(sel); }
+
+function yearsBetween(a, b) {
+  return (b - a) / (365.25 * 24 * 3600 * 1000);
+}
+
+function addYears(d, t) {
+  return new Date(d.getTime() + t * 365.25 * 24 * 3600 * 1000);
+}
+
+function fmtMonthYear(d) {
+  if (!d || Number.isNaN(d.getTime())) return "n/a";
+  if (d.getFullYear() > 2035) return "after 2035";
+  return d.toLocaleString("en-US", { month: "short", year: "numeric" });
+}
+
+function fmtWholePct(n) {
+  if (n == null || Number.isNaN(Number(n))) return null;
+  const v = Number(n);
+  if (v === 0) return "0%";
+  if (v > 0 && v < 1) return "<1%";
+  return `${Math.round(v)}%`;
+}
+
+function fmtRate(weekly) {
+  if (weekly == null || Number.isNaN(weekly)) return "n/a";
+  return `${(weekly * 100).toFixed(1)}%/wk`;
+}
+
+function comma(n) {
+  return Math.round(n).toLocaleString("en-US");
+}
+
+function logisticN(t, N0, K, r) {
+  if (!(N0 > 0) || !(K > 0) || N0 >= K) return Math.min(N0 || 0, K || 0);
+  return K / (1 + ((K - N0) / N0) * Math.exp(-r * t));
+}
+
+function timeToN(N, N0, K, r) {
+  if (N <= N0) return 0;
+  if (!(r > 0) || N >= K || !(N0 > 0)) return Infinity;
+  return (1 / r) * Math.log((N / N0) * (K - N0) / (K - N));
+}
+
+/* Convert a current weekly rate into logistic r so the rate holds at N0. */
+function rFromWeekly(weekly, N0, K) {
+  if (!(weekly > -0.999) || !(N0 > 0) || !(K > N0)) return 0;
+  const inst = (K - N0) / K;
+  if (inst <= 0) return 0;
+  return Math.log(1 + weekly) * (365.25 / 7) / inst;
+}
+
+function weeklyFromR(r, N0, K) {
+  if (!(r > 0) || !(N0 > 0) || !(K > N0)) return 0;
+  return Math.exp(r * ((K - N0) / K) * (7 / 365.25)) - 1;
+}
+
+function rec(slug) {
+  return model.cities.find((c) => c.slug === slug);
+}
+
+function latestPoint(city) {
+  const pts = (city.points || []).filter((p) => p.in_service != null);
+  if (!pts.length) return null;
+  return pts[pts.length - 1];
+}
+
+function measuredWeekly(city) {
+  const fit = city.fit;
+  if (fit && fit.kind === "fitted" && fit.weekly != null) {
+    return {
+      weekly: fit.weekly,
+      note: fit.note,
+      window: `${fmtShort(fit.window_start)}–${fmtShort(fit.window_end)}, ${fit.n0}→${fit.n1}`,
+    };
+  }
+  return null;
+}
+
+function fmtShort(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1]} ${y}`;
+}
+
+function defaultWeekly(city) {
+  const meas = measuredWeekly(city);
+  if (meas) return meas.weekly;
+  if (city.fit && city.fit.kind === "assumed") return model.history.austin_reference.weekly;
+  return null;
+}
+
+function appliedWeekly(city) {
+  if (city.fit && city.fit.kind === "none") return null;
+  if (model.custom[city.slug] != null) return model.custom[city.slug];
+  if (model.globalTouched) return model.globalWeekly;
+  return defaultWeekly(city);
+}
+
+function appliedSource(city) {
+  if (city.fit && city.fit.kind === "none") return "none";
+  if (model.custom[city.slug] != null) return "custom";
+  if (model.globalTouched) return "global";
+  if (city.fit && city.fit.kind === "fitted") return "fitted";
+  if (city.fit && city.fit.kind === "assumed") return "assumed";
+  return "none";
+}
+
+function rFor(city) {
+  const w = appliedWeekly(city);
+  if (w == null || city.N0 == null || !city.K) return null;
+  return rFromWeekly(w, city.N0, city.K);
+}
+
+function dateForFrac(city, frac) {
+  const r = rFor(city);
+  if (r == null || city.N0 == null) return null;
+  const t = timeToN(frac * city.K, city.N0, city.K, r);
+  if (!Number.isFinite(t)) return null;
+  return addYears(T0, t);
+}
+
+function fleetDateForFrac(frac) {
+  const cities = model.cities.filter((c) => c.N0 != null && c.K && rFor(c) != null);
+  if (!cities.length) return null;
+  const target = frac * cities.reduce((s, c) => s + c.K, 0);
+  const now = cities.reduce((s, c) => s + c.N0, 0);
+  if (now >= target) return T0;
+  let lo = 0, hi = 12;
+  const total = (t) => cities.reduce((s, c) => s + logisticN(t, c.N0, c.K, rFor(c)), 0);
+  if (total(hi) < target) {
+    while (hi < 20 && total(hi) < target) hi += 4;
+  }
+  if (total(hi) < target) return null;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (total(mid) >= target) hi = mid; else lo = mid;
+  }
+  return addYears(T0, hi);
+}
+
+function mergeData(cards, history) {
+  model.cards = cards;
+  model.history = history;
+  model.globalWeekly = history.austin_reference.weekly;
+  const ratio = (cards && cards.douma_ratio) || 250;
+  model.cities = (cards.cities || []).map((card) => {
+    const h = history.cities[card.slug] || {};
+    const pts = h.points || [];
+    const last = pts.filter((p) => p.in_service != null).slice(-1)[0];
+    const N0 = last ? last.in_service : (card.robotaxis != null ? card.robotaxis : null);
+    const K = card.residents ? card.residents / ratio : (card.douma_goal || null);
+    return {
+      ...h,
+      slug: card.slug,
+      name: card.name,
+      short_name: card.short_name || card.name,
+      residents: card.residents,
+      N0,
+      K,
+      pct_of_K: N0 != null && K ? (N0 / K) * 100 : null,
+      card,
+    };
+  });
+}
+
+/* ---------------- UI ---------------- */
+
+function ensureSection() {
+  return qs("#growth");
+}
+
+function renderAll() {
+  if (!ensureSection()) return;
+  renderPicker();
+  renderChart();
+  renderSliders();
+  renderTiles();
+  renderTable();
+  renderFleetLine();
+  document.dispatchEvent(new CustomEvent("growthmodel:update"));
+  const selected = (window.state && window.state.selected) || (document.getElementById("panel-title") && null);
+  // Re-apply panel hook for the currently shown city.
+  const title = qs("#panel-title");
+  if (title) {
+    const city = model.cities.find((c) => c.name === title.textContent || c.short_name === title.textContent || (c.card && c.card.title === title.textContent));
+    if (city) applyToPanel(city.card || city);
+  }
+}
+
+function renderPicker() {
+  const host = qs("#growth-picker");
+  if (!host) return;
+  host.innerHTML = "";
+  const lab = document.createElement("span");
+  lab.className = "growth-picker-label";
+  lab.textContent = "Cities (max 3)";
+  host.appendChild(lab);
+  for (const c of model.cities) {
+    if (c.fit && c.fit.kind === "none") continue;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "growth-chip";
+    b.setAttribute("aria-pressed", model.selected.includes(c.slug) ? "true" : "false");
+    const sw = document.createElement("span");
+    sw.className = "swatch";
+    sw.style.background = COLORS[c.slug] || "#aaa";
+    b.appendChild(sw);
+    b.appendChild(document.createTextNode(c.short_name));
+    b.addEventListener("click", () => toggleCity(c.slug));
+    host.appendChild(b);
+  }
+  const hint = document.createElement("span");
+  hint.className = "growth-picker-hint";
+  hint.textContent = "Toggle to compare. Default: Austin, Dallas, Houston.";
+  host.appendChild(hint);
+}
+
+function toggleCity(slug) {
+  const i = model.selected.indexOf(slug);
+  if (i >= 0) {
+    if (model.selected.length === 1) return;
+    model.selected.splice(i, 1);
+  } else {
+    if (model.selected.length >= MAX_SELECTED) return;
+    model.selected.push(slug);
+  }
+  renderAll();
+}
+
+function renderFleetLine() {
+  const el = qs("#growth-fleet-50");
+  if (!el) return;
+  const d = fleetDateForFrac(0.5);
+  el.innerHTML = d
+    ? `Overall counted fleet reaches 50% saturation in <strong>${fmtMonthYear(d)} (est.)</strong>`
+    : `Overall counted fleet 50% saturation: <strong>n/a</strong>`;
+}
+
+function renderSliders() {
+  const host = qs("#growth-sliders");
+  if (!host) return;
+  host.innerHTML = "";
+  host.appendChild(sliderCard({
+    kind: "global",
+    title: "Default weekly growth",
+    color: "#c8cdd3",
+    weekly: model.globalWeekly,
+    source: model.globalTouched ? "custom" : "default",
+    date50: fleetDateForFrac(0.5),
+    note: "Applies to every city without a custom slider. Fitted cities keep their own rate until this slider is moved.",
+    oninput: (w) => {
+      model.globalWeekly = w;
+      model.globalTouched = true;
+      renderAll();
+    },
+  }));
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (!c || c.N0 == null) continue;
+    const src = appliedSource(c);
+    const w = appliedWeekly(c);
+    const meas = measuredWeekly(c);
+    let note;
+    if (src === "assumed") note = "assumed (Austin rate) — not enough history.";
+    else if (src === "fitted" && meas) note = meas.note || meas.window;
+    else if (src === "global") note = "following the default slider.";
+    else if (src === "custom") note = "custom rate for this city.";
+    else note = "";
+    const card = sliderCard({
+      kind: "city",
+      slug,
+      title: c.short_name,
+      color: COLORS[slug],
+      weekly: w,
+      source: src,
+      date50: dateForFrac(c, 0.5),
+      note,
+      oninput: (val) => {
+        model.custom[slug] = val;
+        renderAll();
+      },
+      onreset: () => {
+        delete model.custom[slug];
+        renderAll();
+      },
+    });
+    host.appendChild(card);
+  }
+}
+
+function sliderCard(opts) {
+  const wrap = document.createElement("div");
+  wrap.className = "growth-slider-card" + (opts.kind === "global" ? " global" : "");
+  const head = document.createElement("div");
+  head.className = "growth-slider-head";
+  const who = document.createElement("span");
+  who.className = "who";
+  const sw = document.createElement("span");
+  sw.className = "swatch";
+  sw.style.background = opts.color;
+  who.appendChild(sw);
+  who.appendChild(document.createTextNode(opts.title));
+  if (opts.source && opts.source !== "default" && opts.source !== "none") {
+    const tag = document.createElement("span");
+    tag.className = "tag " + opts.source;
+    tag.textContent = opts.source === "assumed" ? "assumed" : opts.source;
+    who.appendChild(tag);
+  }
+  const val = document.createElement("span");
+  val.className = "value";
+  val.textContent = fmtRate(opts.weekly);
+  head.appendChild(who);
+  head.appendChild(val);
+  const input = document.createElement("input");
+  input.type = "range";
+  input.min = String(SLIDER_MIN);
+  input.max = String(SLIDER_MAX);
+  input.step = "0.1";
+  input.value = opts.weekly != null ? (opts.weekly * 100).toFixed(1) : "3.5";
+  input.setAttribute("aria-label", opts.title + " weekly growth rate");
+  input.addEventListener("input", () => {
+    const w = parseFloat(input.value) / 100;
+    val.textContent = fmtRate(w);
+    opts.oninput(w);
+  });
+  const meta = document.createElement("p");
+  meta.className = "growth-slider-meta";
+  const d50 = opts.date50 ? fmtMonthYear(opts.date50) : "n/a";
+  meta.innerHTML = `<span class="date">50% by ${d50} (est.)</span>${opts.note ? " · " + opts.note : ""}`;
+  wrap.appendChild(head);
+  wrap.appendChild(input);
+  wrap.appendChild(meta);
+  if (opts.onreset && opts.source === "custom") {
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "growth-reset";
+    reset.textContent = "Reset";
+    reset.addEventListener("click", opts.onreset);
+    wrap.appendChild(reset);
+  }
+  return wrap;
+}
+
+
+const THRESHOLDS = [
+  { p: 0.025, key: "innovators" },
+  { p: 0.135, key: "early adopters" },
+  { p: 0.16,  key: "chasm" },
+  { p: 0.34,  key: "early majority" },
+  { p: 0.50,  key: "early mass adoption" },
+  { p: 0.84,  key: "late majority" },
+  { p: 0.99,  key: "laggards" },
+];
+
+function fmtDMY(d) {
+  if (!d || Number.isNaN(d.getTime())) return "";
+  return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+}
+
+function weekSinceLaunch(city, date) {
+  if (!city || !city.launch_date || !date) return null;
+  const launch = parseISO(city.launch_date);
+  if (!launch || Number.isNaN(launch.getTime())) return null;
+  const days = (date - launch) / 86400000;
+  if (days < 0) return null;
+  return Math.floor(days / 7) + 1;
+}
+
+function findThresholdCrossing(city, frac) {
+  if (!city || !city.K) return null;
+  const target = frac * city.K;
+  const pts = (city.points || [])
+    .filter((p) => p.in_service != null && p.date)
+    .map((p) => ({ date: parseISO(p.date), n: p.in_service }))
+    .filter((p) => p.date && !Number.isNaN(p.date.getTime()))
+    .sort((a, b) => a.date - b.date);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if (a.n < target && b.n >= target) {
+      const span = b.n - a.n;
+      const u = span === 0 ? 0 : (target - a.n) / span;
+      const date = new Date(a.date.getTime() + u * (b.date - a.date));
+      return { date, historic: true };
+    }
+  }
+  if (city.N0 != null && city.N0 >= target) return null;
+  const r = rFor(city);
+  if (r == null || city.N0 == null || city.N0 <= 0) return null;
+  const t = timeToN(target, city.N0, city.K, r);
+  if (!Number.isFinite(t) || t < -1e-9) return null;
+  return { date: addYears(T0, Math.max(0, t)), historic: false };
+}
+
+function labeledChartSlug() {
+  if (model.chartHoverSlug && model.selected.includes(model.chartHoverSlug)) {
+    return model.chartHoverSlug;
+  }
+  return model.selected[0] || null;
+}
+
+function syncCrossingLabels(svg) {
+  if (!svg) return;
+  const slug = labeledChartSlug();
+  svg.querySelectorAll(".x-label").forEach((el) => {
+    el.setAttribute("visibility", el.getAttribute("data-slug") === slug ? "visible" : "hidden");
+  });
+}
+
+function paramsFor(slug) {
+  const c = rec(slug);
+  if (!c) return null;
+  return {
+    N0: c.N0,
+    K: c.K,
+    weekly: appliedWeekly(c),
+    r: rFor(c),
+    source: appliedSource(c),
+    points: c.points || [],
+    launch_date: c.launch_date,
+  };
+}
+
+function focusCity(slug, opts) {
+  if (slug && rec(slug)) {
+    if (!model.selected.includes(slug)) {
+      if (model.selected.length >= MAX_SELECTED) model.selected.pop();
+      model.selected.unshift(slug);
+    } else if (model.selected[0] !== slug) {
+      model.selected = [slug, ...model.selected.filter((s) => s !== slug)];
+    }
+    renderAll();
+  }
+  const id = opts && opts.scrollTo;
+  if (id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+function applyExplainerDeepLink() {
+  const params = new URLSearchParams(location.search);
+  const slug = params.get("city");
+  const hash = (location.hash || "").replace(/^#/, "");
+  if (slug) focusCity(slug, hash ? { scrollTo: hash } : null);
+  else if (hash === "growth-explainers") {
+    const el = document.getElementById("growth-explainers");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+/* ---------------- Chart ---------------- */
+
+function renderChart() {
+  const host = qs("#growth-chart");
+  if (!host) return;
+  const W = 1040, H = 460;
+  const m = { l: 58, r: 168, t: 18, b: 40 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const tStart = new Date(2026, 5, 1);
+  const tEnd = new Date(2033, 0, 1);
+  const xOf = (d) => m.l + ((d - tStart) / (tEnd - tStart)) * iw;
+  const yOf = (p) => m.t + (1 - p) * ih; // linear 0–1 share of K
+
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "S-curve comparison of selected geofences, share of saturation over time");
+
+  const add = (tag, attrs, parent) => {
+    const el = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    (parent || svg).appendChild(el);
+    return el;
+  };
+
+  add("rect", { x: 0, y: 0, width: W, height: H, fill: "none" });
+
+  // Year grid
+  for (let y = 2026; y <= 2033; y++) {
+    const x = xOf(new Date(y, 0, 1));
+    add("line", { x1: x, y1: m.t, x2: x, y2: m.t + ih, stroke: "#2a2f36", "stroke-width": 1 });
+    add("text", { x, y: H - 14, fill: "#6b7380", "font-size": 11, "text-anchor": "middle" }).textContent = String(y);
+  }
+  // Y ticks
+  for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+    add("text", { x: m.l - 8, y: yOf(p) + 4, fill: "#6b7380", "font-size": 11, "text-anchor": "end" }).textContent = `${Math.round(p * 100)}%`;
+  }
+  add("text", { x: 16, y: m.t + ih / 2, fill: "#6b7380", "font-size": 11, "text-anchor": "middle", transform: `rotate(-90 16 ${m.t + ih / 2})` }).textContent = "Share of saturation (K)";
+
+  // Band labels (tiny, muted), placed left of the right-edge line labels
+  // Offset vertically so they don't sit on the boundary lines.
+  for (const b of BANDS) {
+    add("text", {
+      x: W - m.r - 8, y: yOf(b.mid) + 3,
+      fill: "#4d5560", "font-size": 8, "text-anchor": "end",
+    }).textContent = b.label;
+  }
+
+  // Crossing-the-Chasm / 10% / 50% reference lines
+  // Stagger right-side labels so 2.5 / 10 / 16 don't collide.
+  const labelDy = { 0.025: 3, 0.10: -1, 0.16: 4, 0.50: 3, 0.84: 3, 0.99: 3 };
+  for (const line of CHASM) {
+    const y = yOf(line.p);
+    if (line.kind === "fifty") {
+      add("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#f3f4f6", "stroke-width": 1, "stroke-opacity": 0.85 });
+    } else if (line.kind === "chasm") {
+      add("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#E6B84A", "stroke-width": 1.15, "stroke-dasharray": "4 3", "stroke-opacity": 0.85 });
+    } else {
+      add("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#8b949e", "stroke-width": 0.7, "stroke-opacity": 0.45 });
+    }
+    const fill = line.kind === "fifty" ? "#f3f4f6" : line.kind === "chasm" ? "#E6B84A" : "#8b949e";
+    add("text", {
+      x: W - m.r + 8,
+      y: y + (labelDy[line.p] || 3),
+      fill, "font-size": line.kind === "chasm" ? 10 : 9,
+      "font-weight": line.kind === "chasm" || line.kind === "fifty" ? 650 : 400,
+    }).textContent = line.label;
+  }
+
+  const projEnd = tEnd;
+
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (!c || c.N0 == null || !c.K) continue;
+    const color = COLORS[slug] || "#aaa";
+    const r = rFor(c);
+    const pts = (c.points || []).filter((p) => p.in_service != null);
+    // History — solid
+    if (pts.length) {
+      const d = pts.map((p) => {
+        const dt = parseISO(p.date);
+        return `L ${xOf(dt).toFixed(1)} ${yOf(p.in_service / c.K).toFixed(1)}`;
+      });
+      d[0] = "M" + d[0].slice(1);
+      add("path", { d: d.join(" "), fill: "none", stroke: color, "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round", "data-slug": slug, class: "growth-hist" });
+      for (const p of pts) {
+        const dt = parseISO(p.date);
+        add("circle", { cx: xOf(dt).toFixed(1), cy: yOf(p.in_service / c.K).toFixed(1), r: 2.4, fill: color });
+      }
+    }
+    // Projection — dashed, 70% opacity at the start, fading toward the tail/top
+    if (r != null) {
+      const last = pts.length ? parseISO(pts[pts.length - 1].date) : T0;
+      const steps = 80;
+      const segs = [];
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const dt = new Date(last.getTime() + u * (projEnd - last));
+        const t = yearsBetween(T0, dt);
+        const N = logisticN(Math.max(0, t), c.N0, c.K, r);
+        segs.push({ x: xOf(dt), y: yOf(N / c.K), p: N / c.K, u });
+      }
+      // Soft widening band
+      for (let i = 0; i < segs.length - 1; i++) {
+        const a = segs[i], b = segs[i + 1];
+        const fade = 0.7 * (1 - a.u) + 0.10 * a.u;
+        const band = 3 + a.u * 5;
+        add("line", {
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          stroke: color, "stroke-width": band, "stroke-opacity": (fade * 0.18).toFixed(3),
+          "stroke-linecap": "round",
+        });
+      }
+      for (let i = 0; i < segs.length - 1; i++) {
+        const a = segs[i], b = segs[i + 1];
+        const fade = 0.7 * (1 - a.u) + 0.10 * a.u;
+        add("line", {
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          stroke: color, "stroke-width": 2, "stroke-opacity": fade.toFixed(3),
+          "stroke-dasharray": "6 4", "stroke-linecap": "round",
+          "data-slug": slug, class: "growth-proj",
+        });
+      }
+    }
+  }
+
+  // Threshold crossings: historic only when two published counts straddle the
+  // mark; otherwise a projection (est.). 100% is asymptotic, so laggards uses 99%.
+  const marks = [];
+  for (const slug of model.selected) {
+    const c = rec(slug);
+    if (!c || c.N0 == null || !c.K) continue;
+    const color = COLORS[slug] || "#aaa";
+    for (const th of THRESHOLDS) {
+      const hit = findThresholdCrossing(c, th.p);
+      if (!hit || !hit.date || hit.date > projEnd) continue;
+      marks.push({
+        slug, color, name: c.short_name, p: th.p, key: th.key,
+        date: hit.date, historic: hit.historic,
+        x: xOf(hit.date), y: yOf(th.p),
+        week: weekSinceLaunch(c, hit.date),
+      });
+    }
+  }
+
+  const y50 = yOf(0.5);
+  for (const cr of marks.filter((m) => m.p === 0.5)) {
+    add("line", {
+      x1: cr.x, y1: y50, x2: cr.x, y2: m.t + ih,
+      stroke: "#f3f4f6", "stroke-width": 0.9, "stroke-opacity": 0.6,
+    });
+  }
+
+  const crossLabelDy = { 0.025: 10, 0.135: -11, 0.16: 12, 0.34: 3, 0.50: 3, 0.84: 3, 0.99: -2 };
+  const crossLabelSide = { 0.135: "left", 0.16: "right", 0.025: "left" };
+  for (const cr of marks) {
+    if (cr.historic) {
+      add("circle", {
+        cx: cr.x, cy: cr.y, r: 3.2, fill: cr.color, stroke: "#0c0e11", "stroke-width": 0.8,
+        "data-slug": cr.slug, class: "x-dot",
+      });
+    } else {
+      add("circle", {
+        cx: cr.x, cy: cr.y, r: 3.5, fill: "none", stroke: cr.color, "stroke-width": 1.4,
+        "data-slug": cr.slug, class: "x-dot",
+      });
+    }
+    const wk = cr.week != null ? ` · wk ${cr.week}` : "";
+    const kind = cr.historic ? "reached" : "(est.)";
+    const text = `${fmtDMY(cr.date)}${wk} ${kind}`;
+    const prefer = crossLabelSide[cr.p];
+    let nearRight = cr.x > m.l + iw - 130;
+    if (prefer === "left") nearRight = cr.x > m.l + 140;
+    else if (prefer === "right") nearRight = cr.x > m.l + iw - 130;
+    if (nearRight && cr.x < m.l + 140) nearRight = false;
+    const lab = add("text", {
+      x: nearRight ? cr.x - 7 : cr.x + 7,
+      y: cr.y + (crossLabelDy[cr.p] || 3),
+      fill: cr.color,
+      "font-size": 9,
+      "font-weight": 650,
+      "text-anchor": nearRight ? "end" : "start",
+      "data-slug": cr.slug,
+      class: "x-label",
+      "paint-order": "stroke",
+      stroke: "#0c0e11",
+      "stroke-width": 3,
+      "stroke-linejoin": "round",
+    });
+    lab.textContent = text;
+  }
+  syncCrossingLabels(svg);
+
+  // Click a projection or history path to focus that city (ensure selected)
+  svg.addEventListener("click", (e) => {
+    const slug = e.target && e.target.getAttribute && e.target.getAttribute("data-slug");
+    if (slug) {
+      if (!model.selected.includes(slug)) {
+        if (model.selected.length >= MAX_SELECTED) model.selected.pop();
+        model.selected.push(slug);
+        renderAll();
+      }
+    }
+  });
+  svg.addEventListener("pointerover", (e) => {
+    const slug = e.target && e.target.getAttribute && e.target.getAttribute("data-slug");
+    if (slug && model.selected.includes(slug) && model.chartHoverSlug !== slug) {
+      model.chartHoverSlug = slug;
+      syncCrossingLabels(svg);
+    }
+  });
+  svg.addEventListener("pointerleave", () => {
+    if (model.chartHoverSlug) {
+      model.chartHoverSlug = null;
+      syncCrossingLabels(svg);
+    }
+  });
+
+  host.innerHTML = "";
+  host.appendChild(svg);
+}
+
+function parseISO(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function renderTiles() {
+  const host = qs("#growth-tiles");
+  if (!host) return;
+  host.innerHTML = "";
+  const ordered = model.cities.slice().sort((a, b) => {
+    const av = a.pct_of_K, bv = b.pct_of_K;
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    return bv - av;
+  });
+  for (const c of ordered) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "growth-tile" + (model.selected.includes(c.slug) ? " is-on" : "");
+    const name = document.createElement("div");
+    name.className = "t-name";
+    const sw = document.createElement("span");
+    sw.className = "swatch";
+    sw.style.cssText = `width:8px;height:8px;border-radius:50%;background:${COLORS[c.slug] || "#aaa"}`;
+    name.appendChild(sw);
+    name.appendChild(document.createTextNode(c.short_name));
+    const sat = document.createElement("div");
+    sat.className = "t-sat";
+    sat.textContent = c.pct_of_K != null ? (fmtWholePct(c.pct_of_K) || "n/a") : "n/a";
+    const rate = document.createElement("div");
+    rate.className = "t-rate";
+    const meas = measuredWeekly(c);
+    const src = appliedSource(c);
+    if (c.fit && c.fit.kind === "none") rate.textContent = "growth n/a";
+    else if (meas) rate.textContent = `${fmtRate(meas.weekly)} (est.) · ${meas.window}`;
+    else if (src === "assumed") rate.textContent = "growth n/a · not enough history; curve uses assumed (Austin rate)";
+    else rate.textContent = `${fmtRate(appliedWeekly(c))} (est.)`;
+    b.appendChild(name);
+    b.appendChild(sat);
+    b.appendChild(rate);
+    b.addEventListener("click", () => {
+      if (c.fit && c.fit.kind === "none") return;
+      if (!model.selected.includes(c.slug)) {
+        if (model.selected.length >= MAX_SELECTED) model.selected.shift();
+        model.selected.push(c.slug);
+      } else if (model.selected.length > 1) {
+        model.selected = model.selected.filter((s) => s !== c.slug);
+      }
+      renderAll();
+    });
+    host.appendChild(b);
+  }
+}
+
+function periodWeekly(a, b) {
+  const d0 = parseISO(a.date), d1 = parseISO(b.date);
+  const days = Math.round((d1 - d0) / (24 * 3600 * 1000));
+  if (days <= 0 || !(a.in_service > 0) || !(b.in_service > 0)) return null;
+  return { weekly: Math.pow(b.in_service / a.in_service, 7 / days) - 1, days };
+}
+
+function renderTable() {
+  const host = qs("#growth-table-body");
+  if (!host) return;
+  host.innerHTML = "";
+  for (const c of model.cities) {
+    const pts = c.points || [];
+    if (!pts.length) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${c.short_name}</td><td>—</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">n/a</td><td class="na">${(c.fit && c.fit.note) || "no published in-service count"}</td>`;
+      host.appendChild(tr);
+      continue;
+    }
+    pts.forEach((p, i) => {
+      const prev = i ? pts[i - 1] : null;
+      const g = prev ? periodWeekly(prev, p) : null;
+      const tr = document.createElement("tr");
+      const y = p.model_y == null ? `<td class="na">n/a</td>` : `<td>${comma(p.model_y)}</td>`;
+      const cc = p.cybercab == null ? `<td class="na">n/a</td>` : `<td>${comma(p.cybercab)}</td>`;
+      const rate = g ? `${(g.weekly * 100).toFixed(1)}%/wk over ${g.days}d` : "—";
+      const note = p.note || "";
+      tr.innerHTML = `<td>${i === 0 ? c.short_name : ""}</td><td>${fmtShort(p.date)}</td><td>${comma(p.in_service)}</td>${y}${cc}<td>${rate}</td><td class="na">${note}</td>`;
+      host.appendChild(tr);
+    });
+  }
+}
+
+let pendingPanel = null;
+
+function applyToPanel(city) {
+  if (!model.ready) { pendingPanel = city; return; }
+  const slug = city && (city.slug || city);
+  const c = rec(slug);
+  if (!c) return;
+  const d50 = dateForFrac(c, 0.5);
+  const d90 = dateForFrac(c, 0.9);
+  const el50 = document.getElementById("stat-50-date");
+  if (el50) {
+    if (c.N0 == null) {
+      el50.textContent = "50% saturation date n/a";
+      el50.className = "headline-50 na";
+    } else {
+      el50.textContent = d50 ? `50% saturation by ${fmtMonthYear(d50)} (est.)` : "50% saturation date n/a";
+      el50.className = d50 ? "headline-50" : "headline-50 na";
+    }
+  }
+  const setDetail = (id, text, muted) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = muted ? "na" : "";
+  };
+  setDetail("detail-50", d50 ? `${fmtMonthYear(d50)} (est.)` : "n/a", !d50);
+  setDetail("detail-90", d90 ? `${fmtMonthYear(d90)} (est.)` : "n/a", !d90);
+  const meas = measuredWeekly(c);
+  const growDd = document.getElementById("stat-growth");
+  if (growDd && window.setStat) {
+    /* use setStat if exposed; otherwise write directly */
+  }
+  if (growDd) {
+    growDd.textContent = "";
+    if (!meas) {
+      growDd.className = "na";
+      growDd.appendChild(document.createTextNode("n/a"));
+      const note = document.createElement("span");
+      note.className = "note";
+      note.textContent = (c.fit && c.fit.kind === "none") ? "no published count" : "not enough history";
+      growDd.appendChild(note);
+    } else {
+      growDd.className = "";
+      growDd.appendChild(document.createTextNode(`${fmtRate(meas.weekly)} (est.)`));
+      const note = document.createElement("span");
+      note.className = "note";
+      note.textContent = meas.window + (meas.weekly >= 0.10 ? " — window shown because this rate is double-digit" : "");
+      growDd.appendChild(note);
+    }
+  }
+}
+
+window.growthModel = {
+  applyToPanel,
+  paramsFor,
+  focusCity,
+  getDate50: (slug) => { const c = rec(slug); return c ? dateForFrac(c, 0.5) : null; },
+  fmtMonthYear,
+};
+
+async function init() {
+  const section = qs("#growth");
+  if (!section) return;
+  const [cards, history] = await Promise.all([
+    fetch("data/cards.json").then((r) => r.json()),
+    fetch("data/city_history.json").then((r) => r.json()),
+  ]);
+  mergeData(cards, history);
+  model.ready = true;
+  if (pendingPanel) {
+    applyToPanel(pendingPanel);
+    pendingPanel = null;
+  }
+  renderAll();
+  applyExplainerDeepLink();
+  window.addEventListener("hashchange", () => {
+    if ((location.hash || "").replace(/^#/, "") === "growth-explainers") {
+      applyExplainerDeepLink();
+    }
+  });
+}
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();

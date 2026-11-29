@@ -1,0 +1,343 @@
+{
+  "as_of": "2026-11-29",
+  "k_ratio": 250,
+  "notes": [
+    "In-service figures are Robotaxi Tracker counts (est.), not a Tesla forecast.",
+    "Model Y / Cybercab splits are recorded only where the source published them. Otherwise the split is n/a.",
+    "A growth rate is fitted only when a city has at least two comparable in-service points. Cities with fewer points use the Austin post-Cybercab weekly rate, labeled assumed (Austin rate).",
+    "Austin's October 2026 jump (265 to 676) coincided with the Cybercab rollout and is not used as the current rate."
+  ],
+  "austin_reference": {
+    "weekly": 0.035465252874578024,
+    "r_per_year": 2.228439037963669,
+    "window_start": "2026-10-31",
+    "window_end": "2026-11-29",
+    "n0": 676,
+    "n1": 781,
+    "label": "3.5%/wk (est., 31 Oct\u201329 Nov 2026, 676\u2192781)",
+    "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+  },
+  "cities": {
+    "austin": {
+      "slug": "austin",
+      "name": "Austin",
+      "launch_date": "2025-06-22",
+      "launch_source": "Robotaxi Tracker city page: public service from 22 Jun 2025. Unsupervised series on the Tracker is charted from 3 Jun 2026. https://robotaxitracker.com/cities/austin",
+      "unsupervised_from": "2026-06-03",
+      "fit": {
+        "kind": "fitted",
+        "window_start": "2026-10-31",
+        "window_end": "2026-11-29",
+        "n0": 676,
+        "n1": 781,
+        "weekly": 0.035465252874578024,
+        "r_per_year": 2.228439037963669,
+        "note": "Post-Cybercab window on the current fence. The Sep\u2013Oct Cybercab injection (265\u2192676, 23.5%/wk) is excluded so that one-month jump is not over-fit."
+      },
+      "points": [
+        {
+          "date": "2026-06-30",
+          "in_service": 57,
+          "model_y": 57,
+          "cybercab": 0,
+          "metric": "in_service_unsupervised",
+          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-07-31",
+          "in_service": 84,
+          "model_y": 84,
+          "cybercab": 0,
+          "metric": "in_service_unsupervised",
+          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-08-31",
+          "in_service": 130,
+          "model_y": 129,
+          "cybercab": 1,
+          "metric": "in_service_unsupervised",
+          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-09-30",
+          "in_service": 265,
+          "model_y": 199,
+          "cybercab": 66,
+          "metric": "in_service_unsupervised",
+          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-10-31",
+          "in_service": 676,
+          "model_y": 238,
+          "cybercab": 438,
+          "metric": "in_service_unsupervised",
+          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-11-28",
+          "in_service": 778,
+          "model_y": 248,
+          "cybercab": 530,
+          "metric": "in_service_unsupervised",
+          "source": "Robotaxi Tracker city chips, contemporaneous snapshot 28 Nov 2026. https://robotaxitracker.com/",
+          "note": "Chip count as published on 28 Nov 2026. The official monthly table later lists 781 on 29 Nov."
+        },
+        {
+          "date": "2026-11-29",
+          "in_service": 781,
+          "model_y": 248,
+          "cybercab": 533,
+          "metric": "in_service_unsupervised",
+          "source": "Robotaxi Tracker, Fleet growth \u00b7 Tesla \u00b7 Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+        }
+      ]
+    },
+    "houston": {
+      "slug": "houston",
+      "name": "Houston",
+      "launch_date": "2026-04-18",
+      "launch_source": "Robotaxi Tracker: Tesla launched in Houston on 18 Apr 2026. https://robotaxitracker.com/cities/houston",
+      "fit": {
+        "kind": "fitted",
+        "window_start": "2026-10-30",
+        "window_end": "2026-11-29",
+        "n0": 47,
+        "n1": 163,
+        "weekly": 0.33665996615907434,
+        "r_per_year": 15.428920159750284,
+        "note": "33.7%/wk (est., 30 Oct\u201329 Nov 2026, 47\u2192163). This window includes Tesla's roughly 10\u00d7 Houston geofence expansion around 26 Oct 2026, so the rate is not a steady-state pace."
+      },
+      "points": [
+        {
+          "date": "2026-10-30",
+          "in_service": 47,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "logged_by_riders",
+          "source": "Robotaxi Tracker weekly, 30 Oct 2026: 47 Houston vehicles logged by riders (114 Model Ys allocated via Texas DMV + Tesla lookup is a different metric and is not used as an in-service count). https://weekly.robotaxitracker.com/p/tesla-goes-10x-in-houston-waymo-answers",
+          "note": "Logged by riders as of the 30 Oct 2026 article. Treated as comparable to later spotted-by-riders totals."
+        },
+        {
+          "date": "2026-11-29",
+          "in_service": 163,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 29 Nov 2026. https://robotaxitracker.com/"
+        }
+      ],
+      "other_figures": [
+        {
+          "date": "2026-10-30",
+          "value": 114,
+          "metric": "model_y_allocated_lookup_dmv",
+          "source": "Robotaxi Tracker weekly, 30 Oct 2026: 47 Houston vehicles logged by riders (114 Model Ys allocated via Texas DMV + Tesla lookup is a different metric and is not used as an in-service count). https://weekly.robotaxitracker.com/p/tesla-goes-10x-in-houston-waymo-answers",
+          "note": "Allocation, not an in-service count. Not used for the growth fit."
+        }
+      ]
+    },
+    "dallas": {
+      "slug": "dallas",
+      "name": "Dallas / Richardson",
+      "launch_date": "2026-04-18",
+      "launch_source": "Robotaxi Tracker: Tesla launched in Dallas on 18 Apr 2026. https://robotaxitracker.com/cities/dallas",
+      "fit": {
+        "kind": "assumed",
+        "assumed_from": "austin",
+        "label": "assumed (Austin rate)",
+        "note": "Not enough comparable in-service history (only 28\u201329 Nov chip counts, one day apart). The 19 Nov figure of 192 is Cybercabs on Tesla's lookup, a different metric."
+      },
+      "points": [
+        {
+          "date": "2026-11-28",
+          "in_service": 252,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, contemporaneous snapshot 28 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-11-29",
+          "in_service": 253,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 29 Nov 2026. https://robotaxitracker.com/"
+        }
+      ],
+      "other_figures": [
+        {
+          "date": "2026-11-19",
+          "value": 192,
+          "metric": "cybercab_tesla_lookup",
+          "source": "Robotaxi Tracker, 19 Nov 2026: Tesla Robotaxi lookup listed 192 Cybercabs under Dallas. Lookup, not an in-service total; not used for a growth fit. https://robotaxitracker.com/news/tesla-cybercab-rides-launch-in-dallas",
+          "note": "Lookup, not an in-service total. Not used for a growth fit."
+        }
+      ]
+    },
+    "fort-worth": {
+      "slug": "fort-worth",
+      "name": "Fort Worth",
+      "launch_date": "2026-11-02",
+      "launch_source": "Robotaxi Tracker news: Fort Worth opened 2 Nov 2026. https://robotaxitracker.com/news/tesla-robotaxi-now-runs-24-hours-in-every-city",
+      "fit": {
+        "kind": "assumed",
+        "assumed_from": "austin",
+        "label": "assumed (Austin rate)",
+        "note": "Not enough in-service history (single comparable count)."
+      },
+      "points": [
+        {
+          "date": "2026-11-28",
+          "in_service": 43,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, contemporaneous snapshot 28 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-11-29",
+          "in_service": 43,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 29 Nov 2026. https://robotaxitracker.com/"
+        }
+      ]
+    },
+    "san-antonio": {
+      "slug": "san-antonio",
+      "name": "San Antonio",
+      "launch_date": "2026-11-09",
+      "launch_source": "Robotaxi Tracker news: San Antonio opened 9 Nov 2026. https://robotaxitracker.com/news/tesla-robotaxi-now-runs-24-hours-in-every-city",
+      "fit": {
+        "kind": "assumed",
+        "assumed_from": "austin",
+        "label": "assumed (Austin rate)",
+        "note": "Not enough in-service history (single comparable count)."
+      },
+      "points": [
+        {
+          "date": "2026-11-28",
+          "in_service": 64,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, contemporaneous snapshot 28 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-11-29",
+          "in_service": 64,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 29 Nov 2026. https://robotaxitracker.com/"
+        }
+      ]
+    },
+    "tampa": {
+      "slug": "tampa",
+      "name": "Tampa",
+      "launch_date": "2026-07-21",
+      "launch_source": "Robotaxi Tracker news: Tampa opened 21 Jul 2026. https://robotaxitracker.com/news/tesla-robotaxi-now-runs-24-hours-in-every-city",
+      "fit": {
+        "kind": "assumed",
+        "assumed_from": "austin",
+        "label": "assumed (Austin rate)",
+        "note": "Not enough in-service history (28\u201329 Nov counts are one day apart)."
+      },
+      "points": [
+        {
+          "date": "2026-11-28",
+          "in_service": 26,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, contemporaneous snapshot 28 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-11-29",
+          "in_service": 28,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 29 Nov 2026. https://robotaxitracker.com/"
+        }
+      ]
+    },
+    "miami": {
+      "slug": "miami",
+      "name": "Miami",
+      "launch_date": "2026-07-03",
+      "launch_source": "Robotaxi Tracker news: Miami opened 3 Jul 2026. https://robotaxitracker.com/news/tesla-robotaxi-now-runs-24-hours-in-every-city",
+      "fit": {
+        "kind": "assumed",
+        "assumed_from": "austin",
+        "label": "assumed (Austin rate)",
+        "note": "Not enough in-service history (28\u201329 Nov counts are one day apart)."
+      },
+      "points": [
+        {
+          "date": "2026-11-28",
+          "in_service": 17,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, contemporaneous snapshot 28 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-11-29",
+          "in_service": 18,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 29 Nov 2026. https://robotaxitracker.com/"
+        }
+      ]
+    },
+    "orlando": {
+      "slug": "orlando",
+      "name": "Orlando",
+      "launch_date": "2026-07-21",
+      "launch_source": "Robotaxi Tracker news: Orlando opened 21 Jul 2026. https://robotaxitracker.com/news/tesla-robotaxi-now-runs-24-hours-in-every-city",
+      "fit": {
+        "kind": "assumed",
+        "assumed_from": "austin",
+        "label": "assumed (Austin rate)",
+        "note": "Not enough in-service history (single comparable count)."
+      },
+      "points": [
+        {
+          "date": "2026-11-28",
+          "in_service": 13,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, contemporaneous snapshot 28 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-11-29",
+          "in_service": 13,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 29 Nov 2026. https://robotaxitracker.com/"
+        }
+      ]
+    },
+    "bay-area": {
+      "slug": "bay-area",
+      "name": "San Francisco Bay Area",
+      "launch_date": null,
+      "launch_source": "Robotaxi Tracker: Tesla operates a supervised ride service in the Bay Area with a safety driver. No unsupervised in-service count is published on the Tracker city chips.",
+      "fit": {
+        "kind": "none",
+        "label": "n/a",
+        "note": "No published unsupervised in-service count, so there is no fitted or assumed growth curve."
+      },
+      "points": []
+    }
+  }
+}
