@@ -376,6 +376,15 @@ function buildMiniMap() {
   hoverText.appendChild(hoverSat);
   hoverG.appendChild(hoverBg);
   hoverG.appendChild(hoverText);
+  hoverG.style.cursor = "pointer";
+  hoverG.style.pointerEvents = "auto";
+  hoverG.addEventListener("pointerdown", (e) => {
+    if (e.button != null && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const slug = hoverG.dataset.slug;
+    if (slug) selectCity(slug, { fromPicker: true, scrollToCard: true });
+  });
 
   function showHover(pin) {
     const place = pickHoverPlacement(pin, pins, W, H);
@@ -397,8 +406,8 @@ function buildMiniMap() {
     hoverG.removeAttribute("hidden");
     hoverG.style.display = "block";
     if (pin.group) pin.group.classList.add("is-hover");
-    // Raise the hovered pin and the label to the top.
-    if (pin.group) svg.appendChild(pin.group);
+    hoverG.dataset.slug = pin.slug;
+    // Do not reparent the pin mid-gesture — that cancels click/pointerup.
     svg.appendChild(hoverG);
   }
 
@@ -442,15 +451,21 @@ function buildMiniMap() {
     hit.setAttribute("class", "pin-hit");
     hit.setAttribute("cx", x.toFixed(1));
     hit.setAttribute("cy", y.toFixed(1));
-    hit.setAttribute("r", "16");
+    hit.setAttribute("r", "22");
     hit.setAttribute("fill", "transparent");
+    pin.hit = hit;
     const activate = () => selectCity(city.slug, { fromPicker: true, scrollToCard: true });
-    g.addEventListener("click", activate);
+    g.style.touchAction = "none";
+    g.style.cursor = "pointer";
     g.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); }
     });
     g.addEventListener("pointerenter", () => showHover(pin));
-    g.addEventListener("pointerleave", () => hideHover(pin));
+    g.addEventListener("pointerleave", (e) => {
+      const to = e.relatedTarget;
+      if (to && (hoverG === to || hoverG.contains(to))) return;
+      hideHover(pin);
+    });
     g.addEventListener("focus", () => showHover(pin));
     g.addEventListener("blur", () => hideHover(pin));
     g.setAttribute("tabindex", "0");
@@ -494,7 +509,88 @@ function buildMiniMap() {
     svg.appendChild(m);
   }
 
+  function clientToSvg(cx, cy) {
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return [(cx - r.left) * (W / r.width), (cy - r.top) * (H / r.height)];
+  }
+  function hitRadiusSvg() {
+    const w = svg.getBoundingClientRect().width || W;
+    return Math.max(10, (14 * W) / w);
+  }
+  function pinSlugAt(cx, cy) {
+    const pt = clientToSvg(cx, cy);
+    if (!pt) return null;
+    const [sx, sy] = pt;
+    const hitR = hitRadiusSvg();
+    let best = null, bestD = Infinity;
+    for (const pin of pins) {
+      const d = Math.hypot(pin.x - sx, pin.y - sy);
+      if (d <= hitR && d < bestD) { best = pin; bestD = d; }
+      if (pin.group) {
+        const lab = pin.group.querySelector(".pin-label");
+        if (lab && (lab.classList.contains("selected") || pin.sel)) {
+          const br = lab.getBoundingClientRect();
+          if (br.width && cx >= br.left && cx <= br.right && cy >= br.top && cy <= br.bottom) {
+            const dc = Math.hypot(pin.x - sx, pin.y - sy);
+            if (dc <= bestD) { best = pin; bestD = dc; }
+          }
+        }
+      }
+    }
+    if (hoverG.style.display !== "none" && hoverG.dataset.slug) {
+      const br = hoverG.getBoundingClientRect();
+      if (br.width && cx >= br.left - 2 && cx <= br.right + 2 && cy >= br.top - 2 && cy <= br.bottom + 2) {
+        const hp = pins.find((p) => p.slug === hoverG.dataset.slug);
+        if (hp) best = hp;
+      }
+    }
+    return best ? best.slug : null;
+  }
+
+  svg.style.touchAction = "none";
+  svg.addEventListener("pointerdown", (e) => {
+    if (e.button != null && e.button !== 0) return;
+    const slug = pinSlugAt(e.clientX, e.clientY);
+    if (!slug) return;
+    e.preventDefault();
+    e.stopPropagation();
+    svg._armedSlug = slug;
+    svg._armedPtr = e.pointerId;
+    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  svg.addEventListener("pointerup", (e) => {
+    const slug = svg._armedSlug;
+    const ptr = svg._armedPtr;
+    svg._armedSlug = null;
+    svg._armedPtr = null;
+    try {
+      if (svg.hasPointerCapture && svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
+    } catch (err) { /* ignore */ }
+    if (!slug || (ptr != null && e.pointerId !== ptr)) return;
+    const up = pinSlugAt(e.clientX, e.clientY) || slug;
+    selectCity(up, { fromPicker: true, scrollToCard: true });
+  });
+  svg.addEventListener("pointercancel", () => {
+    svg._armedSlug = null;
+    svg._armedPtr = null;
+  });
+
   host.appendChild(svg);
+  const sizeHits = () => {
+    const w = svg.getBoundingClientRect().width || W;
+    const r = Math.max(10, (14 * W) / w);
+    for (const pin of pins) {
+      if (pin.hit) pin.hit.setAttribute("r", r.toFixed(2));
+    }
+  };
+  sizeHits();
+  if (typeof ResizeObserver === "function") {
+    if (host._hitRO) host._hitRO.disconnect();
+    const ro = new ResizeObserver(sizeHits);
+    ro.observe(svg);
+    host._hitRO = ro;
+  }
 }
 
 function buildChips() {
@@ -615,10 +711,10 @@ function drawSCurve(host, city, opts) {
   host.innerHTML = "";
   const mini = !!(opts && opts.mini);
   const W = mini ? 360 : 520;
-  const H = mini ? 108 : 158;
+  const H = mini ? 108 : 170;
   const m = mini
     ? { l: 28, r: 6, t: 8, b: 14 }
-    : { l: 38, r: 8, t: 18, b: 20 };
+    : { l: 38, r: 10, t: 16, b: 32 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const tStart = new Date(2026, 5, 1);
   const tEnd = new Date(2033, 0, 1);
@@ -630,6 +726,7 @@ function drawSCurve(host, city, opts) {
     role: "img",
     "aria-hidden": mini ? "true" : null,
   });
+  host.appendChild(svg);
 
   const params = sparkParams(city);
   const goal = city && city.douma_goal != null ? Number(city.douma_goal) : null;
@@ -752,40 +849,79 @@ function drawSCurve(host, city, opts) {
     }));
 
     let x50 = null;
+    let d50 = null;
     const y50 = yOf(0.5);
+    const yAxis = m.t + ih;
     if (!mini && r != null && N0 < 0.5 * K) {
       const t50 = Math.log((K - N0) / N0) / r;
-      const d50 = new Date(SPARK_T0.getTime() + t50 * 365.25 * 24 * 3600 * 1000);
+      d50 = new Date(SPARK_T0.getTime() + t50 * 365.25 * 24 * 3600 * 1000);
       if (d50 >= tStart && d50 <= tEnd) x50 = xOf(d50);
+      else d50 = null;
     }
-    if (!mini && x50 != null) {
+    if (!mini && x50 != null && d50) {
+      const accent = themeColor("--accent", "#ff2d2d");
       svg.appendChild(svgEl("line", {
-        x1: nowX, y1: nowY, x2: x50, y2: y50,
-        stroke: themeColor("--chart-fifty", "#c5cad1"),
-        "stroke-width": 1.15,
+        x1: x50, y1: y50, x2: x50, y2: yAxis,
+        stroke: accent,
+        "stroke-width": 1.3,
         "stroke-dasharray": "3 3",
         "stroke-linecap": "round",
         fill: "none",
       }));
       svg.appendChild(svgEl("circle", {
-        cx: x50, cy: y50, r: 3,
-        fill: "none",
-        stroke: themeColor("--chart-fifty", "#c5cad1"),
-        "stroke-width": 1.2,
+        cx: x50, cy: y50, r: 3.5,
+        fill: accent,
+        stroke: "#1a1010",
+        "stroke-width": 1,
       }));
+      const mon = d50.toLocaleString("en-US", { month: "short" });
+      const yy = String(d50.getFullYear()).slice(-2);
+      const pillText = `50% ${mon} ${yy} est`;
+      const pillY = yAxis + 12;
+      const fs = 8;
+      const probe = svgEl("text", {
+        x: 0, y: 0, "font-size": fs, "font-weight": 700, "text-anchor": "middle",
+        fill: "#fff", opacity: 0,
+      });
+      probe.textContent = pillText;
+      svg.appendChild(probe);
+      const tw = probe.getBBox().width;
+      svg.removeChild(probe);
+      const padX = 6, padY = 3;
+      const pw = tw + padX * 2;
+      const ph = fs + padY * 2;
+      let px = x50 - pw / 2;
+      const minX = m.l + 28;
+      const maxX = m.l + iw - 4;
+      if (px < minX) px = minX;
+      if (px + pw > maxX) px = maxX - pw;
+      svg.appendChild(svgEl("rect", {
+        x: px, y: pillY - ph / 2, width: pw, height: ph, rx: ph / 2, ry: ph / 2,
+        fill: accent,
+      }));
+      const pLab = svgEl("text", {
+        x: px + pw / 2, y: pillY + fs * 0.35,
+        fill: "#fff",
+        "font-size": fs,
+        "font-weight": 700,
+        "text-anchor": "middle",
+      });
+      pLab.textContent = pillText;
+      svg.appendChild(pLab);
     }
     if (!mini) {
       const stNow = stageAtPct(nowShare * 100);
       if (stNow) {
-        let anchor = "start", lx = nowX + 8, ly = nowY - 10;
-        if (nowX > m.l + iw * 0.62) { anchor = "end"; lx = nowX - 8; }
-        if (nowY < m.t + 16) ly = nowY + 16;
+        let ly = nowY;
+        if (nowShare >= 0.72) ly = Math.min(yOf(0.55), nowY + 18);
         const lab = svgEl("text", {
-          x: lx, y: ly,
+          x: m.l + iw - 4,
+          y: ly,
           fill: stNow.color,
           "font-size": 10,
           "font-weight": 650,
-          "text-anchor": anchor,
+          "text-anchor": "end",
+          "dominant-baseline": "middle",
         });
         lab.textContent = `${stNow.title} stage`;
         svg.appendChild(lab);
@@ -800,7 +936,6 @@ function drawSCurve(host, city, opts) {
     svg.appendChild(msg);
   }
 
-  host.appendChild(svg);
 }
 
 function renderStageCounts(city) {
@@ -1351,11 +1486,7 @@ function renderPanel() {
   const goalText = city.projected_50pct_date
     ? `50% of goal by ${city.projected_50pct_date} (est.)`
     : "50% of goal date n/a";
-  const el50line = document.getElementById("stat-50-line");
-  if (el50line) {
-    el50line.textContent = goalText;
-    el50line.className = "goal-50" + (city.projected_50pct_date ? "" : " na");
-  }
+  setGoal50Line(document.getElementById("stat-50-line"), city.projected_50pct_date || null);
   const el50 = $("#stat-50-date");
   if (el50) {
     el50.textContent = goalText;
@@ -1374,8 +1505,7 @@ function renderPanel() {
   const vmtFrac = city.robotaxi_share_of_local_vmt;
   const vmt = vmtFrac == null ? null : fmtPctWhole(vmtFrac * 100);
   setStat("stat-vmt", vmt ?? "n/a", !vmt);
-  const ratio = (state.data && state.data.douma_ratio) || 250;
-  const satPer100k = Math.round(100000 / ratio);
+  const satPer100k = satPer100kGoal(city);
   const curEl = document.getElementById("stat-per100k-current");
   const denEl = document.getElementById("stat-per100k-den");
   const perWrap = curEl && curEl.closest(".metric-per100k");
@@ -1384,10 +1514,6 @@ function renderPanel() {
   if (curEl) curEl.textContent = curText;
   if (denEl) denEl.textContent = ` / ${satPer100k} per 100k people`;
   if (perWrap) perWrap.classList.toggle("na", current == null || Number.isNaN(Number(current)));
-  const perInfo = document.getElementById("per100k-info-text");
-  if (perInfo) {
-    perInfo.textContent = `${satPer100k.toLocaleString("en-US")} per 100k people (1 per ${ratio} people) is saturation.`;
-  }
   const obs = observedWeeklyLabel(city);
   setTrioGrowth(document.getElementById("stat-growth"), obs.text);
   const growInfo = document.getElementById("growth-info-text");
@@ -1434,9 +1560,9 @@ function renderPanel() {
 }
 
 const SAT_MEANING_TEXT =
-  "The saturation goal is 1 robotaxi per 250 people in the geofence.";
+  "Goal: 1 robotaxi per 250 people in the geofence.";
 const SAT_CAVEAT_TEXT =
-  "Free interpretation of James Douma’s old Chicago fleet modeling. Not affiliated with, sponsored or endorsed by James Douma. Very rough estimates.";
+  "Very rough guess (est.). Free interpretation of James Douma’s old Chicago fleet modeling. Not affiliated with, sponsored or endorsed by James Douma.";
 
 function setupSatDetail() {
   const btn = $("#btn-sat-detail");
@@ -1540,6 +1666,89 @@ function extrasFor(slug) {
   return (state.extras && state.extras[slug]) || {};
 }
 
+/* When true, each card’s per-100k goal and sat % use the density-adjusted
+ * Douma cap (adjusted goal ÷ pop × 100k). Default stays on the standard
+ * 1-per-250 / 400 per 100k people figures. */
+const USE_ADJUSTED_GOAL = false;
+
+function standardSatPer100k() {
+  const ratio = (state.data && state.data.douma_ratio) || 250;
+  return Math.round(100000 / ratio);
+}
+
+function goalForCity(city) {
+  const extra = extrasFor(city && city.slug);
+  if (USE_ADJUSTED_GOAL && extra.adjusted_goal != null && !Number.isNaN(Number(extra.adjusted_goal))) {
+    return Number(extra.adjusted_goal);
+  }
+  return city && city.douma_goal != null && !Number.isNaN(Number(city.douma_goal))
+    ? Number(city.douma_goal) : null;
+}
+
+function satPer100kGoal(city) {
+  const extra = extrasFor(city && city.slug);
+  if (USE_ADJUSTED_GOAL && extra.adjusted_per_100k != null && !Number.isNaN(Number(extra.adjusted_per_100k))) {
+    return Math.round(Number(extra.adjusted_per_100k));
+  }
+  return standardSatPer100k();
+}
+
+function setGoal50Line(el, dateLabel) {
+  if (!el) return;
+  const ok = !!dateLabel;
+  el.className = "goal-50" + (ok ? "" : " na");
+  el.textContent = "";
+  if (!ok) {
+    el.textContent = "50% of goal date n/a";
+    return;
+  }
+  el.append("50% of goal by ");
+  const span = document.createElement("span");
+  span.className = "goal-50-when";
+  span.textContent = `${dateLabel} (est.)`;
+  el.appendChild(span);
+}
+
+function fillAdjustedGoal(id, city) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const extra = extrasFor(city && city.slug);
+  const kAdj = extra.adjusted_goal;
+  if (kAdj == null || Number.isNaN(Number(kAdj))) {
+    el.hidden = true;
+    el.textContent = "";
+    return;
+  }
+  el.hidden = false;
+  el.textContent = `Density-adjusted goal: ${fmtInt(kAdj)} robotaxis (est.) very rough guess`;
+}
+
+
+window.fillDoumaNowCounts = function fillDoumaNowCounts(city) {
+  let n = city && city.robotaxis;
+  let dateText = "";
+  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
+    const p = window.growthModel.paramsFor(city && city.slug);
+    if (p && p.N0 != null) n = p.N0;
+    const pts = ((p && p.points) || []).filter((x) => x.in_service != null && x.date);
+    pts.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const last = pts[pts.length - 1];
+    if (last && last.date) {
+      const d = new Date(last.date + "T00:00:00");
+      if (!Number.isNaN(d.getTime())) {
+        dateText = `${d.getDate()} ${d.toLocaleString("en-US", { month: "short" })} ${d.getFullYear()}`;
+      }
+    }
+  }
+  const text = (n == null || Number.isNaN(Number(n)))
+    ? "In-service count n/a"
+    : (dateText ? `${fmtInt(n)} robotaxis (${dateText})` : `${fmtInt(n)} robotaxis`);
+  document.querySelectorAll(".douma-now-count").forEach((el) => { el.textContent = text; });
+}
+
+window.setGoal50Line = setGoal50Line;
+window.USE_ADJUSTED_GOAL = USE_ADJUSTED_GOAL;
+
 function setOtherFleets(id, infoId, slug) {
   const el = document.getElementById(id);
   const info = document.getElementById(infoId);
@@ -1632,7 +1841,15 @@ function fillFullCardDetails(city) {
   const extra = extrasFor(city.slug);
   const areaEl = document.getElementById("full-stat-area");
   if (areaEl) {
-    areaEl.textContent = extra.area_sq_mi == null ? "n/a" : `${Math.round(extra.area_sq_mi).toLocaleString("en-US")} sq mi`;
+    if (extra.area_sq_mi == null) {
+      areaEl.textContent = "n/a";
+    } else {
+      const areaTxt = `${Math.round(extra.area_sq_mi).toLocaleString("en-US")} sq mi`;
+      const dens = extra.density_per_sq_mi;
+      areaEl.textContent = (dens == null || Number.isNaN(Number(dens)))
+        ? areaTxt
+        : `${areaTxt} · ${Math.round(Number(dens)).toLocaleString("en-US")} / sq mi (est.)`;
+    }
     areaEl.classList.toggle("na", extra.area_sq_mi == null);
   }
   const densEl = document.getElementById("full-stat-density");
@@ -1745,6 +1962,7 @@ function fillFullCardDetails(city) {
       "Robotaxi Tracker, retrieved 29 Nov 2026 — in-service counts.",
       "James Douma, Chicago ride-share model — saturation goal (1 per 250 people).",
       "Census 2020 blocks clipped to the current fence — residents. Census Vintage 2025 — city ranks.",
+      "Census 2020 block groups and PL 94-171, densest 90% of area vs City of Chicago — density-adjusted goal (est.).",
       "Tesla Robotaxi Safety Report, week ending 18 Oct 2026 — miles per car (est.).",
       "FHWA HPMS / VM-2 — geofence road miles and VMT.",
       "EwoutH/robotaxi_stats, CC BY 4.0 — geofence outlines.",
@@ -1818,14 +2036,7 @@ function renderFullCard() {
   }
   const spark = document.getElementById("full-sat-spark");
   if (spark) drawSCurve(spark, city, { mini: false });
-  const goalText = city.projected_50pct_date
-    ? `50% of goal by ${city.projected_50pct_date} (est.)`
-    : "50% of goal date n/a";
-  const el50 = document.getElementById("full-stat-50-line");
-  if (el50) {
-    el50.textContent = goalText;
-    el50.className = "goal-50" + (city.projected_50pct_date ? "" : " na");
-  }
+  setGoal50Line(document.getElementById("full-stat-50-line"), city.projected_50pct_date || null);
   const obs = observedWeeklyLabel(city);
   setTrioGrowth(document.getElementById("full-stat-growth"), obs.text);
   const taxiEl = document.getElementById("full-stat-robotaxis");
@@ -1841,16 +2052,13 @@ function renderFullCard() {
   const vmt = vmtFrac == null ? "n/a" : (fmtPctWhole(vmtFrac * 100) || "n/a");
   const vmtEl = document.getElementById("full-stat-vmt");
   if (vmtEl) vmtEl.textContent = vmt;
-  const ratio = (state.data && state.data.douma_ratio) || 250;
-  const satPer100k = Math.round(100000 / ratio);
+  const satPer100k = satPer100kGoal(city);
   const current = city.robotaxis_per_100k;
   const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
   const curEl = document.getElementById("full-stat-per100k-current");
   const denEl = document.getElementById("full-stat-per100k-den");
   if (curEl) curEl.textContent = curText;
   if (denEl) denEl.textContent = ` / ${satPer100k} per 100k people`;
-  const perInfo = document.getElementById("full-per100k-info-text");
-  if (perInfo) perInfo.textContent = `${satPer100k.toLocaleString("en-US")} per 100k people (1 per ${ratio} people) is saturation.`;
   setOtherFleets("full-stat-other", "full-other-info-text", city.slug);
   const extra = extrasFor(city.slug);
   const rankHost = document.getElementById("full-city-ranks");
@@ -1872,7 +2080,16 @@ function renderFullCard() {
   }
   const areaEl = document.getElementById("full-stat-area");
   if (areaEl) {
-    areaEl.textContent = extra.area_sq_mi == null ? "n/a" : `${Math.round(extra.area_sq_mi).toLocaleString("en-US")} sq mi`;
+    if (extra.area_sq_mi == null) {
+      areaEl.textContent = "n/a";
+    } else {
+      const areaTxt = `${Math.round(extra.area_sq_mi).toLocaleString("en-US")} sq mi`;
+      const dens = extra.density_per_sq_mi;
+      areaEl.textContent = (dens == null || Number.isNaN(Number(dens)))
+        ? areaTxt
+        : `${areaTxt} · ${Math.round(Number(dens)).toLocaleString("en-US")} / sq mi (est.)`;
+    }
+    areaEl.classList.toggle("na", extra.area_sq_mi == null);
   }
   const roadEl = document.getElementById("full-stat-roads");
   if (roadEl) {

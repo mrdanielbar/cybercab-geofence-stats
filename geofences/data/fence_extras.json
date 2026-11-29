@@ -2,7 +2,7 @@
   "as_of": "2026-11-29",
   "cities": {
     "austin": {
-      "area_sq_mi": 263.816623,
+      "area_sq_mi": 443.052649,
       "road_mi": 2906.233758,
       "ranks": [
         {
@@ -18,7 +18,15 @@
           "rank": 1728
         }
       ],
-      "other_fleets": null
+      "other_fleets": null,
+      "density_per_sq_mi": 2436.2,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.1851,
+      "adjusted_goal": 732,
+      "adjusted_per_100k": 74.0,
+      "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070.",
+      "density_source": "U.S. Census Bureau, 2020 Census Redistricting Data (PL 94-171) block-group population (P1_001N) and 2020 cartographic block-group boundaries; City of Chicago Census place (GEOID 1714000).",
+      "area_note": "Area is the 9 Nov 2026 live-card fence (card_stem austin-2026-11-09), the same polygon used for residents and the density cap (est.)."
     },
     "dallas": {
       "area_sq_mi": 150.31348939401406,
@@ -49,7 +57,14 @@
           "rank": 1596
         }
       ],
-      "other_fleets": null
+      "other_fleets": null,
+      "density_per_sq_mi": 5216.8,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.3963,
+      "adjusted_goal": 1131,
+      "adjusted_per_100k": 158.5,
+      "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070.",
+      "density_source": "U.S. Census Bureau, 2020 Census Redistricting Data (PL 94-171) block-group population (P1_001N) and 2020 cartographic block-group boundaries; City of Chicago Census place (GEOID 1714000)."
     },
     "tampa": {
       "area_sq_mi": 23.53012288464437,
@@ -60,7 +75,14 @@
           "rank": 49
         }
       ],
-      "other_fleets": null
+      "other_fleets": null,
+      "density_per_sq_mi": 5091.5,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.3868,
+      "adjusted_goal": 166,
+      "adjusted_per_100k": 154.7,
+      "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070.",
+      "density_source": "U.S. Census Bureau, 2020 Census Redistricting Data (PL 94-171) block-group population (P1_001N) and 2020 cartographic block-group boundaries; City of Chicago Census place (GEOID 1714000)."
     },
     "orlando": {
       "area_sq_mi": 26.09942099894176,
@@ -71,7 +93,14 @@
           "rank": 58
         }
       ],
-      "other_fleets": null
+      "other_fleets": null,
+      "density_per_sq_mi": 3886.4,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.2953,
+      "adjusted_goal": 107,
+      "adjusted_per_100k": 118.1,
+      "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070.",
+      "density_source": "U.S. Census Bureau, 2020 Census Redistricting Data (PL 94-171) block-group population (P1_001N) and 2020 cartographic block-group boundaries; City of Chicago Census place (GEOID 1714000)."
     },
     "houston": {
       "area_sq_mi": 257.041521588621,
@@ -82,7 +111,14 @@
           "rank": 4
         }
       ],
-      "other_fleets": null
+      "other_fleets": null,
+      "density_per_sq_mi": 5326.9,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.4047,
+      "adjusted_goal": 2027,
+      "adjusted_per_100k": 161.9,
+      "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070.",
+      "density_source": "U.S. Census Bureau, 2020 Census Redistricting Data (PL 94-171) block-group population (P1_001N) and 2020 cartographic block-group boundaries; City of Chicago Census place (GEOID 1714000)."
     },
     "fort-worth": {
       "area_sq_mi": 144.8133957397776,
@@ -113,7 +149,14 @@
           "rank": 1733
         }
       ],
-      "other_fleets": null
+      "other_fleets": null,
+      "density_per_sq_mi": 3490.9,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.2652,
+      "adjusted_goal": 485,
+      "adjusted_per_100k": 106.1,
+      "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070.",
+      "density_source": "U.S. Census Bureau, 2020 Census Redistricting Data (PL 94-171) block-group population (P1_001N) and 2020 cartographic block-group boundaries; City of Chicago Census place (GEOID 1714000)."
     },
     "san-antonio": {
       "area_sq_mi": 274.4054987050835,
@@ -124,7 +167,14 @@
           "rank": 7
         }
       ],
-      "other_fleets": null
+      "other_fleets": null,
+      "density_per_sq_mi": 4176.2,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.3173,
+      "adjusted_goal": 1319,
+      "adjusted_per_100k": 126.9,
+      "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070.",
+      "density_source": "U.S. Census Bureau, 2020 Census Redistricting Data (PL 94-171) block-group population (P1_001N) and 2020 cartographic block-group boundaries; City of Chicago Census place (GEOID 1714000)."
     },
     "miami": {
       "area_sq_mi": 59.13086679696856,
@@ -151,7 +201,14 @@
           "rank": 1877
         }
       ],
-      "other_fleets": null
+      "other_fleets": null,
+      "density_per_sq_mi": 9859.8,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.7491,
+      "adjusted_goal": 1589,
+      "adjusted_per_100k": 299.6,
+      "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070.",
+      "density_source": "U.S. Census Bureau, 2020 Census Redistricting Data (PL 94-171) block-group population (P1_001N) and 2020 cartographic block-group boundaries; City of Chicago Census place (GEOID 1714000)."
     },
     "bay-area": {
       "area_sq_mi": 1095.9384406966624,
@@ -302,7 +359,22 @@
           "rank": 1959
         }
       ],
-      "other_fleets": null
+      "other_fleets": null,
+      "density_per_sq_mi": 6221.5,
+      "chicago_density_per_sq_mi": 13163.0,
+      "density_ratio": 0.4727,
+      "adjusted_goal": 9178,
+      "adjusted_per_100k": 189.1,
+      "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070.",
+      "density_source": "U.S. Census Bureau, 2020 Census Redistricting Data (PL 94-171) block-group population (P1_001N) and 2020 cartographic block-group boundaries; City of Chicago Census place (GEOID 1714000)."
     }
-  }
+  },
+  "chicago": {
+    "density_per_sq_mi": 13163.0,
+    "clip_pop": 2748685,
+    "clip_area_sq_mi": 231.6,
+    "kept_area_sq_mi": 208.44,
+    "density_method": "People per sq mi over the densest 90% of clipped area, vs City of Chicago computed the same way (est.). 2020 Census block groups (cartographic) and 2020 PL P1_001N, area-weighted on intersection in EPSG:5070."
+  },
+  "density_as_of": "2020-04-01"
 }

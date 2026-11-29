@@ -92,9 +92,16 @@
               <button type="button" class="sat-info-btn" id="btn-douma-info" aria-expanded="false" aria-controls="douma-info-pop" aria-label="About the Douma saturation model">i</button>
               <div class="sat-info-pop" id="douma-info-pop" hidden>
 
-              <p>The saturation goal is 1 robotaxi per 250 people in the geofence.</p>
-              <p>Estimated from James Douma’s Chicago ride-share model: about 10,005 cars, taken as 1 per 250 people, then scaled to this fence’s residents.</p>
-              <p class="disclaimer">Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>). Not affiliated with, sponsored or endorsed by James Douma. <strong>Very rough estimates.</strong></p>
+              <ul class="douma-points">
+                <li class="douma-now-count"></li>
+                <li>Goal: 1 robotaxi per 250 people in the geofence.</li>
+                <li>Basis: James Douma’s Chicago ride-share model, about 10,005 cars.</li>
+                <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
+                <li>Density (est.): people per sq mi over the densest 90% of the area, vs Chicago the same way (Census block groups). Shown as / sq mi only.</li>
+                <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                <li><strong>Very rough guess (est.)</strong></li>
+                <li>Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>). Not affiliated with, sponsored or endorsed by James Douma. <strong>Very rough estimates.</strong></li>
+              </ul>
               </div></span>
             </div>
             <div id="stat-pct-goal" class="headline-num trio-num">—</div>
@@ -140,13 +147,18 @@
               <span id="stat-per100k-den" class="per100k-den"> / 400 per 100k people</span>
               <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button>
               <div class="sat-info-pop" id="per100k-info-pop" hidden>
-                <p id="per100k-info-text"></p>
-                <p class="source-line">Source: James Douma</p>
+              <ul class="douma-points">
+                <li>Market saturation and the Douma sat index use the same scale.</li>
+                <li>400 per 100k people is the standard goal (1 per 250 people).</li>
+                <li>The live figure is this fence’s robotaxis per 100k people.</li>
+                <li><strong>Very rough guess (est.)</strong></li>
+                <li>Source: James Douma, Chicago fleet modeling.</li>
+              </ul>
+
               </div>
             </span>
           </div>
         </div>
-
         <div class="other-fleets">
           <div class="stat-head">
             <dt>Other robotaxi fleets</dt>
@@ -210,9 +222,16 @@
                 <button type="button" class="sat-info-btn" id="full-btn-douma-info" aria-expanded="false" aria-controls="full-douma-info-pop" aria-label="About the Douma saturation model">i</button>
                 <div class="sat-info-pop" id="full-douma-info-pop" hidden>
 
-              <p>The saturation goal is 1 robotaxi per 250 people in the geofence.</p>
-              <p>Estimated from James Douma’s Chicago ride-share model: about 10,005 cars, taken as 1 per 250 people, then scaled to this fence’s residents.</p>
-              <p class="disclaimer">Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>). Not affiliated with, sponsored or endorsed by James Douma. <strong>Very rough estimates.</strong></p>
+              <ul class="douma-points">
+                <li class="douma-now-count"></li>
+                <li>Goal: 1 robotaxi per 250 people in the geofence.</li>
+                <li>Basis: James Douma’s Chicago ride-share model, about 10,005 cars.</li>
+                <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
+                <li>Density (est.): people per sq mi over the densest 90% of the area, vs Chicago the same way (Census block groups). Shown as / sq mi only.</li>
+                <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                <li><strong>Very rough guess (est.)</strong></li>
+                <li>Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>). Not affiliated with, sponsored or endorsed by James Douma. <strong>Very rough estimates.</strong></li>
+              </ul>
                 </div></span>
             </div>
               <div id="full-stat-pct-goal" class="headline-num trio-num">—</div>
@@ -256,13 +275,18 @@
                 <span id="full-stat-per100k-den" class="per100k-den"> / 400 per 100k people</span>
                 <button type="button" class="sat-info-btn" id="full-btn-per100k-info" aria-expanded="false" aria-controls="full-per100k-info-pop" aria-label="About the Douma sat index (per 100k people)">i</button>
                 <div class="sat-info-pop" id="full-per100k-info-pop" hidden>
-                  <p id="full-per100k-info-text"></p>
-                  <p class="source-line">Source: James Douma</p>
+              <ul class="douma-points">
+                <li>Market saturation and the Douma sat index use the same scale.</li>
+                <li>400 per 100k people is the standard goal (1 per 250 people).</li>
+                <li>The live figure is this fence’s robotaxis per 100k people.</li>
+                <li><strong>Very rough guess (est.)</strong></li>
+                <li>Source: James Douma, Chicago fleet modeling.</li>
+              </ul>
+
                 </div>
               </span>
             </div>
           </div>
-
           <div class="full-sections">
             <details class="full-section" id="full-sec-geofence">
               <summary>Geofence</summary>
@@ -344,6 +368,7 @@
       <p class="growth-lede">Each city has its own start date. A fitted weekly rate is used when the Tracker published at least two comparable in-service counts; otherwise the Austin post-Cybercab rate, labeled assumed (Austin rate). Projections are estimates, not a Tesla forecast.</p>
       <div class="growth-picker" id="growth-picker"></div>
       <div class="growth-chart-wrap">
+        <button type="button" class="growth-expand" id="growth-chart-expand">Expand</button>
         <div class="growth-chart-layout">
           <div id="growth-chart"></div>
           <div class="growth-toggles" id="growth-toggles">
@@ -362,9 +387,27 @@
         </div>
         <p class="growth-chart-caption">Solid lines are published counts. Dashed lines are the logistic projection (est.), fading toward the ceiling. Thin lines mark 2.5%, 16%, 50%, and 84%. Hover a crossing for the month and year; “reached” appears on hover only when two published counts straddle the mark. Hollow dots and “(est.)” are projections.</p>
       </div>
+      <div id="growth-chart-frame" class="growth-chart-frame" hidden>
+        <div class="growth-chart-frame-bar">
+          <button type="button" class="growth-chart-back" id="growth-chart-back">← Back</button>
+        </div>
+        <div id="growth-chart-frame-plot" class="growth-chart-frame-plot"></div>
+      </div>
       <div class="growth-sliders" id="growth-sliders"></div>
       <p class="growth-fleet-50" id="growth-fleet-50"></p>
       <section class="growth-explainers" id="growth-explainers">
+        <h3>Saturation goal</h3>
+              <ul class="douma-points">
+                <li class="douma-now-count"></li>
+                <li>Goal: 1 robotaxi per 250 people in the geofence.</li>
+                <li>Basis: James Douma’s Chicago ride-share model, about 10,005 cars.</li>
+                <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
+                <li>Density (est.): people per sq mi over the densest 90% of the area, vs Chicago the same way (Census block groups). Shown as / sq mi only.</li>
+                <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                <li><strong>Very rough guess (est.)</strong></li>
+                <li>Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>). Not affiliated with, sponsored or endorsed by James Douma. <strong>Very rough estimates.</strong></li>
+              </ul>
+
         <h3>Adoption stages</h3>
         <p>Each city is in exactly one stage. Innovators try it first; early adopters prove it; the chasm (16%) is the hard jump to the mainstream; majorities make it normal; laggards finish last. The curve below is illustrative (Moore / Rogers), not a forecast.</p>
         <div id="stage-curve" class="stage-curve" role="img" aria-label="Overall adoption S-curve, segmented by stage"></div>
