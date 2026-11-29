@@ -298,9 +298,14 @@ function renderPanel() {
   const city = state.cities.find((c) => c.slug === state.selected);
   if (!city) return;
   const img = $("#card-image");
-  img.src = cardSrc(city);
-  img.alt = `${city.title} geofence card`;
-  $("#card-caption").textContent = `${city.title} · fence dated ${city.fence_date_label}`;
+  const src = cardSrc(city);
+  img.src = src;
+  img.alt = `${city.title} geofence map`;
+  const full = $("#full-card");
+  if (full) {
+    full.href = src;
+    full.textContent = "Full card";
+  }
   $("#panel-title").textContent = city.title;
   $("#panel-meta").textContent = `${city.fence_date_label} · ${city.rank_label}`;
 
@@ -334,9 +339,9 @@ function renderPanel() {
   setStat("stat-per100k", per ?? "n/a", per == null);
   const grow = city.weekly_fleet_growth;
   if (grow == null) {
-    setStat("stat-growth", "pending", true, "");
+    setStat("stat-growth", "n/a", true, "no weekly tracker history");
   } else {
-    setStat("stat-growth", `${(grow * 100).toFixed(1)}%/week (est.)`, false, city.weekly_fleet_growth_note || "");
+    setStat("stat-growth", `${(grow * 100).toFixed(1)}%/wk (est.)`, false, city.weekly_fleet_growth_note || "");
   }
   const expl = (state.data && state.data.douma_explainer) || "James Douma's Chicago model: 1 robotaxi per ~250 people = saturation/equilibrium";
   const sub = $("#douma-explainer");

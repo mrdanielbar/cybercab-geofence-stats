@@ -144,16 +144,37 @@ button:disabled { opacity: 0.55; cursor: default; }
   gap: 20px;
   align-items: start;
 }
+/* v4.12 canvas is 1800×1300; map axes sit at (462, 112) and are 1314×1058.
+   Crop to the map + range line so the left-hand stats column is not shown
+   beside the HTML panel (those figures live in the panel only). */
 .card-pane { min-width: 0; }
-.card-pane img {
-  width: 100%;
-  height: auto;
+.card-crop {
+  --map-x: 462;
+  --map-y: 112;
+  --map-w: 1314;
+  --map-h: 1058;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1314 / 1058;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: #111;
+}
+.card-crop img {
+  position: absolute;
   display: block;
+  width: calc(1800 / var(--map-w) * 100%);
+  height: auto;
+  max-width: none;
+  left: calc(-1 * var(--map-x) / var(--map-w) * 100%);
+  top: calc(-1 * var(--map-y) / var(--map-h) * 100%);
+  border: 0;
+  border-radius: 0;
+  background: #111;
 }
 .card-caption { color: var(--dim); font-size: 0.8rem; margin: 8px 0 0; }
+.card-caption a { color: var(--muted); border-bottom: 1px solid var(--line); }
+.card-caption a:hover { color: var(--accent); border-color: var(--accent); text-decoration: none; }
 
 .panel {
   background: var(--bg-2);
@@ -187,7 +208,7 @@ button:disabled { opacity: 0.55; cursor: default; }
   letter-spacing: -0.02em;
 }
 .stat dd.pending, .stat dd.na { color: var(--dim); font-weight: 500; font-size: 1.05rem; }
-.stat .note { display: block; color: var(--dim); font-size: 0.72rem; font-weight: 400; letter-spacing: 0; margin-top: 2px; }
+.stat .note { display: block; color: var(--dim); font-size: 0.7rem; font-weight: 400; letter-spacing: 0; margin-top: 3px; line-height: 1.3; max-width: 22ch; }
 
 .douma { border-top: 1px solid var(--line); padding-top: 14px; }
 .douma h3 {
@@ -242,10 +263,18 @@ footer.fine {
 @media (max-width: 800px) {
   .search { grid-template-columns: 1fr; }
   .search button { width: 100%; }
-  .stage { grid-template-columns: 1fr; }
+  .stage { grid-template-columns: 1fr; gap: 14px; }
   .wrap { padding: 16px 14px 36px; }
-  header.top h1 { font-size: 1.2rem; }
-  .stats { grid-template-columns: 1fr 1fr; }
+  header.top { margin-bottom: 12px; }
+  header.top h1 { font-size: 1.15rem; }
+  .lede { font-size: 0.92rem; margin-bottom: 14px; }
+  .minimap { margin-bottom: 14px; padding: 6px 6px 2px; }
+  .chips { margin-bottom: 10px; }
+  .stats, .stats.secondary { grid-template-columns: 1fr 1fr; gap: 12px 12px; }
+  .headline-num { font-size: 2.6rem; }
+  .headline-50 { font-size: 1.08rem; }
+  .panel { padding: 16px 14px 14px; }
+  .vmt-row { margin-bottom: 14px; }
 }
 
 .status button.linkish {

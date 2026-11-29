@@ -30,8 +30,10 @@
 
     <div class="stage">
       <div class="card-pane">
-        <img id="card-image" alt="Geofence card">
-        <p id="card-caption" class="card-caption"></p>
+        <div class="card-crop">
+          <img id="card-image" alt="Geofence map">
+        </div>
+        <p class="card-caption"><a id="full-card" href="#" target="_blank" rel="noopener">Full card</a></p>
       </div>
       <aside class="panel" aria-label="Fleet statistics">
         <h2 id="panel-title">Austin</h2>
@@ -65,7 +67,7 @@
           </div>
           <div class="stat">
             <dt>Weekly fleet growth</dt>
-            <dd id="stat-growth">pending</dd>
+            <dd id="stat-growth">n/a<span class="note">no weekly tracker history</span></dd>
           </div>
         </dl>
 
