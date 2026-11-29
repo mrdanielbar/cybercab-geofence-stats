@@ -20,6 +20,70 @@ const state = {
 
 const $ = (sel) => document.querySelector(sel);
 
+function themeColor(name, fallback) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v || fallback;
+}
+
+function resolvedTheme() {
+  return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+}
+
+function applyTheme(pref, persist) {
+  const allowed = pref === "light" || pref === "system" || pref === "dark" ? pref : "dark";
+  const resolved = allowed === "system"
+    ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+    : allowed;
+  document.documentElement.setAttribute("data-theme", resolved);
+  document.documentElement.setAttribute("data-theme-pref", allowed);
+  document.documentElement.style.colorScheme = resolved;
+  if (persist !== false) {
+    try { localStorage.setItem("geofence-theme", allowed); } catch (e) {}
+  }
+  const sel = document.getElementById("theme-select");
+  if (sel && sel.value !== allowed) sel.value = allowed;
+  window.dispatchEvent(new CustomEvent("themechange", { detail: { pref: allowed, theme: resolved } }));
+}
+
+function setupTheme() {
+  if (setupTheme.bound) return;
+  setupTheme.bound = true;
+  const sel = document.getElementById("theme-select");
+  let pref = document.documentElement.getAttribute("data-theme-pref") || "dark";
+  try {
+    const stored = localStorage.getItem("geofence-theme");
+    if (stored === "light" || stored === "system" || stored === "dark") pref = stored;
+  } catch (e) {}
+  if (sel) sel.value = pref;
+  applyTheme(pref, false);
+  if (sel) {
+    sel.addEventListener("change", () => applyTheme(sel.value, true));
+  }
+  const mq = window.matchMedia("(prefers-color-scheme: light)");
+  const onSys = () => {
+    const now = document.documentElement.getAttribute("data-theme-pref");
+    if (now === "system") applyTheme("system", false);
+  };
+  if (mq.addEventListener) mq.addEventListener("change", onSys);
+  else if (mq.addListener) mq.addListener(onSys);
+  window.addEventListener("themechange", () => {
+    const city = state.cities && state.cities.find((c) => c.slug === state.selected);
+    if (city) renderSatSpark(city);
+    const tiles = document.getElementById("city-tiles");
+    const exp = document.querySelector("#tile-expand .exp-spark");
+    const expCitySlug = tiles && tiles.dataset.expanded;
+    if (exp && expCitySlug) {
+      const c = state.cities.find((x) => x.slug === expCitySlug);
+      if (c) {
+        drawSCurve(exp, c, { mini: false });
+        const mini = document.querySelector("#tile-expand .exp-sat-spark");
+        if (mini) drawSCurve(mini, c, { mini: true });
+      }
+    }
+  });
+}
+
+
 function cardSrc(city) {
   const suffix =
     CARD_VERSION_OVERRIDE ||
@@ -573,7 +637,7 @@ function drawSCurve(host, city, opts) {
     if (mk.kind !== "mark") {
       const line = svgEl("line", {
         x1: m.l, y1: y, x2: m.l + iw, y2: y,
-        stroke: isChasm ? "#E6B84A" : isFifty ? "#f3f4f6" : "#8b949e",
+        stroke: isChasm ? "#E6B84A" : isFifty ? themeColor("--chart-fifty", "#c5cad1") : themeColor("--chart-axis", "#8b949e"),
         "stroke-width": isChasm ? 1.15 : isFifty ? 1 : 0.6,
         "stroke-dasharray": isChasm ? "3 2" : null,
         "stroke-opacity": isChasm ? 0.85 : isFifty ? 0.7 : 0.35,
@@ -586,7 +650,7 @@ function drawSCurve(host, city, opts) {
     const lab = svgEl("text", {
       x: m.l - 3,
       y: y + 3 + (mk.dy || 0),
-      fill: isChasm ? "#E6B84A" : isFifty ? "#f3f4f6" : "#8b949e",
+      fill: isChasm ? "#E6B84A" : isFifty ? themeColor("--chart-fifty", "#c5cad1") : themeColor("--chart-axis", "#8b949e"),
       "font-size": mini ? 7 : 8,
       "text-anchor": "end",
       "font-weight": isChasm || isFifty ? 650 : 400,
@@ -599,7 +663,7 @@ function drawSCurve(host, city, opts) {
   if (!mini) {
     for (const [yr, anchor, x] of [[2026, "start", m.l], [2033, "end", m.l + iw]]) {
       const tx = svgEl("text", {
-        x, y: H - 3, fill: "#6b7380", "font-size": 8, "text-anchor": anchor,
+        x, y: H - 3, fill: themeColor("--chart-axis", "#6b7380"), "font-size": 8, "text-anchor": anchor,
       });
       tx.textContent = String(yr);
       svg.appendChild(tx);
@@ -676,7 +740,7 @@ function drawSCurve(host, city, opts) {
   } else if (!mini) {
     const msg = svgEl("text", {
       x: m.l + iw / 2, y: m.t + ih / 2,
-      fill: "#6b7380", "font-size": 9, "text-anchor": "middle",
+      fill: themeColor("--chart-axis", "#6b7380"), "font-size": 9, "text-anchor": "middle",
     });
     msg.textContent = "no published in-service count";
     svg.appendChild(msg);
@@ -1518,6 +1582,7 @@ async function loadJSON(path) {
 }
 
 async function init() {
+  setupTheme();
   const data = await loadJSON("data/cards.json");
   state.data = data;
   state.cities = data.cities.filter((c) => c.in_picker !== false);

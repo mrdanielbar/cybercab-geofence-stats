@@ -54,6 +54,21 @@ const model = {
 
 function qs(sel, root) { return (root || document).querySelector(sel); }
 
+function themeColor(name, fallback) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v || fallback;
+}
+
+function chartTheme() {
+  return {
+    grid: themeColor("--chart-grid", "#2a2f36"),
+    axis: themeColor("--chart-axis", "#6b7380"),
+    fifty: themeColor("--chart-fifty", "#c5cad1"),
+    halo: themeColor("--chart-halo", "#0c0e11"),
+  };
+}
+
+
 function yearsBetween(a, b) {
   return (b - a) / (365.25 * 24 * 3600 * 1000);
 }
@@ -685,6 +700,7 @@ function renderChart() {
     return m.t + (1 - p) * ih;
   };
 
+  const th = chartTheme();
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -709,8 +725,8 @@ function renderChart() {
   const week1 = Math.floor(weekMax / 26) * 26;
   for (let w = week0; w <= week1; w += 26) {
     const x = xOfWeek(w);
-    add("line", { x1: x, y1: m.t, x2: x, y2: m.t + ih, stroke: "#2a2f36", "stroke-width": 1 });
-    add("text", { x, y: H - 14, fill: "#6b7380", "font-size": 11, "text-anchor": "middle" }).textContent = w === 0 ? "wk 0" : `wk ${w}`;
+    add("line", { x1: x, y1: m.t, x2: x, y2: m.t + ih, stroke: th.grid, "stroke-width": 1 });
+    add("text", { x, y: H - 14, fill: th.axis, "font-size": 11, "text-anchor": "middle" }).textContent = w === 0 ? "wk 0" : `wk ${w}`;
   }
 
   const yTicks = logY
@@ -719,9 +735,9 @@ function renderChart() {
   for (const p of yTicks) {
     const pct = p * 100;
     const label = Math.abs(pct - Math.round(pct)) < 1e-9 ? `${Math.round(pct)}%` : `${parseFloat(pct.toFixed(1))}%`;
-    add("text", { x: m.l - 8, y: yOf(p) + 4, fill: "#6b7380", "font-size": 11, "text-anchor": "end" }).textContent = label;
+    add("text", { x: m.l - 8, y: yOf(p) + 4, fill: th.axis, "font-size": 11, "text-anchor": "end" }).textContent = label;
   }
-  add("text", { x: 16, y: m.t + ih / 2, fill: "#6b7380", "font-size": 11, "text-anchor": "middle", transform: `rotate(-90 16 ${m.t + ih / 2})` }).textContent = "Share of saturation (K)";
+  add("text", { x: 16, y: m.t + ih / 2, fill: th.axis, "font-size": 11, "text-anchor": "middle", transform: `rotate(-90 16 ${m.t + ih / 2})` }).textContent = "Share of saturation (K)";
 
   const yLines = [
     { p: 0.025, label: "2.5%", kind: "subtle" },
@@ -734,11 +750,11 @@ function renderChart() {
     if (line.kind === "chasm") {
       add("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#E6B84A", "stroke-width": 1.15, "stroke-opacity": 0.9 });
     } else if (line.kind === "fifty") {
-      add("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#c5cad1", "stroke-width": 0.9, "stroke-opacity": 0.85 });
+      add("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: th.fifty, "stroke-width": 0.9, "stroke-opacity": 0.85 });
     } else {
-      add("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#8b949e", "stroke-width": 0.7, "stroke-opacity": 0.45 });
+      add("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: th.axis, "stroke-width": 0.7, "stroke-opacity": 0.45 });
     }
-    const fill = line.kind === "chasm" ? "#E6B84A" : line.kind === "fifty" ? "#c5cad1" : "#8b949e";
+    const fill = line.kind === "chasm" ? "#E6B84A" : line.kind === "fifty" ? th.fifty : th.axis;
     add("text", {
       x: W - m.r + 8,
       y: y + 3,
@@ -833,7 +849,7 @@ function renderChart() {
   for (const cr of marks.filter((mk) => mk.p === 0.5)) {
     add("line", {
       x1: cr.x, y1: y50, x2: cr.x, y2: m.t + ih,
-      stroke: "#f3f4f6", "stroke-width": 0.9, "stroke-opacity": 0.6,
+      stroke: th.fifty, "stroke-width": 0.9, "stroke-opacity": 0.6,
     });
   }
 
@@ -842,7 +858,7 @@ function renderChart() {
   for (const cr of marks) {
     if (cr.historic) {
       add("circle", {
-        cx: cr.x, cy: cr.y, r: 3.2, fill: cr.color, stroke: "#0c0e11", "stroke-width": 0.8,
+        cx: cr.x, cy: cr.y, r: 3.2, fill: cr.color, stroke: th.halo, "stroke-width": 0.8,
         "data-slug": cr.slug, class: "x-dot",
       });
     } else {
@@ -872,7 +888,7 @@ function renderChart() {
       "data-slug": cr.slug,
       class: "x-label",
       "paint-order": "stroke",
-      stroke: "#0c0e11",
+      stroke: th.halo,
       "stroke-width": 3,
       "stroke-linejoin": "round",
       "data-base": base,
@@ -1056,6 +1072,13 @@ async function init() {
     }
   });
 }
+
+window.addEventListener("themechange", () => {
+  if (model.ready) {
+    renderChart();
+    renderStageExplainer();
+  }
+});
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();

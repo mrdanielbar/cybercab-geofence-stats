@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-theme-pref="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,13 +7,38 @@
   <meta name="description" content="Compare Tesla Robotaxi geofences and fleet build toward a Douma saturation goal.">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="growth.css">
+  <script>
+    (function () {
+      var pref = "dark";
+      try {
+        var stored = localStorage.getItem("geofence-theme");
+        if (stored === "light" || stored === "system" || stored === "dark") pref = stored;
+      } catch (e) {}
+      var resolved = pref === "system"
+        ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+        : pref;
+      document.documentElement.setAttribute("data-theme", resolved);
+      document.documentElement.setAttribute("data-theme-pref", pref);
+      document.documentElement.style.colorScheme = resolved;
+    })();
+  </script>
 </head>
 <body>
   <div class="wrap">
     <header class="top">
       <h1>Cybercab Geofence Stats</h1>
-      <div class="links">
-        <a href="../scurve/">S-curve model</a>
+      <div class="header-tools">
+        <div class="links">
+          <a href="../scurve/">S-curve model</a>
+        </div>
+        <label class="theme-picker">
+          <span class="theme-label">Theme</span>
+          <select id="theme-select" aria-label="Color theme">
+            <option value="dark" selected>Dark</option>
+            <option value="light">Light</option>
+            <option value="system">System</option>
+          </select>
+        </label>
       </div>
     </header>
     <p class="lede">Pick a city to compare fleet build toward a Douma saturation goal. Figures are estimates. The heat on each card is ordinary traffic, not Tesla miles.</p>

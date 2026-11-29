@@ -299,7 +299,7 @@
 }
 .toggle-btn.is-on {
   color: var(--ink);
-  border-color: #6a7380;
+  border-color: var(--chart-axis);
   background: var(--bg-3);
 }
 .toggle-note {
