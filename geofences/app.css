@@ -318,46 +318,50 @@ button:disabled { opacity: 0.55; cursor: default; }
 .bar .tick-50 {
   position: absolute;
   left: 50%;
-  top: -8px;
-  bottom: -8px;
+  top: -3px;
+  bottom: -3px;
   width: 2px;
   background: #fff;
   border-radius: 1px;
   transform: translateX(-1px);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
   z-index: 1;
 }
 .bar-dot {
   position: absolute;
   top: 50%;
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   margin: 0;
-  background: #fff;
-  border: 2px solid var(--accent);
+  box-sizing: border-box;
+  background: var(--accent);
+  border: 1px solid #1a1010;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  box-shadow: 0 0 0 2px var(--bg-2);
   z-index: 2;
 }
 .bar-scale {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   color: var(--dim);
   font-size: 0.7rem;
-  margin-top: 10px;
+  margin-top: 8px;
+  min-height: 1.2em;
 }
-.bar-scale span:nth-child(2) { position: relative; left: 0; }
 .bar-scale .bar-50-label {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
   color: var(--ink);
   font-weight: 700;
   font-size: 0.75rem;
   letter-spacing: -0.01em;
   text-align: center;
-  transform: translateX(0);
-  flex: 0 0 auto;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 footer.fine {
@@ -435,7 +439,7 @@ footer.fine {
   margin: 0;
   color: var(--muted);
   font-size: 0.98rem;
-  font-weight: 550;
+  font-weight: 400;
   line-height: 1.25;
   min-width: 0;
   flex: 1 1 10rem;

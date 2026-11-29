@@ -386,6 +386,14 @@ function renderPanel() {
     if (satBar) satBar.setAttribute("aria-label", `Progress toward robotaxi saturation, ${pctLabel}, with a 50 percent marker`);
   }
 
+  const bar50 = $("#bar-50-label");
+  const halfGoal = city.douma_goal == null || Number.isNaN(Number(city.douma_goal))
+    ? null
+    : Math.round(Number(city.douma_goal) / 2);
+  if (bar50) {
+    bar50.textContent = halfGoal == null ? "50%" : `50% · ${fmtInt(halfGoal)} units`;
+  }
+
   const el50 = $("#stat-50-date");
   if (el50) {
     if (city.projected_50pct_date) {
