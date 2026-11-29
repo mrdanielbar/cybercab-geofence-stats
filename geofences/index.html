@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cybercab Geofence Stats</title>
+  <meta name="description" content="Look up a US address against current Tesla Robotaxi geofences and compare fleet build toward a Douma saturation goal.">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <h1>Cybercab Geofence Stats</h1>
+      <div class="links">
+        <a href="../scurve/">S-curve model</a>
+      </div>
+    </header>
+    <p class="lede">Type a US address to see whether it sits inside a current Tesla Robotaxi geofence, or pick a city. Figures are estimates. The heat on each card is ordinary traffic, not Tesla miles.</p>
+
+    <form id="lookup-form" class="search" autocomplete="off">
+      <input id="address" type="text" name="address" placeholder="US address, e.g. Texas State Capitol, Austin TX" aria-label="US address">
+      <button type="submit" class="primary" id="btn-search">Look up</button>
+      <button type="button" id="btn-locate">Use my location</button>
+    </form>
+    <p class="attrib">Geocoding © OpenStreetMap</p>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+
+    <div id="chips" class="chips" role="list" aria-label="Geofence picker"></div>
+    <div id="minimap" class="minimap"></div>
+
+    <div class="stage">
+      <div class="card-pane">
+        <img id="card-image" alt="Geofence card">
+        <p id="card-caption" class="card-caption"></p>
+      </div>
+      <aside class="panel" aria-label="Fleet statistics">
+        <h2 id="panel-title">Austin</h2>
+        <p id="panel-meta" class="meta"></p>
+
+        <div class="headline">
+          <div class="headline-label">% of goal</div>
+          <div id="stat-pct-goal" class="headline-num">—</div>
+          <div class="bar-wrap">
+            <div class="bar" role="img" aria-label="Progress toward Douma goal, with a 50 percent marker">
+              <div id="bar-fill" class="fill"></div>
+              <div class="tick-50" title="50%"></div>
+            </div>
+            <div class="bar-scale"><span>0%</span><span>50%</span><span>100%</span></div>
+          </div>
+        </div>
+
+        <div class="vmt-row">
+          <div class="stat">
+            <dt>Geofence VMT</dt>
+            <dd id="stat-vmt">—</dd>
+          </div>
+        </div>
+
+        <dl class="stats secondary">
+          <div class="stat">
+            <dt>Robotaxis per 100k</dt>
+            <dd id="stat-per100k">—</dd>
+          </div>
+          <div class="stat">
+            <dt>50% date (est.)</dt>
+            <dd id="stat-50">—</dd>
+          </div>
+          <div class="stat">
+            <dt>Weekly fleet growth</dt>
+            <dd id="stat-growth">pending</dd>
+          </div>
+        </dl>
+
+        <p class="saturation">
+          <span id="douma-title">Fleet build via James Douma’s Chicago model</span>
+          <span id="douma-explainer">(1 robotaxi per ~250 people = saturation/equilibrium)</span>
+        </p>
+      </aside>
+    </div>
+
+    <footer class="fine">
+      Geofence polygons from EwoutH/robotaxi_stats (CC BY 4.0, Robotaxi Tracker and AV Map).
+      Robotaxi counts (est.) from Robotaxi Tracker, 28 Nov 2026.
+      The 50% and 90% dates are from the base-case S-curve (est.).
+      Address lookup uses the public Nominatim API and is not stored.
+      Geocoding © OpenStreetMap. Basemap tiles on the cards © OpenStreetMap contributors.
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

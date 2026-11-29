@@ -26,6 +26,14 @@ The map uses the current Austin geofence, dated **9 Nov 2026** (443 sq mi, 9.01 
 
 **Changelog (29 Nov 2026, v4.11):** v4.11 is the hero card — the current **9 Nov 2026** Austin outline. The robotaxi VMT % of US column is replaced by the Douma goal (1 robotaxi per 240 residents) and % of that goal. v4.11 cards for every service area are in [`geofences/`](geofences/); v4.10 files are kept. Render scripts live in `geofences/scripts/`.
 
+**Changelog (29 Nov 2026, explorer):** A static geofence explorer is in [`geofences/`](geofences/) and is published with GitHub Pages (path `/geofences/`). Look up a US address (Nominatim) or pick a city on the map. The panel uses a Douma goal of **1 robotaxi per 250 residents** (the v4.11 cards still show 1:240). 50% and 90% dates come from the base-case [S-curve model](scurve/). The card PNG suffix is configured in `geofences/data/cards.json` so it can switch to v4.12 when those files are ready.
+
+## Live explorer
+
+Open the **[geofence explorer](geofences/)** (also served on GitHub Pages at `/geofences/`). Paste a US address to test whether it sits inside a current geofence, use the optional browser location button, or pick a city from the US mini-map and chips. The 18 Oct Austin outline is not in the picker.
+
+The panel headline is Douma **% of goal**, with a progress bar and a 50% tick, then Geofence VMT as a percentage of local traffic. Robotaxis per 100k, the projected 50% date, weekly fleet growth, and the saturation line sit below. Austin weekly growth is **3.7%/week (est.)**, from the 31 Oct–28 Nov Tracker counts (674→778); other cities are pending. Address lookups use the public Nominatim API and are not stored. Geocoding © OpenStreetMap. The [S-curve model](scurve/) has the base-case chart and table.
+
 ## Austin card metrics
 
 | Metric | Value | Definition |
@@ -74,7 +82,7 @@ v4.11 cards for every current service area live in [`geofences/`](geofences/), n
 
 A city is named in a card title when it is a major incorporated place (Vintage 2025 population ≥ 50,000) with more than 10% of the city’s population **and** at least 10,000 residents inside the geofence. Ranks are of the incorporated city, not of the geofence population. Combined stats are for the whole geofence. The Bay Area has no Robotaxi Tracker fleet count, so its robotaxi figures are n/a.
 
-Robotaxi counts (est.) are from [Robotaxi Tracker](https://robotaxitracker.com/), 28 Nov 2026. The Douma goal (est.) is 1 robotaxi per 240 residents inside the geofence, chosen from James Douma’s public Chicago model of about 10,000 cars for about 2.7 million people.
+Robotaxi counts (est.) are from [Robotaxi Tracker](https://robotaxitracker.com/), 28 Nov 2026. On the v4.11 cards and in the table below, the Douma goal (est.) is 1 robotaxi per 240 residents, chosen from James Douma’s public Chicago model of about 10,000 cars for about 2.7 million people. The live explorer uses **1 per 250** as the saturation goal and shows % of that goal, plus base-case 50% and 90% dates from the [S-curve model](scurve/).
 
 | City | Fence date | Area (sq mi) | Road mi | Annual VMT | VMT % US | Pop % US | Rank | Residents | Robotaxis (est.) | Douma goal | % of goal |
 |---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|
@@ -159,6 +167,10 @@ python3 compute_city_card.py houston Houston TX
 
 | Path | Role |
 |---|---|
+| `geofences/index.html` | Static geofence explorer (address lookup, map picker, stats panel) |
+| `geofences/data/cards.json` | Panel numbers, Douma 1:250 goals, S-curve dates, and card PNG suffix |
+| `geofences/data/<slug>.geojson` | Simplified current geofence polygons for point-in-polygon lookup |
+| `scurve/` | Base-case S-curve chart, table, CSV, and model README |
 | `geofences/scripts/render_city_v411.py` | Builds the current v4.11 cards, including the hero (9 Nov Austin) |
 | `geofences/scripts/render_city_v410.py` | Builds v4.10 cards into `geofences/<slug>.png` (copy of the repo-root script) |
 | `geofences/scripts/compute_city_card.py` | Rebuilds a city’s card CSV, coverage, polygon, meta, and clipped segments |

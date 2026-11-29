@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>S-curve model · Cybercab Geofence Stats</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { --bg:#0c0e11; --ink:#f3f4f6; --muted:#9aa3ad; --accent:#ff2d2d; --line:#2a2f36; }
+    * { box-sizing: border-box; }
+    body { margin:0; font: 16px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+    header, main { max-width: 980px; margin: 0 auto; padding: 24px 20px; }
+    a { color: var(--accent); }
+    h1 { font-size: 1.5rem; margin: 0 0 8px; }
+    p.lead { color: var(--muted); margin: 0 0 24px; }
+    figure { margin: 0 0 32px; }
+    img { width: 100%; height: auto; background: #111; border: 1px solid var(--line); border-radius: 8px; }
+    figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+    nav { margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <nav><a href="../geofences/">← Geofence explorer</a></nav>
+    <h1>S-curve model</h1>
+    <p class="lead">Base-case logistic adoption (est.), 1 robotaxi per 250 residents. Model date 29 Nov 2026. Not a Tesla forecast.</p>
+  </header>
+  <main>
+    <figure>
+      <img src="robotaxi-scurve-chart.png" alt="Tesla robotaxi adoption S-curve chart, base case (est.)">
+      <figcaption>Penetration and stacked fleet under the base case. Dashed Bay Area line is a seed, not a Tracker count.</figcaption>
+    </figure>
+    <figure>
+      <img src="robotaxi-scurve-table.png" alt="Tesla robotaxi S-curve results table, base case (est.)">
+      <figcaption>Projected 50% and 90% dates and implied CAGRs. See the <a href="README.md">model README</a> and <a href="robotaxi-scurve-base.csv">base-case CSV</a>.</figcaption>
+    </figure>
+  </main>
+</body>
+</html>
