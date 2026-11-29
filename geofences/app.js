@@ -768,6 +768,8 @@ function renderRankLine(city) {
     expEl.textContent = "";
     line.removeAttribute("title");
     line.setAttribute("aria-label", "City rank n/a");
+    const empty = document.getElementById("rank-info-text");
+    if (empty) empty.textContent = "City rank n/a.";
     return;
   }
   const primary = parsed.parts[0];
@@ -789,6 +791,8 @@ function renderRankLine(city) {
   if (parsed.extra) bits.push(`and ${parsed.extra} other incorporated places in the geofence`);
   const tip = bits.join("; ") + ". " + RANK_SOURCE;
   line.setAttribute("title", tip);
+  const info = document.getElementById("rank-info-text");
+  if (info) info.textContent = tip;
   const aria = city.slug === "bay-area" && primary.name
     ? `${ordinal(primary.rank)} largest city in the U.S. (${primary.name}). ${tip}`
     : `${ordinal(primary.rank)} largest city in the U.S. ${tip}`;
@@ -831,6 +835,47 @@ function setupInfoButton(btnId, popId) {
   btn.addEventListener("pointerleave", () => { if (desktopHover() && !pinned) scheduleClose(); });
   pop.addEventListener("pointerenter", () => { if (desktopHover()) { cancelClose(); if (btn.getAttribute("aria-expanded") === "true") openNow(); } });
   pop.addEventListener("pointerleave", () => { if (desktopHover() && !pinned) scheduleClose(); });
+}
+
+
+const AS_OF = new Date(2026, 10, 29);
+
+function firstSpottedDate(city) {
+  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
+    const p = window.growthModel.paramsFor(city.slug);
+    const pts = ((p && p.points) || []).filter((x) => x.in_service != null && x.date);
+    pts.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (pts[0]) {
+      const d = new Date(pts[0].date + "T00:00:00");
+      if (!Number.isNaN(d.getTime())) return d;
+    }
+  }
+  return null;
+}
+
+function weekSinceSpotted(city) {
+  const d0 = firstSpottedDate(city);
+  if (!d0) return null;
+  const days = (AS_OF - d0) / 86400000;
+  if (days < 0 || !Number.isFinite(days)) return null;
+  return Math.floor(days / 7) + 1;
+}
+
+function observedWeeklyLabel(city) {
+  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
+    const p = window.growthModel.paramsFor(city.slug);
+    if (p && p.source === "fitted" && p.weekly != null) {
+      return { text: `${(p.weekly * 100).toFixed(1)}%/wk`, observed: true, weekly: p.weekly };
+    }
+    if (p && (p.source === "none" || p.source === "assumed" || p.weekly == null)) {
+      return { text: "n/a", observed: false, weekly: null };
+    }
+  }
+  if (city.weekly_fleet_growth == null) return { text: "n/a", observed: false, weekly: null };
+  /* Card figure is a measured window when a note is present; still a real rate. */
+  const n = (city.weekly_fleet_growth * 100);
+  const text = Math.abs(n - Math.round(n)) < 0.05 ? `${Math.round(n)}%/wk` : `${n.toFixed(1)}%/wk`;
+  return { text, observed: true, weekly: city.weekly_fleet_growth };
 }
 
 function rankLineText(city) {
@@ -954,52 +999,117 @@ function renderTileExpand(slug) {
   aside.className = "panel";
   const rl = rankLineText(city);
   const pct = fmtPctWhole(city.pct_of_goal) || "n/a";
-  const g = tileGrowthLabel(city);
+  const obs = observedWeeklyLabel(city);
   const vmtFrac = city.robotaxi_share_of_local_vmt;
   const vmt = vmtFrac == null ? "n/a" : (fmtPctWhole(vmtFrac * 100) || "n/a");
-  const d50 = city.projected_50pct_date ? `50% saturation by ${city.projected_50pct_date} (est.)` : "50% saturation date n/a";
-  aside.innerHTML = `
-    <div class="panel-heading">
-      <div class="panel-heading-text">
-        <h2></h2>
-        <p class="meta"></p>
-      </div>
-      <div class="rank-line">
-        <span class="rank-ordinal"></span>
-        <span class="rank-explainer"></span>
-      </div>
-    </div>
-    <div class="headline">
-      <div class="headline-row">
-        <div class="headline-num">${pct}</div>
-        <p class="market-sat"><span>market saturation</span></p>
-      </div>
-      <div class="sat-spark-wrap"><div class="sat-spark exp-spark" role="img" aria-label="Estimated adoption S-curve"></div></div>
-      <p class="headline-50">${d50}</p>
-    </div>
-    <div class="vmt-row growth-row"><div class="stat"><dt>Weekly fleet growth</dt><dd class="${g.na ? "na" : ""}"></dd></div></div>
-    <dl class="stats secondary">
-      <div class="stat"><dt>Geofence VMT</dt><dd></dd></div>
-      <div class="stat"><dt>Robotaxis per 100,000 residents</dt><dd></dd></div>
-    </dl>
-    <p class="panel-hist"><a href="#history-table">Historical counts</a></p>`;
-  aside.querySelector("h2").textContent = city.title || city.name;
-  aside.querySelector(".meta").textContent = city.fence_date_label || "";
-  aside.querySelector(".rank-ordinal").textContent = rl.ordinal;
-  aside.querySelector(".rank-explainer").textContent = rl.explainer;
-  aside.querySelector(".rank-line").title = rl.tip;
-  aside.querySelector(".growth-row dd").textContent = g.text;
-  const dds = aside.querySelectorAll(".secondary dd");
-  dds[0].textContent = vmt;
+  const wk = weekSinceSpotted(city);
+  const weekLabel = wk == null ? "Week n/a" : `Week ${wk}`;
+  const st = stageAtPct(city.pct_of_goal);
+  const stageName = st ? st.title : "stage n/a";
+  const stageColor = st ? st.color : "";
+  let nTaxi = city.robotaxis;
+  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
+    const p = window.growthModel.paramsFor(city.slug);
+    if (p && p.N0 != null) nTaxi = p.N0;
+  }
+  const taxiText = nTaxi == null || Number.isNaN(Number(nTaxi)) ? "n/a" : fmtInt(nTaxi);
   const ratio = (state.data && state.data.douma_ratio) || 250;
   const satPer100k = Math.round(100000 / ratio);
   const current = city.robotaxis_per_100k;
   const curText = current == null || Number.isNaN(Number(current)) ? "n/a" : String(Math.round(Number(current)));
-  dds[1].textContent = `${curText} / ${satPer100k}`;
+  const d50 = city.projected_50pct_date ? `50% saturation by ${city.projected_50pct_date} (est.)` : "50% saturation date n/a";
+  const d90 = city.projected_90pct_date ? `${city.projected_90pct_date} (est.)` : "n/a";
+  aside.innerHTML = `
+    <div class="panel-top">
+      <h2></h2>
+      <p class="meta"></p>
+      <p class="week-line${wk == null ? " na" : ""}">${weekLabel}</p>
+      <div class="rank-line">
+        <span class="rank-ordinal"></span>
+        <span class="rank-explainer"></span>
+        <button type="button" class="sat-info-btn" id="exp-btn-rank" aria-expanded="false" aria-controls="exp-rank-pop" aria-label="About the city rank">i</button>
+        <div class="sat-info-pop" id="exp-rank-pop" hidden><p class="exp-rank-text"></p></div>
+      </div>
+    </div>
+    <div class="big-stat sat-stat">
+      <div class="headline-row">
+        <div class="headline-num${pct === "n/a" ? " na" : ""}">${pct}</div>
+        <div class="sat-beside">
+          <span>market saturation</span>
+          <div class="stage-line">
+            <span class="sat-spark-stage${st ? "" : " na"}" style="${stageColor ? `color:${stageColor}` : ""}">${stageName}</span>
+            <button type="button" class="sat-info-btn" id="exp-btn-sat" aria-expanded="false" aria-controls="exp-sat-pop" aria-label="About adoption stages">i</button>
+            <div class="sat-info-pop" id="exp-sat-pop" hidden>
+              <div class="sat-info-spark exp-sat-spark" role="img" aria-label="Mini adoption S-curve"></div>
+              <p class="stage-nonoverlap">The stages don’t overlap: for a given product, each adopter (and each city) is in exactly one stage at a time.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="big-stat growth-stat">
+      <div class="stat-head">
+        <dt>Weekly growth</dt>
+        <button type="button" class="sat-info-btn" id="exp-btn-growth" aria-expanded="false" aria-controls="exp-growth-pop" aria-label="About weekly fleet growth">i</button>
+      </div>
+      <div class="headline-num${obs.text === "n/a" ? " na" : ""}">${obs.text}</div>
+      <div class="sat-info-pop" id="exp-growth-pop" hidden>
+        <p>${obs.observed ? "Observed weekly rate from published in-service counts." : "No published weekly tracker history for this city."}</p>
+      </div>
+    </div>
+    <div class="sat-spark-wrap"><div class="sat-spark exp-spark" role="img" aria-label="Estimated adoption S-curve"></div></div>
+    <div class="panel-metrics">
+      <div class="metric"><span>${taxiText}</span> robotaxis</div>
+      <div class="metric metric-muted">VMT <span>${vmt}</span></div>
+      <div class="metric">
+        <span>per 100k: </span><span>${curText} / ${satPer100k}</span>
+        <button type="button" class="sat-info-btn" id="exp-btn-per100k" aria-expanded="false" aria-controls="exp-per100k-pop" aria-label="About robotaxis per 100,000 residents">i</button>
+        <div class="sat-info-pop" id="exp-per100k-pop" hidden>
+          <p>Reaching ${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) means saturation.</p>
+        </div>
+      </div>
+      <div class="metric">
+        <span>Douma ratio</span>
+        <button type="button" class="sat-info-btn" id="exp-btn-douma" aria-expanded="false" aria-controls="exp-douma-pop" aria-label="About the Douma saturation model">i</button>
+        <div class="sat-info-pop" id="exp-douma-pop" hidden>
+          <p>according to James Douma’s Chicago model (1 robotaxi per ~250 people = saturation/equilibrium)</p>
+          <p class="sat-detail-note">${d50}</p>
+          <dl class="sat-detail-stats">
+            <div class="stat"><dt>Current robotaxis</dt><dd>${taxiText}</dd></div>
+            <div class="stat"><dt>Douma goal (1 per 250 residents)</dt><dd>${city.douma_goal == null ? "n/a" : fmtInt(city.douma_goal)}</dd></div>
+            <div class="stat"><dt>Residents in fence</dt><dd>${city.residents == null ? "n/a" : fmtInt(city.residents)}</dd></div>
+            <div class="stat"><dt>50% saturation</dt><dd>${city.projected_50pct_date ? city.projected_50pct_date + " (est.)" : "n/a"}</dd></div>
+            <div class="stat"><dt>90% saturation</dt><dd>${d90}</dd></div>
+          </dl>
+          <p class="sat-detail-note">${SAT_MEANING_TEXT}</p>
+          <p class="sat-detail-note">${SAT_CAVEAT_TEXT}</p>
+        </div>
+      </div>
+    </div>
+    <p class="panel-links">
+      <a href="#history-table">Historical counts →</a>
+      <a href="#growth-explainers">Full explainer →</a>
+    </p>`;
+  aside.querySelector("h2").textContent = city.title || city.name;
+  aside.querySelector(".meta").textContent = city.fence_date_label || "";
+  aside.querySelector(".rank-ordinal").textContent = rl.ordinal;
+  aside.querySelector(".rank-explainer").textContent = rl.explainer;
+  aside.querySelector(".exp-rank-text").textContent = rl.tip;
   stage.append(pane, aside);
   host.appendChild(stage);
   const sparkHost = host.querySelector(".exp-spark");
   if (sparkHost) drawSCurve(sparkHost, city, { mini: false });
+  const miniSpark = host.querySelector(".exp-sat-spark");
+  if (miniSpark) drawSCurve(miniSpark, city, { mini: true });
+  ["exp-btn-rank", "exp-btn-sat", "exp-btn-growth", "exp-btn-per100k", "exp-btn-douma"].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) delete btn.dataset.bound;
+  });
+  setupInfoButton("exp-btn-rank", "exp-rank-pop");
+  setupInfoButton("exp-btn-sat", "exp-sat-pop");
+  setupInfoButton("exp-btn-growth", "exp-growth-pop");
+  setupInfoButton("exp-btn-per100k", "exp-per100k-pop");
+  setupInfoButton("exp-btn-douma", "exp-douma-pop");
   host.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -1074,6 +1184,17 @@ function renderPanel() {
   }
   $("#panel-title").textContent = city.title;
   $("#panel-meta").textContent = city.fence_date_label || "";
+  const weekEl = document.getElementById("week-line");
+  if (weekEl) {
+    const wk = weekSinceSpotted(city);
+    if (wk == null) {
+      weekEl.textContent = "Week n/a";
+      weekEl.className = "week-line na";
+    } else {
+      weekEl.textContent = `Week ${wk}`;
+      weekEl.className = "week-line";
+    }
+  }
   renderRankLine(city);
 
   const pct = city.pct_of_goal;
@@ -1096,13 +1217,22 @@ function renderPanel() {
   if (el50) {
     if (city.projected_50pct_date) {
       el50.textContent = `50% saturation by ${city.projected_50pct_date} (est.)`;
-      el50.className = "headline-50";
+      el50.className = "sat-detail-note";
     } else {
       el50.textContent = "50% saturation date n/a";
-      el50.className = "headline-50 na";
+      el50.className = "sat-detail-note na";
     }
   }
 
+  const taxiEl = document.getElementById("stat-robotaxis");
+  if (taxiEl) {
+    let n = city.robotaxis;
+    if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
+      const p = window.growthModel.paramsFor(city.slug);
+      if (p && p.N0 != null) n = p.N0;
+    }
+    taxiEl.textContent = n == null || Number.isNaN(Number(n)) ? "n/a" : fmtInt(n);
+  }
   const vmtFrac = city.robotaxi_share_of_local_vmt;
   const vmt = vmtFrac == null ? null : fmtPctWhole(vmtFrac * 100);
   setStat("stat-vmt", vmt ?? "n/a", !vmt);
@@ -1124,18 +1254,21 @@ function renderPanel() {
       perInfo.textContent = `Reaching ${satPer100k.toLocaleString("en-US")} per 100,000 (1 per ${ratio} people) means saturation.`;
     }
   }
-  const grow = city.weekly_fleet_growth;
-  if (grow == null) {
-    setStat("stat-growth", "n/a", true);
-  } else {
-    const gLabel = fmtPctWhole(grow * 100) || "n/a";
-    setStat("stat-growth", `${gLabel}/wk (est.)`, false);
+  const growEl = document.getElementById("stat-growth");
+  const obs = observedWeeklyLabel(city);
+  if (growEl) {
+    growEl.textContent = obs.text;
+    growEl.className = "headline-num" + (obs.text === "n/a" ? " na" : "");
   }
   const growInfo = document.getElementById("growth-info-text");
   if (growInfo) {
-    growInfo.textContent = grow == null
-      ? "No published weekly tracker history for this city."
-      : (city.weekly_fleet_growth_note || "Weekly rate from published in-service counts (est.).");
+    if (obs.observed && city.weekly_fleet_growth_note) {
+      growInfo.textContent = city.weekly_fleet_growth_note.replace(/^est\.,\s*/i, "");
+    } else if (obs.observed) {
+      growInfo.textContent = "Observed weekly rate from published in-service counts.";
+    } else {
+      growInfo.textContent = "No published weekly tracker history for this city.";
+    }
   }
   const sub = $("#douma-explainer");
   if (sub) {
@@ -1407,6 +1540,7 @@ async function init() {
 
   setupSatDetail();
   setupSatInfo();
+  setupInfoButton("btn-rank-info", "rank-info-pop");
   setupInfoButton("btn-douma-info", "douma-info-pop");
   setupInfoButton("btn-growth-info", "growth-info-pop");
   setupInfoButton("btn-per100k-info", "per100k-info-pop");

@@ -30,95 +30,89 @@
         <p class="card-caption"><a id="full-card" href="#" target="_blank" rel="noopener">Full card</a></p>
       </div>
       <aside class="panel" aria-label="Fleet statistics">
-        <div class="panel-heading">
-          <div class="panel-heading-text">
-            <h2 id="panel-title">Austin</h2>
-            <p id="panel-meta" class="meta"></p>
-          </div>
+        <div class="panel-top">
+          <h2 id="panel-title">Austin</h2>
+          <p id="panel-meta" class="meta"></p>
+          <p class="week-line" id="week-line">Week n/a</p>
           <div class="rank-line" id="rank-line">
             <span class="rank-ordinal" id="stat-rank">12th</span>
             <span class="rank-explainer" id="rank-explainer">largest city in the U.S.</span>
+            <button type="button" class="sat-info-btn" id="btn-rank-info" aria-expanded="false" aria-controls="rank-info-pop" aria-label="About the city rank">i</button>
+            <div class="sat-info-pop" id="rank-info-pop" hidden>
+              <p id="rank-info-text"></p>
+            </div>
           </div>
         </div>
 
-        <div class="headline">
+        <div class="big-stat sat-stat">
           <div class="headline-row">
             <div id="stat-pct-goal" class="headline-num">—</div>
-            <p class="market-sat">
+            <div class="sat-beside">
               <span id="stat-market-text">market saturation</span>
-              <button type="button" id="btn-sat-detail" class="eye-btn" aria-expanded="false" aria-controls="sat-detail" aria-label="Show saturation details">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-                  <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
-                  <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
-                </svg>
-              </button>
-            </p>
-          </div>
-          <div class="sat-spark-wrap">
-            <div id="sat-spark" class="sat-spark" role="img" aria-label="Estimated adoption S-curve"></div>
-            <div class="sat-spark-meta">
-              <span class="sat-spark-stage" id="sat-spark-stage"></span>
-              <button type="button" class="sat-info-btn" id="btn-sat-info" aria-expanded="false" aria-controls="sat-info-pop" aria-label="About adoption stages">i</button>
-              <div class="sat-info-pop" id="sat-info-pop" hidden>
-                <div id="sat-info-spark" class="sat-info-spark" role="img" aria-label="Mini adoption S-curve"></div>
-                <p class="stage-nonoverlap">The stages don’t overlap: for a given product, each adopter (and each city) is in exactly one stage at a time.</p>
-                <ul class="sat-info-counts" id="sat-info-counts"></ul>
-                <p class="sat-info-note">The laggards mark is at 99% of the ceiling; 100% is asymptotic and is not a reachable crossing.</p>
-                <p class="sat-cite">Adoption stages per Geoffrey Moore’s Crossing the Chasm (based on Rogers’ diffusion curve) <a href="#growth-explainers" id="stage-explainer-link">Full explainer →</a></p>
+              <div class="stage-line">
+                <span class="sat-spark-stage" id="sat-spark-stage"></span>
+                <button type="button" class="sat-info-btn" id="btn-sat-info" aria-expanded="false" aria-controls="sat-info-pop" aria-label="About adoption stages">i</button>
+                <div class="sat-info-pop" id="sat-info-pop" hidden>
+                  <div id="sat-info-spark" class="sat-info-spark" role="img" aria-label="Mini adoption S-curve"></div>
+                  <p class="stage-nonoverlap">The stages don’t overlap: for a given product, each adopter (and each city) is in exactly one stage at a time.</p>
+                  <ul class="sat-info-counts" id="sat-info-counts"></ul>
+                  <p class="sat-info-note">The laggards mark is at 99% of the ceiling; 100% is asymptotic and is not a reachable crossing.</p>
+                </div>
               </div>
             </div>
           </div>
-          <div class="headline-50-row">
-            <p class="headline-50" id="stat-50-date">50% saturation by Jul 2027 (est.)</p>
-            <button type="button" class="sat-info-btn" id="btn-douma-info" aria-expanded="false" aria-controls="douma-info-pop" aria-label="About the Douma saturation model">i</button>
-            <div class="sat-info-pop" id="douma-info-pop" hidden>
-              <p id="douma-explainer">according to James Douma’s Chicago model (1 robotaxi per ~250 people = saturation/equilibrium)</p>
-            </div>
+        </div>
+
+        <div class="big-stat growth-stat">
+          <div class="stat-head">
+            <dt>Weekly growth</dt>
+            <button type="button" class="sat-info-btn" id="btn-growth-info" aria-expanded="false" aria-controls="growth-info-pop" aria-label="About weekly fleet growth">i</button>
           </div>
-          <div id="sat-detail" class="sat-detail" hidden>
-            <dl class="sat-detail-stats">
-              <div class="stat"><dt>Current robotaxis</dt><dd id="detail-robotaxis">—</dd></div>
-              <div class="stat"><dt>Douma goal (1 per 250 residents)</dt><dd id="detail-goal">—</dd></div>
-              <div class="stat"><dt>Residents in fence</dt><dd id="detail-residents">—</dd></div>
-              <div class="stat"><dt>50% saturation</dt><dd id="detail-50">—</dd></div>
-              <div class="stat"><dt>90% saturation</dt><dd id="detail-90">—</dd></div>
-            </dl>
-            <p class="sat-detail-note" id="sat-meaning">What saturation means (James Douma’s Chicago model): at about 1 robotaxi per 250 residents, a rider waits about 30–60 seconds at any time of the week, including peak hours, with cars available around the clock.</p>
-            <p class="sat-detail-note" id="sat-caveat">These are rough numbers: each city’s layout and geography differ from Chicago’s, so the real saturation point may be higher or lower.</p>
+          <div id="stat-growth" class="headline-num">—</div>
+          <div class="sat-info-pop" id="growth-info-pop" hidden>
+            <p id="growth-info-text"></p>
           </div>
         </div>
 
-        <div class="vmt-row growth-row">
-          <div class="stat">
-            <div class="stat-head">
-              <dt>Weekly fleet growth</dt>
-              <button type="button" class="sat-info-btn" id="btn-growth-info" aria-expanded="false" aria-controls="growth-info-pop" aria-label="About weekly fleet growth">i</button>
-            </div>
-            <dd id="stat-growth">—</dd>
-            <div class="sat-info-pop" id="growth-info-pop" hidden>
-              <p id="growth-info-text"></p>
-            </div>
-          </div>
+        <div class="sat-spark-wrap">
+          <div id="sat-spark" class="sat-spark" role="img" aria-label="Estimated adoption S-curve"></div>
         </div>
 
-        <dl class="stats secondary">
-          <div class="stat">
-            <dt>Geofence VMT</dt>
-            <dd id="stat-vmt">—</dd>
-          </div>
-          <div class="stat">
-            <div class="stat-head">
-              <dt>Robotaxis per 100,000 residents</dt>
-              <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About robotaxis per 100,000 residents">i</button>
-            </div>
-            <dd id="stat-per100k">—</dd>
+        <div class="panel-metrics">
+          <div class="metric"><span id="stat-robotaxis">—</span> robotaxis</div>
+          <div class="metric metric-muted">VMT <span id="stat-vmt">—</span></div>
+          <div class="metric">
+            <span>per 100k: </span><span id="stat-per100k">—</span>
+            <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About robotaxis per 100,000 residents">i</button>
             <div class="sat-info-pop" id="per100k-info-pop" hidden>
               <p id="per100k-info-text"></p>
             </div>
           </div>
-        </dl>
-        <p class="panel-hist"><a href="#history-table">Historical counts</a></p>
+          <div class="metric">
+            <span>Douma ratio</span>
+            <button type="button" class="sat-info-btn" id="btn-douma-info" aria-expanded="false" aria-controls="douma-info-pop" aria-label="About the Douma saturation model">i</button>
+            <div class="sat-info-pop" id="douma-info-pop" hidden>
+              <p id="douma-explainer">according to James Douma’s Chicago model (1 robotaxi per ~250 people = saturation/equilibrium)</p>
+              <p class="sat-detail-note" id="stat-50-date">50% saturation by Jul 2027 (est.)</p>
+              <div id="sat-detail" class="sat-detail">
+                <dl class="sat-detail-stats">
+                  <div class="stat"><dt>Current robotaxis</dt><dd id="detail-robotaxis">—</dd></div>
+                  <div class="stat"><dt>Douma goal (1 per 250 residents)</dt><dd id="detail-goal">—</dd></div>
+                  <div class="stat"><dt>Residents in fence</dt><dd id="detail-residents">—</dd></div>
+                  <div class="stat"><dt>50% saturation</dt><dd id="detail-50">—</dd></div>
+                  <div class="stat"><dt>90% saturation</dt><dd id="detail-90">—</dd></div>
+                </dl>
+                <p class="sat-detail-note" id="sat-meaning">What saturation means (James Douma’s Chicago model): at about 1 robotaxi per 250 residents, a rider waits about 30–60 seconds at any time of the week, including peak hours, with cars available around the clock.</p>
+                <p class="sat-detail-note" id="sat-caveat">These are rough numbers: each city’s layout and geography differ from Chicago’s, so the real saturation point may be higher or lower.</p>
+              </div>
+            </div>
+          </div>
+        </div>
 
+        <p class="panel-links">
+          <a href="#history-table">Historical counts →</a>
+          <a href="#growth-explainers" id="stage-explainer-link">Full explainer →</a>
+        </p>
       </aside>
     </div>
 
@@ -133,22 +127,28 @@
       <p class="growth-lede">Each city uses its own start date and, where the Tracker published at least two comparable in-service counts, its own fitted weekly rate. Cities without enough history use the Austin post-Cybercab rate, labeled assumed (Austin rate). Projections are estimates, not a Tesla forecast. K is 1 robotaxi per 250 residents in the current fence.</p>
       <div class="growth-picker" id="growth-picker"></div>
       <div class="growth-chart-wrap">
-        <div id="growth-chart"></div>
-        <p class="growth-chart-caption">Solid lines are published counts. Dashed lines are the logistic projection (est.), fading toward the ceiling. The x-axis is weeks from 29 Nov 2026. Hover a crossing for the month and year; “reached” appears on hover only when two published counts straddle the mark. Hollow dots and “(est.)” are projections. The laggards end is shown at 99% because 100% is asymptotic.</p>
+        <div class="growth-chart-layout">
+          <div id="growth-chart"></div>
+          <div class="growth-toggles" id="growth-toggles">
+            <div class="toggle-row" role="group" aria-label="Y-axis scale">
+              <button type="button" class="toggle-btn" data-yscale="log">Log</button>
+              <button type="button" class="toggle-btn is-on" data-yscale="linear">Linear</button>
+            </div>
+            <div class="toggle-row" role="group" aria-label="Timeline">
+              <button type="button" class="toggle-btn is-on" data-timeline="absolute">Absolute</button>
+              <button type="button" class="toggle-btn" data-timeline="relative">Relative</button>
+            </div>
+            <p class="toggle-note">Absolute is calendar time, shared by every city. Relative starts each geofence at week 0, its first sighting.</p>
+          </div>
+        </div>
+        <p class="growth-chart-caption">Solid lines are published counts. Dashed lines are the logistic projection (est.), fading toward the ceiling. Thin lines mark 2.5%, 16%, 50%, and 84%. Hover a crossing for the month and year; “reached” appears on hover only when two published counts straddle the mark. Hollow dots and “(est.)” are projections.</p>
       </div>
       <div class="growth-sliders" id="growth-sliders"></div>
       <p class="growth-fleet-50" id="growth-fleet-50"></p>
       <section class="growth-explainers" id="growth-explainers">
         <h3>Adoption stages</h3>
-        <p>Geoffrey Moore’s Crossing the Chasm, based on Everett Rogers’ diffusion of innovations. The stages are a partition: for a given product, each adopter — and each city — is in exactly one stage at a time.</p>
+        <p>Each city is in exactly one stage. Innovators try it first; early adopters prove it; the chasm (16%) is the hard jump to the mainstream; majorities make it normal; laggards finish last. The curve below is illustrative (Moore / Rogers), not a forecast.</p>
         <div id="stage-curve" class="stage-curve" role="img" aria-label="Overall adoption S-curve, segmented by stage"></div>
-        <ul class="growth-stage-list">
-          <li><span class="sg-swatch" style="background:var(--stage-innovators)"></span><strong>Innovators</strong> — 0–2.5% of the ceiling.</li>
-          <li><span class="sg-swatch" style="background:var(--stage-early-adopters)"></span><strong>Early adopters</strong> — 2.5–16%. The 13.5 point is the width of this band; 16% is the end of it.</li>
-          <li><span class="sg-swatch" style="background:var(--stage-early-majority)"></span><strong>Early majority</strong> — 16–50%. The 16% line is the chasm, the gap Moore describes between early adopters and the early majority. 34% is the width of this band; 50% is early mass adoption.</li>
-          <li><span class="sg-swatch" style="background:var(--stage-late-majority)"></span><strong>Late majority</strong> — 50–84%.</li>
-          <li><span class="sg-swatch" style="background:var(--stage-laggards)"></span><strong>Laggards</strong> — 84–100%. The marked end is 99% of the ceiling, because 100% is asymptotic and is not a reachable crossing.</li>
-        </ul>
       </section>
       <details class="growth-table-wrap" id="history-table">
         <summary>Historical counts and period growth</summary>
