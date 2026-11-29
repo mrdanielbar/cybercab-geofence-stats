@@ -459,18 +459,81 @@ function renderPanel() {
   );
 }
 
+const SAT_MEANING_TEXT =
+  "What saturation means (James Douma’s Chicago model): at about 1 robotaxi per 250 residents, a rider waits about 30–60 seconds at any time of the week, including peak hours, with cars available around the clock.";
+const SAT_CAVEAT_TEXT =
+  "These are rough numbers: each city’s layout and geography differ from Chicago’s, so the real saturation point may be higher or lower.";
+
 function setupSatDetail() {
   const btn = $("#btn-sat-detail");
   const detail = $("#sat-detail");
   if (!btn || !detail || btn.dataset.bound) return;
   btn.dataset.bound = "1";
+
+  const meaning = $("#sat-meaning");
+  const caveat = $("#sat-caveat");
+  if (meaning) meaning.textContent = SAT_MEANING_TEXT;
+  if (caveat) caveat.textContent = SAT_CAVEAT_TEXT;
+
+  let pinned = false;
+  let closeTimer = null;
+  const CLOSE_DELAY_MS = 280;
+  const desktopHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
   const sync = (open) => {
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     btn.setAttribute("aria-label", open ? "Hide saturation details" : "Show saturation details");
     detail.hidden = !open;
   };
+  const cancelClose = () => {
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+  };
+  const openNow = () => {
+    cancelClose();
+    sync(true);
+  };
+  const scheduleClose = () => {
+    if (pinned) return;
+    cancelClose();
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
+      if (pinned) return;
+      const active = document.activeElement;
+      if (active === btn || detail.contains(active)) return;
+      sync(false);
+    }, CLOSE_DELAY_MS);
+  };
+
   btn.addEventListener("click", () => {
-    sync(btn.getAttribute("aria-expanded") !== "true");
+    if (pinned) {
+      pinned = false;
+      sync(false);
+    } else {
+      pinned = true;
+      openNow();
+    }
+  });
+  btn.addEventListener("focus", openNow);
+  btn.addEventListener("blur", () => {
+    if (!pinned) scheduleClose();
+  });
+  btn.addEventListener("pointerenter", () => {
+    if (desktopHover()) openNow();
+  });
+  btn.addEventListener("pointerleave", () => {
+    if (desktopHover() && !pinned) scheduleClose();
+  });
+  detail.addEventListener("pointerenter", () => {
+    if (desktopHover()) {
+      cancelClose();
+      if (btn.getAttribute("aria-expanded") === "true") openNow();
+    }
+  });
+  detail.addEventListener("pointerleave", () => {
+    if (desktopHover() && !pinned) scheduleClose();
   });
 }
 
