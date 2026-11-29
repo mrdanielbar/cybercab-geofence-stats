@@ -1801,16 +1801,10 @@ function renderChart() {
       ticks.push({ w, label: w === 0 ? "week 0" : `week ${Math.round(w)}` });
     }
   } else {
-    const startY = origin.getFullYear();
-    const endDate = new Date(origin.getTime() + weekMax * WEEK_MS);
-    const endY = endDate.getFullYear();
-    for (let year = startY; year <= endY; year += yearStep) {
-      const jan = new Date(year, 0, 1);
-      const d = jan < origin ? origin : jan;
-      if (d > endDate) continue;
-      const w = weeksBetween(origin, d);
-      if (w == null) continue;
-      ticks.push({ w, label: String(year) });
+    const stepW = yearStep * 52;
+    for (let w = 0; w <= weekMax + 1e-6; w += stepW) {
+      const d = new Date(origin.getTime() + w * WEEK_MS);
+      ticks.push({ w, label: String(d.getFullYear()) });
     }
   }
   let lastTickRight = -1e9;
