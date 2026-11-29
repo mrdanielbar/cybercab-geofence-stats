@@ -1,6 +1,6 @@
 {
-  "card_version": "v4.11",
-  "card_image_suffix": "-geofence-v4.11.png",
+  "card_version": "v4.12",
+  "card_image_suffix": "-geofence-v4.12.png",
   "douma_ratio": 250,
   "douma_block_title": "Fleet build via James Douma's Chicago model",
   "douma_explainer": "James Douma's Chicago model: 1 robotaxi per ~250 people = saturation/equilibrium",

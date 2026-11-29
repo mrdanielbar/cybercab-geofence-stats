@@ -1,11 +1,11 @@
 /* Cybercab Geofence Stats — static explorer.
  *
  * Card PNG version: cards.json `card_image_suffix` (and CARD_VERSION_OVERRIDE below).
- * Swap both to "-geofence-v4.12.png" when the blue→red v4.12 cards are in this folder.
+ * Card suffix lives in cards.json (`card_image_suffix`).
  */
 "use strict";
 
-const CARD_VERSION_OVERRIDE = null; // e.g. "-geofence-v4.12.png"
+const CARD_VERSION_OVERRIDE = null; // e.g. "-geofence-v4.13.png"
 
 const state = {
   data: null,
@@ -24,7 +24,7 @@ function cardSrc(city) {
   const suffix =
     CARD_VERSION_OVERRIDE ||
     (state.data && state.data.card_image_suffix) ||
-    "-geofence-v4.11.png";
+    "-geofence-v4.12.png";
   return `${city.card_stem}${suffix}`;
 }
 
@@ -211,16 +211,19 @@ function buildMiniMap() {
   svg.appendChild(land);
 
   // Label offsets so tight Texas / Florida clusters stay readable.
+  // Offsets in viewBox units. Left-side labels use text-anchor=end so
+  // they stay clear of neighboring pins when the SVG scales (1280 and 375).
+  // Texas cluster: San Antonio below-left, Austin right, Fort Worth left, Dallas right.
   const labelOff = {
-    austin: [8, 16],
-    dallas: [10, -10],
-    "fort-worth": [-72, -8],
-    houston: [10, 14],
-    "san-antonio": [-86, 14],
-    miami: [10, 14],
-    orlando: [10, -8],
-    tampa: [-48, 14],
-    "bay-area": [10, 4],
+    austin:        { dx: 11, dy: 4,  anchor: "start" },
+    "san-antonio": { dx: -11, dy: 16, anchor: "end" },
+    "fort-worth":  { dx: -11, dy: -5, anchor: "end" },
+    dallas:        { dx: 11, dy: -5, anchor: "start" },
+    houston:       { dx: 11, dy: 16, anchor: "start" },
+    miami:         { dx: 11, dy: 14, anchor: "start" },
+    orlando:       { dx: 11, dy: -8, anchor: "start" },
+    tampa:         { dx: -11, dy: 14, anchor: "end" },
+    "bay-area":    { dx: 11, dy: 4,  anchor: "start" },
   };
 
   for (const city of state.cities) {
@@ -235,10 +238,12 @@ function buildMiniMap() {
     circ.setAttribute("r", sel ? 7 : 5);
     circ.setAttribute("data-slug", city.slug);
     const label = document.createElementNS(svgNS, "text");
-    const [ox, oy] = labelOff[city.slug] || [8, 4];
+    const off = labelOff[city.slug] || { dx: 11, dy: 4, anchor: "start" };
     label.setAttribute("class", sel ? "pin-label selected" : "pin-label");
-    label.setAttribute("x", (x + ox).toFixed(1));
-    label.setAttribute("y", (y + oy).toFixed(1));
+    label.setAttribute("x", (x + off.dx).toFixed(1));
+    label.setAttribute("y", (y + off.dy).toFixed(1));
+    label.setAttribute("text-anchor", off.anchor || "start");
+    label.setAttribute("dominant-baseline", "middle");
     label.textContent = city.short_name;
     const activate = () => selectCity(city.slug, { fromPicker: true });
     g.addEventListener("click", activate);
