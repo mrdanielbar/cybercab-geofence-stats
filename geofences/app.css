@@ -2644,16 +2644,17 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 }
 
 /* v1.016: 79/400 and 781 robotaxis share one vertical midline.
-   Label / unit / date sit on rows above and below. */
-.card-sec-fleet .panel-metrics {
+   Compact card only — these subgrid / display:contents rules must not
+   apply to /full, where they collapse the stats stack. */
+.stage:not(.full-stage) .card-sec-fleet .panel-metrics {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: auto auto auto;
   align-items: center;
 }
-.card-sec-fleet .metric-per100k,
-.card-sec-fleet .metric-taxi-row,
-.card-sec-fleet .metric-per100k > .label-with-info {
+.stage:not(.full-stage) .card-sec-fleet .metric-per100k,
+.stage:not(.full-stage) .card-sec-fleet .metric-taxi-row,
+.stage:not(.full-stage) .card-sec-fleet .metric-per100k > .label-with-info {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: subgrid;
@@ -2661,33 +2662,39 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
   align-items: center;
   min-width: 0;
 }
-.card-sec-fleet .per100k-head { grid-row: 1; align-self: start; }
-.card-sec-fleet .per100k-nums { grid-row: 2; align-self: center; }
-.card-sec-fleet .per100k-unit { grid-row: 3; align-self: start; }
-.stage:not(.full-stage) .card-sec-fleet .taxi-count,
-.card-sec-fleet .taxi-count {
+.stage:not(.full-stage) .card-sec-fleet .per100k-head { grid-row: 1; align-self: start; }
+.stage:not(.full-stage) .card-sec-fleet .per100k-nums { grid-row: 2; align-self: center; }
+.stage:not(.full-stage) .card-sec-fleet .per100k-unit { grid-row: 3; align-self: start; }
+.stage:not(.full-stage) .card-sec-fleet .taxi-count {
   display: contents;
 }
-.card-sec-fleet .taxi-num {
+.stage:not(.full-stage) .card-sec-fleet .taxi-num {
   grid-row: 2;
   align-self: center;
-  line-height: 1.15;
-}
-.stage:not(.full-stage) .card-sec-fleet .taxi-num {
   font-size: 1.08rem;
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
-.card-sec-fleet .metric-taxi-row .count-date {
-  grid-row: 3;
-  align-self: start;
-  font-size: 0.72rem;
-}
 .stage:not(.full-stage) .card-sec-fleet .metric-taxi-row .count-date {
   grid-row: 3;
   align-self: start;
   font-size: 0.62rem;
+}
+
+/* /full stats must size to their content, not the compact "fill the 448px
+   pane" flex (flex: 1 1 0 / min-height: 0), which piles every row. */
+.full-stage .panel-body,
+.full-card-view .panel-body {
+  flex: 0 0 auto;
+  min-height: auto;
+  justify-content: flex-start;
+}
+.full-stage .panel-body > .card-sec,
+.full-card-view .panel-body > .card-sec {
+  flex: 0 0 auto;
+  min-height: auto;
+  justify-content: flex-start;
 }
 
 
