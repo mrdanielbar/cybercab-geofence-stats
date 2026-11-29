@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.017.1";
+const APP_VERSION = "v1.018";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -1997,11 +1997,28 @@ function renderPlaceLabels(city, hostId) {
     if (seen.has(key)) return;
     seen.add(key);
     const [x, y] = lonLatToMerc(lon, lat);
-    let left = ((x - ext[0]) / (ext[2] - ext[0])) * 100;
-    let top = ((ext[3] - y) / (ext[3] - ext[1])) * 100;
-    /* Keep labels off the range-bar column, scale bar, and edges.
-       Fine overlap is resolved after layout with real pixel boxes. */
-    if (left < 3 || left > 86 || top < 5 || top > 90) return;
+    const box = view.fence_box;
+    const fext = view.fence_extent;
+    const W = Number(view.map_w || view.fig_w) || 1;
+    const H = Number(view.map_h || view.fig_h) || 1;
+    let left, top;
+    if (box && fext && box[2] > 0 && box[3] > 0) {
+      /* Project onto the fence rectangle in the composed card, not the
+         full canvas (which includes the range strip / coil). Drop labels
+         that fall off the basemap (e.g. Miami Doral in the left margin). */
+      const px = box[0] + ((x - fext[0]) / (fext[2] - fext[0])) * box[2];
+      const py = box[1] + ((fext[3] - y) / (fext[3] - fext[1])) * box[3];
+      const pad = 8;
+      if (px < box[0] + pad || px > box[0] + box[2] - pad ||
+          py < box[1] + pad || py > box[1] + box[3] - pad) return;
+      left = (px / W) * 100;
+      top = (py / H) * 100;
+    } else {
+      left = ((x - ext[0]) / (ext[2] - ext[0])) * 100;
+      top = ((ext[3] - y) / (ext[3] - ext[1])) * 100;
+      /* Keep labels off the range-bar column, scale bar, and edges. */
+      if (left < 3 || left > 86 || top < 5 || top > 90) return;
+    }
     labels.push({ name, left, top });
   };
   const PRIORITY = { "bay-area": ["San Francisco", "Oakland", "San Jose", "Palo Alto"] };

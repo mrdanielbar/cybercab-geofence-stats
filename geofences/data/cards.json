@@ -79,7 +79,8 @@
       "projected_90pct_date": "Jan 2029",
       "lon": -82.48111,
       "lat": 27.9884,
-      "in_picker": true
+      "in_picker": true,
+      "card_image_suffix": "-geofence-v4.23.png"
     },
     {
       "slug": "orlando",

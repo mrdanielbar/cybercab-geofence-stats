@@ -1931,12 +1931,19 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 @media (max-width: 800px) {
   .rank-table { font-size: 0.72rem; }
   .rank-table th, .rank-table td { padding: 5px 3px; }
-  .rank-table th.rank-name, .rank-table td.rank-name { width: 20%; padding-left: 0; }
-  .rank-table th:nth-child(2), .rank-table td:nth-child(2) { width: 15%; }
-  .rank-table th:nth-child(3), .rank-table td:nth-child(3) { width: 22%; }
-  .rank-table th:nth-child(4), .rank-table td:nth-child(4) { width: 15%; }
+  .rank-table th { vertical-align: bottom; }
+  .rank-table th.rank-name, .rank-table td.rank-name { width: 18%; padding-left: 0; }
+  .rank-table th:nth-child(2), .rank-table td:nth-child(2) { width: 14%; }
+  .rank-table th:nth-child(3), .rank-table td:nth-child(3) { width: 18%; }
+  .rank-table th:nth-child(4), .rank-table td:nth-child(4) { width: 22%; }
   .rank-table th:nth-child(5), .rank-table td:nth-child(5) { width: 28%; }
-  .rank-table th.num .rank-sort { font-size: 0.68rem; line-height: 1.2; }
+  .rank-table th.num .rank-sort {
+    font-size: 0.62rem;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+    hyphens: manual;
+    overflow: visible;
+  }
   .rank-unit { font-size: 0.78em; letter-spacing: -0.03em; }
 }
 .rank-sort[aria-sort="ascending"]::after { content: " ▲"; font-size: 0.7em; }

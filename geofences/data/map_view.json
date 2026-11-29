@@ -27,7 +27,19 @@
     "n_strokes": 13,
     "scale_mi": 2,
     "scale_vs_v415": 0.4978,
-    "source": "orlando-geofence-v4.15.png"
+    "source": "orlando-geofence-v4.15.png",
+    "fence_box": [
+      494,
+      91,
+      520,
+      463
+    ],
+    "fence_extent": [
+      -9054603.773451729,
+      3305551.2276670164,
+      -9039942.511014916,
+      3318586.5757226916
+    ]
   },
   "miami": {
     "extent": [
@@ -62,7 +74,19 @@
     "n_strokes": 14,
     "scale_mi": 2,
     "scale_vs_v415": 0.7149,
-    "source": "miami-geofence-v4.15.png"
+    "source": "miami-geofence-v4.15.png",
+    "fence_box": [
+      319,
+      70,
+      869,
+      484
+    ],
+    "fence_extent": [
+      -8947948.920189638,
+      2965496.6393840825,
+      -8924351.315037046,
+      2978634.450805387
+    ]
   },
   "dallas": {
     "extent": [
@@ -242,12 +266,24 @@
     "map_x": 0,
     "map_y": 0,
     "aspect": 1.4173,
-    "layout": "vertical",
-    "n_runs": 29.91,
-    "n_strokes": 30,
+    "layout": "horizontal",
+    "n_runs": 13.0,
+    "n_strokes": 13,
     "scale_mi": 2,
-    "scale_vs_v415": 1.0935,
-    "source": "tampa-geofence-v4.15.png"
+    "scale_vs_v415": 0.7432,
+    "source": "tampa-geofence-v4.15.png",
+    "fence_box": [
+      540,
+      91,
+      428,
+      463
+    ],
+    "fence_extent": [
+      -9187565.223453164,
+      3240347.8734899256,
+      -9175620.218197964,
+      3253267.557993381
+    ]
   },
   "san-antonio": {
     "extent": [
