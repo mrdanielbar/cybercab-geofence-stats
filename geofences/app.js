@@ -317,6 +317,17 @@ function renderPanel() {
     barFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
   }
 
+  const el50 = $("#stat-50-date");
+  if (el50) {
+    if (city.projected_50pct_date) {
+      el50.textContent = `50% saturation by ${city.projected_50pct_date} (est.)`;
+      el50.className = "headline-50";
+    } else {
+      el50.textContent = "50% saturation date n/a";
+      el50.className = "headline-50 na";
+    }
+  }
+
   const vmt = fmtSharePct(city.robotaxi_share_of_local_vmt);
   setStat("stat-vmt", vmt ?? "n/a", !vmt);
   const per = city.robotaxis_per_100k == null ? null : city.robotaxis_per_100k.toFixed(1);
@@ -327,8 +338,6 @@ function renderPanel() {
   } else {
     setStat("stat-growth", `${(grow * 100).toFixed(1)}%/week (est.)`, false, city.weekly_fleet_growth_note || "");
   }
-  setStat("stat-50", city.projected_50pct_date ?? "n/a", !city.projected_50pct_date);
-
   const expl = (state.data && state.data.douma_explainer) || "James Douma's Chicago model: 1 robotaxi per ~250 people = saturation/equilibrium";
   const sub = $("#douma-explainer");
   if (sub) sub.textContent = expl;

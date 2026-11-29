@@ -274,7 +274,7 @@ footer.fine {
   font-weight: 700;
   letter-spacing: -0.045em;
   line-height: 1;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
 }
 .headline-num.na, .headline-num.pending {
   font-size: 2.2rem;
@@ -308,4 +308,17 @@ footer.fine {
   line-height: 1.35;
   margin: 8px 0 12px;
   max-width: 36ch;
+}
+
+.headline-50 {
+  font-size: 1.2rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  margin: 0 0 10px;
+  color: var(--ink);
+}
+.headline-50.na, .headline-50.pending {
+  color: var(--dim);
+  font-weight: 500;
 }

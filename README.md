@@ -35,7 +35,7 @@ The map uses the current Austin geofence, dated **9 Nov 2026** (443 sq mi, 9.01 
 
 Open the **[geofence explorer](geofences/)** (also served on GitHub Pages at `/geofences/`). Paste a US address to test whether it sits inside a current geofence, use the optional browser location button, or pick a city from the US mini-map and chips. The 18 Oct Austin outline is not in the picker.
 
-The panel headline is **Robotaxi saturation percentage** (current robotaxis ÷ residents/250), with a progress bar and a 50% tick, then Geofence VMT as a percentage of local traffic. Robotaxis per 100k, the projected 50% date, and weekly fleet growth sit below. Austin weekly growth is **3.7%/week (est.)**, from the 31 Oct–28 Nov Tracker counts (674→778); other cities are pending. Address lookups use the public Nominatim API and are not stored. Geocoding © OpenStreetMap. The [S-curve model](scurve/) has the base-case chart and table.
+The panel headline is **Robotaxi saturation percentage** (current robotaxis ÷ residents/250). Directly under it is the base-case projection, labeled **50% saturation by Jul 2027 (est.)** in Austin and the matching month for every other city with a Tracker count (Bay Area n/a). A progress bar with a 50% tick follows, then Geofence VMT as a percentage of local traffic. Robotaxis per 100k and weekly fleet growth sit below. Austin weekly growth is **3.7%/week (est.)**, from the 31 Oct–28 Nov Tracker counts (674→778); other cities are pending. Address lookups use the public Nominatim API and are not stored. Geocoding © OpenStreetMap. The [S-curve model](scurve/) has the base-case chart and table.
 
 ## Austin card metrics
 
