@@ -2081,17 +2081,18 @@ function congestionFor(slug) {
 
 function fmtCongestionCell(rec) {
   if (!rec || rec.rank_of_101 == null || rec.delay_hours_per_auto_commuter == null) {
-    return { text: "n/a", sort: null, title: "No TTI urban-area match." };
+    return { rankText: "n/a", delayText: "n/a", sort: null, delay: null, title: "No TTI urban-area match." };
   }
-  const text = `#${rec.rank_of_101} of 101 · ${rec.delay_hours_per_auto_commuter} hours/auto commuter`;
+  const rankText = `#${rec.rank_of_101}/101`;
+  const delayText = String(rec.delay_hours_per_auto_commuter);
   let title = rec.urban_area ? `TTI urban area: ${rec.urban_area}` : "";
   if (rec.also && rec.also.length) {
     const bits = rec.also.map((a) =>
-      `${a.urban_area}: #${a.rank_of_101} of 101 · ${a.delay_hours_per_auto_commuter} hours/auto commuter`
+      `${a.urban_area}: #${a.rank_of_101}/101 · ${a.delay_hours_per_auto_commuter} hrs/commuter/yr`
     );
     title = (title ? `${title}. ` : "") + `Also ${bits.join("; ")}.`;
   }
-  return { text, sort: rec.rank_of_101, title };
+  return { rankText, delayText, sort: rec.rank_of_101, delay: rec.delay_hours_per_auto_commuter, title };
 }
 
 function rankTableCities() {
@@ -2113,7 +2114,9 @@ function rankTableRows() {
       popRank,
       density: (density == null || Number.isNaN(Number(density))) ? null : Number(density),
       congestion: cong.sort,
-      congestionText: cong.text,
+      congestionText: cong.rankText,
+      delay: cong.delay,
+      delayText: cong.delayText,
       congestionTitle: cong.title,
     };
   });
@@ -2159,20 +2162,27 @@ function renderRankTable() {
       densTd.textContent = "n/a";
       densTd.className = "na";
     } else {
-      densTd.textContent = `${Math.round(row.density).toLocaleString("en-US")} people/sq mi`;
+      densTd.textContent = Math.round(row.density).toLocaleString("en-US");
     }
+    nameTd.classList.add("rank-name");
+    popTd.classList.add("num");
+    densTd.classList.add("num");
     const congTd = document.createElement("td");
-    congTd.className = "rank-cong" + (row.congestion == null ? " na" : "");
+    congTd.className = "num" + (row.congestion == null ? " na" : "");
     congTd.textContent = row.congestionText;
     if (row.congestionTitle) congTd.title = row.congestionTitle;
-    tr.append(nameTd, popTd, densTd, congTd);
+    const delayTd = document.createElement("td");
+    delayTd.className = "num" + (row.delay == null ? " na" : "");
+    delayTd.textContent = row.delayText;
+    if (row.congestionTitle) delayTd.title = row.congestionTitle;
+    tr.append(nameTd, popTd, densTd, congTd, delayTd);
     body.appendChild(tr);
   }
   const sources = document.getElementById("full-rank-sources");
   if (sources) {
     const pack = state.congestion || {};
     const congNote = pack.source
-      ? `Congestion: ${pack.source} (${pack.data_year} data) — ${pack.metric}, rank among ${pack.rank_universe}. Dallas and Fort Worth share the Dallas-Fort Worth-Arlington urban area. Bay Area uses San Francisco-Oakland; San Jose is #5 of 101 · 94 hours/auto commuter.`
+      ? `Congestion: ${pack.source} (${pack.data_year} data) — ${pack.metric} (annual, not monthly), rank among ${pack.rank_universe}. Dallas and Fort Worth share the Dallas-Fort Worth-Arlington urban area. Bay Area uses San Francisco-Oakland; San Jose is #5/101 · 94 hrs/commuter/yr.`
       : "Congestion: n/a — no cited TTI or INRIX figure loaded.";
     sources.textContent = `Density: people per square mile over the densest 90% of the geofence, 2020 Census block groups (1 April 2020). ${congNote}`;
   }

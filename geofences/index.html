@@ -352,28 +352,6 @@
                 <div class="fact-row"><span class="fact-label">Road miles</span> <span id="full-stat-roads">—</span></div>
               </div>
             </details>
-            <details class="full-section" id="full-sec-ranking">
-              <summary>City ranking</summary>
-              <div class="section-body">
-                <p id="full-rank-lead"></p>
-                <div class="rank-table-wrap">
-                  <table class="rank-table" id="full-rank-table">
-                    <thead>
-                      <tr>
-                        <th><button type="button" class="rank-sort" data-sort="name">City</button></th>
-                        <th><button type="button" class="rank-sort" data-sort="popRank">U.S. pop. rank</button></th>
-                        <th><button type="button" class="rank-sort" data-sort="density">Density (people/sq mi)</button></th>
-                        <th><button type="button" class="rank-sort" data-sort="congestion">Congestion rank</button></th>
-                      </tr>
-                    </thead>
-                    <tbody id="full-rank-table-body"></tbody>
-                  </table>
-                </div>
-                <p class="vmt-method" id="full-rank-sources"></p>
-                <p class="rank-places-label" id="full-rank-places-label">Places in this geofence (U.S. city population rank)</p>
-                <ul class="city-rank-list" id="full-city-ranks"></ul>
-              </div>
-            </details>
             <details class="full-section" id="full-sec-douma">
               <summary>Douma goal math</summary>
               <div class="section-body">
@@ -439,6 +417,29 @@
 
         </aside>
       </div>
+      <details class="full-section full-sec-wide" id="full-sec-ranking">
+              <summary>City ranking</summary>
+              <div class="section-body">
+                <p id="full-rank-lead"></p>
+                <div class="rank-table-wrap">
+                  <table class="rank-table" id="full-rank-table">
+                    <thead>
+                      <tr>
+                        <th class="rank-name"><button type="button" class="rank-sort" data-sort="name">City</button></th>
+                        <th class="num"><button type="button" class="rank-sort" data-sort="popRank">U.S. pop. rank</button></th>
+                        <th class="num"><button type="button" class="rank-sort" data-sort="density">Density <span class="rank-unit">(people/sq&nbsp;mi)</span></button></th>
+                        <th class="num"><button type="button" class="rank-sort" data-sort="congestion">Cong.</button></th>
+                        <th class="num"><button type="button" class="rank-sort" data-sort="delay">Delay <span class="rank-unit">(hrs/<wbr>commuter/<wbr>yr)</span></button></th>
+                      </tr>
+                    </thead>
+                    <tbody id="full-rank-table-body"></tbody>
+                  </table>
+                </div>
+                <p class="vmt-method" id="full-rank-sources"></p>
+                <p class="rank-places-label" id="full-rank-places-label">Places in this geofence (U.S. city population rank)</p>
+                <ul class="city-rank-list" id="full-city-ranks"></ul>
+              </div>
+            </details>
     </section>
 
         <section id="map-expand-view" class="map-expand-view" hidden>

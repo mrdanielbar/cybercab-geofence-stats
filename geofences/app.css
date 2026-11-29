@@ -1567,15 +1567,35 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
 .fact-row:last-child { border-bottom: 0; }
 .fact-label { color: var(--muted); }
 #full-rank-lead { font-weight: 650; margin: 10px 0 8px; }
-.rank-table-wrap { overflow-x: auto; margin: 8px 0 10px; -webkit-overflow-scrolling: touch; }
-.rank-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-.rank-table th, .rank-table td { text-align: left; padding: 6px 10px 6px 0; vertical-align: top; }
-.rank-table td.rank-cong { white-space: normal; min-width: 11rem; }
+.full-card-view .full-sec-wide { margin: 14px 0 8px; width: 100%; box-sizing: border-box; }
+.rank-table-wrap { overflow-x: auto; max-width: 100%; margin: 8px 0 10px; }
+.rank-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.rank-table th, .rank-table td { text-align: left; padding: 6px 8px; vertical-align: middle; }
 .rank-table th { color: var(--muted); font-weight: 650; }
+.rank-table th.rank-name, .rank-table td.rank-name { text-align: left; padding-left: 0; width: 22%; }
+.rank-table th.num, .rank-table td.num { text-align: center; }
+.rank-table th.num .rank-sort { text-align: center; width: 100%; white-space: normal; line-height: 1.25; }
+.rank-unit { display: block; font-weight: 550; font-size: 0.85em; }
+.rank-table th:nth-child(4), .rank-table td:nth-child(4) { width: 14%; }
+.rank-table th:nth-child(5), .rank-table td:nth-child(5) { width: 22%; }
+/* (i) icons, if present, sit beside the label and are not part of the centered text. */
+.rank-table th .sat-info-btn { display: inline-flex; margin-inline-start: 4px; vertical-align: middle; }
 .rank-sort {
   background: none; border: 0; padding: 0; margin: 0;
   color: inherit; font: inherit; font-weight: 650;
   cursor: pointer; text-align: left;
+  white-space: normal; line-height: 1.25;
+}
+@media (max-width: 800px) {
+  .rank-table { font-size: 0.72rem; }
+  .rank-table th, .rank-table td { padding: 5px 3px; }
+  .rank-table th.rank-name, .rank-table td.rank-name { width: 20%; padding-left: 0; }
+  .rank-table th:nth-child(2), .rank-table td:nth-child(2) { width: 15%; }
+  .rank-table th:nth-child(3), .rank-table td:nth-child(3) { width: 22%; }
+  .rank-table th:nth-child(4), .rank-table td:nth-child(4) { width: 15%; }
+  .rank-table th:nth-child(5), .rank-table td:nth-child(5) { width: 28%; }
+  .rank-table th.num .rank-sort { font-size: 0.68rem; line-height: 1.2; }
+  .rank-unit { font-size: 0.78em; letter-spacing: -0.03em; }
 }
 .rank-sort[aria-sort="ascending"]::after { content: " ▲"; font-size: 0.7em; }
 .rank-sort[aria-sort="descending"]::after { content: " ▼"; font-size: 0.7em; }
