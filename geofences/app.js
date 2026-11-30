@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.4c";
+const APP_VERSION = "v1.023.4b";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
 const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
@@ -809,7 +809,7 @@ function buildMiniMap(host, opts) {
   if (!state.usOutline) return;
 
   const pad = 8;
-  const W = expanded ? 960 : 640, H = expanded ? 620 : 400;
+  const W = expanded ? 960 : 640, H = expanded ? 744 : 480;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const bump = (x, y) => {
     if (x < minX) minX = x; if (y < minY) minY = y;
@@ -1420,9 +1420,14 @@ function buildMiniMap(host, opts) {
     }
   }
   const vbPad = 16;
+  const US_MAP_HEIGHT_SCALE = 1.2;
   const applyViewBox = () => {
     if (svg.dataset.vbLocked) return;
-    svg.setAttribute("viewBox", `${vx0 - vbPad} ${vy0 - vbPad} ${vx1 - vx0 + vbPad * 2} ${vy1 - vy0 + vbPad * 2}`);
+    const baseW = vx1 - vx0 + vbPad * 2;
+    const baseH = vy1 - vy0 + vbPad * 2;
+    const targetH = baseH * US_MAP_HEIGHT_SCALE;
+    const extraY = (targetH - baseH) / 2;
+    svg.setAttribute("viewBox", `${vx0 - vbPad} ${vy0 - vbPad - extraY} ${baseW} ${targetH}`);
   };
   applyViewBox();
   svg.dataset.vbLocked = "1";
@@ -2648,7 +2653,8 @@ function buildMiniMap(host, opts) {
   };
   const isCurrentDriveDest = (pin) => {
     if (!state.usMapHoverSlug || !pin) return false;
-    if (driveOriginSlugsForPin(pin).some((s) => (state.usMapHoverSlugs || []).indexOf(s) >= 0)) return false;
+    /* A pin that is itself an origin is never "just a dest" of the current hover. */
+    if (driveOriginSlugsForPin(pin).length) return false;
     return !!destItemForPin(pin);
   };
   const revealHiddenPill = (pin) => {
@@ -2677,15 +2683,12 @@ function buildMiniMap(host, opts) {
   const _showHoverDrive = showHover;
   showHover = (pin) => {
     if (state._driveHideTimer) { clearTimeout(state._driveHideTimer); state._driveHideTimer = null; }
-    if (isCurrentDriveDest(pin)) {
-      revealHiddenPill(pin);
-      return;
-    }
-    clearRevealedPill();
-    _showHoverDrive(pin);
     const slugs = driveOriginSlugsForPin(pin);
     const key = slugs.join(",");
+    /* A new origin always resets to that origin's dests (Tampa, then Orlando). */
     if (key) {
+      clearRevealedPill();
+      _showHoverDrive(pin);
       if (state.usMapHoverSlug !== key) {
         state.usMapHoverSlug = key;
         state.usMapHoverSlugs = slugs;
@@ -2694,15 +2697,21 @@ function buildMiniMap(host, opts) {
         relayoutFocusLabel(pin);
         raiseFocusPins(pin);
       }
-    } else {
-      if (state.usMapHoverSlug) {
-        state.usMapHoverSlug = null;
-        state.usMapHoverSlugs = null;
-        drawDriveLayer();
-      }
-      relayoutFocusLabel(pin);
-      raiseFocusPins(pin);
+      return;
     }
+    if (isCurrentDriveDest(pin)) {
+      revealHiddenPill(pin);
+      return;
+    }
+    clearRevealedPill();
+    _showHoverDrive(pin);
+    if (state.usMapHoverSlug) {
+      state.usMapHoverSlug = null;
+      state.usMapHoverSlugs = null;
+      drawDriveLayer();
+    }
+    relayoutFocusLabel(pin);
+    raiseFocusPins(pin);
   };
   const _hideHoverDrive = hideHover;
   hideHover = (pin, force) => {
