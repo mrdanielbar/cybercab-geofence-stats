@@ -3206,3 +3206,8 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
   #overview-info-pop .overview-swatch { width: 8px; height: 8px; }
   #overview-info-pop .overview-sources { margin: 2px 0 0; font-size: 0.55rem; }
 }
+
+.us-map-hover.us-map-hover-dock {
+  max-width: none;
+  box-sizing: border-box;
+}

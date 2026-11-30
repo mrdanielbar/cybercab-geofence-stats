@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.022.1";
+const APP_VERSION = "v1.022.2";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -907,6 +907,35 @@ function buildMiniMap(host, opts) {
     });
   }
 
+  const stashByOpens = new Map();
+  const stashOpened = (slug, pt) => {
+    if (!slug || !pt) return;
+    if (!stashByOpens.has(slug)) stashByOpens.set(slug, []);
+    const [sx, sy] = (pt.lon != null && pt.lat != null) ? project(pt.lon, pt.lat) : [0, 0];
+    const city = {
+      slug: "census-" + pt.id,
+      short_name: pt.name,
+      name: pt.name,
+      state: pt.state,
+      city_rank: pt.city_rank,
+      metro_rank: pt.metro_rank,
+      city_pop: pt.city_pop,
+      metro_pop: pt.metro_pop,
+      metro_name: pt.metro_name,
+      censusOnly: true,
+      secondaryOnly: true,
+      pct_of_goal: null,
+    };
+    const member = {
+      city, slug: city.slug, x: sx, y: sy, sel: false,
+      secondary: true, hasCard: false, opens: slug,
+      band: pt.band === "top50" ? "top50" : "next50",
+    };
+    member.stageRow = lookupStage(member);
+    member.stage = member.stageRow.stage || "nothing_yet";
+    stashByOpens.get(slug).push(member);
+  };
+
   const taken = new Set(pins.map((p) => p.slug));
   const takenName = new Set(pins.map((p) => (p.city.short_name || p.city.name || "").toLowerCase()));
   for (const pt of censusPts) {
@@ -914,8 +943,20 @@ function buildMiniMap(host, opts) {
     if (usMapRegion(pt.lon, pt.lat) !== "conus") continue;
     const opens = pt.opens || null;
     const key = (pt.name || "").toLowerCase();
-    if (MERGED_MAP_NAMES.has(key)) continue;
-    if (opens && taken.has(opens) && key && takenName.has(key)) continue;
+    if (MERGED_MAP_NAMES.has(key)) {
+      stashOpened(pt.merged_into || "bay-area", pt);
+      continue;
+    }
+    if (pt.merged_into && taken.has(pt.merged_into)) {
+      stashOpened(pt.merged_into, pt);
+      continue;
+    }
+    /* Census cities that open an already-plotted geofence (Oakland and
+       San Jose both open Bay Area) must not get a second overlapping pin. */
+    if (opens && taken.has(opens)) {
+      stashOpened(opens, pt);
+      continue;
+    }
     if (!opens && key && takenName.has(key)) continue;
     const [x, y] = project(pt.lon, pt.lat);
     const service = false;
@@ -969,6 +1010,30 @@ function buildMiniMap(host, opts) {
   const atomicPins = pins.slice();
   const zoomK0 = (state.usMapZoom && state.usMapZoom.k) || 1;
   pins = clusterDisplayPins(atomicPins, zoomK0);
+  const nameKey = (p) => ((p.city && (p.city.short_name || p.city.name)) || p.slug || "").toLowerCase();
+  for (const pin of pins) {
+    const keys = new Set([pin.slug, pin.opens, pin.primarySlug].filter(Boolean));
+    if (pin.members) {
+      for (const m of pin.members) {
+        if (m.slug) keys.add(m.slug);
+        if (m.opens) keys.add(m.opens);
+      }
+    }
+    const extra = [];
+    for (const k of keys) {
+      for (const m of (stashByOpens.get(k) || [])) extra.push(m);
+    }
+    if (!extra.length) continue;
+    const have = new Set((pin.members || []).map(nameKey));
+    have.add(nameKey(pin));
+    const add = extra.filter((m) => !have.has(nameKey(m)));
+    if (!add.length) continue;
+    pin.members = (pin.members && pin.members.length ? pin.members : []).concat(add);
+    if (!pin.metroMerged) {
+      pin.metroMerged = true;
+      pin.shape = "square";
+    }
+  }
 
   // Every city uses the same boxed label: name, rank, and sat share a center
   // x (text-anchor middle). Selected / hover is emphasis only (weight +
@@ -1560,7 +1625,16 @@ function buildMiniMap(host, opts) {
   hover.hidden = true;
   host.appendChild(hover);
   const placeHover = (pin) => {
-    if (!pin) { hover.hidden = true; hover.innerHTML = ""; return; }
+    if (!pin) {
+      hover.hidden = true;
+      hover.innerHTML = "";
+      hover.classList.remove("us-map-hover-dock");
+      if (host._hoverOverflow != null) {
+        host.style.overflow = host._hoverOverflow;
+        delete host._hoverOverflow;
+      }
+      return;
+    }
     const name = pin.city.short_name || pin.city.name || "";
     const rank = pinRankText(pin.city);
     const evStage = pin.stage || (pin.stageRow && pin.stageRow.stage) || "nothing_yet";
@@ -1618,38 +1692,156 @@ function buildMiniMap(host, opts) {
       hover.appendChild(ml);
     }
     hover.hidden = false;
-
+    hover.classList.remove("us-map-hover-dock");
+    hover.style.right = "auto";
+    hover.style.bottom = "auto";
+    hover.style.width = "";
     const hr = host.getBoundingClientRect();
-    const pinEl = pin.group || svg;
-    const pr = pinEl.getBoundingClientRect();
-    const left = pr.left - hr.left + pr.width / 2;
-    const top = pr.top - hr.top - 8;
-    hover.style.left = left + "px";
-    hover.style.top = top + "px";
-    hover.style.transform = "translate(-50%, -100%)";
-    const br = hover.getBoundingClientRect();
-    if (br.left < hr.left + 6) hover.style.transform = "translate(0, -100%)";
-    if (br.right > hr.right - 6) hover.style.transform = "translate(-100%, -100%)";
-    if (br.top < hr.top + 6) hover.style.transform = "translate(-50%, 10px)";
-    const overlapsHours = () => {
-      const hb = hover.getBoundingClientRect();
-      const els = host.querySelectorAll(".us-drive-hours, .us-drive-hours-bg, .us-drive-hours-stack-bg");
-      for (const el of els) {
-        const r = el.getBoundingClientRect();
-        if (hb.left < r.right && hb.right > r.left && hb.top < r.bottom && hb.bottom > r.top) return true;
+    const boxOverlap = (a, b, pad) => {
+      pad = pad || 0;
+      return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+    };
+    const inflate = (r, pad) => ({ left: r.left - pad, right: r.right + pad, top: r.top - pad, bottom: r.bottom + pad });
+    const obstacles = [];
+    const addEl = (el, pad) => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) return;
+      obstacles.push(inflate(r, pad || 0));
+    };
+    addEl(pin.group, 8);
+    addEl(pin.labelGroup, 6);
+    host.querySelectorAll(".pin.in-range, .pin-range-ring").forEach((el) => addEl(el, 6));
+    host.querySelectorAll(".us-drive-hours, .us-drive-hours-bg, .us-drive-hours-leader, .us-drive-hours-stack-bg").forEach((el) => addEl(el, 4));
+    const routes = [...host.querySelectorAll(".us-drive-route")];
+    const pathHits = (pathEl, rect) => {
+      if (!pathEl.getTotalLength || !svg.createSVGPoint) return false;
+      const len = pathEl.getTotalLength();
+      if (!len) return false;
+      const ctm = pathEl.getScreenCTM && pathEl.getScreenCTM();
+      if (!ctm) return false;
+      const step = Math.max(6, len / 50);
+      const pt = svg.createSVGPoint();
+      for (let d = 0; d <= len; d += step) {
+        const p = pathEl.getPointAtLength(d);
+        pt.x = p.x; pt.y = p.y;
+        const sp = pt.matrixTransform(ctm);
+        if (sp.x >= rect.left && sp.x <= rect.right && sp.y >= rect.top && sp.y <= rect.bottom) return true;
       }
       return false;
     };
-    if (host.querySelector(".us-drive-hours")) {
-      hover.style.transform = "translate(-100%, -50%)";
-      let br2 = hover.getBoundingClientRect();
-      if (br2.left < hr.left + 6) hover.style.transform = "translate(0, -50%)";
-      br2 = hover.getBoundingClientRect();
-      if (overlapsHours()) hover.style.transform = "translate(-50%, 14px)";
-      br2 = hover.getBoundingClientRect();
-      if (br2.bottom > hr.bottom - 4) hover.style.transform = "translate(-100%, -50%)";
+    const cardHits = () => {
+      const hb = hover.getBoundingClientRect();
+      if (hb.left < hr.left + 4 || hb.top < hr.top + 4 || hb.right > hr.right - 4 || hb.bottom > hr.bottom - 4) return true;
+      if (obstacles.some((o) => boxOverlap(hb, o, 2))) return true;
+      for (const path of routes) {
+        if (pathHits(path, inflate(hb, 2))) return true;
+      }
+      return false;
+    };
+    const pinEl = pin.group || svg;
+    const pr = pinEl.getBoundingClientRect();
+    const pinCx = pr.left - hr.left + pr.width / 2;
+    const pinCy = pr.top - hr.top + pr.height / 2;
+    const dests = [...host.querySelectorAll(".pin.in-range")];
+    let sx = 0, sy = 0, nC = 0;
+    dests.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      sx += r.left + r.width / 2; sy += r.top + r.height / 2; nC += 1;
+    });
+    host.querySelectorAll(".us-drive-hours").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      sx += r.left + r.width / 2; sy += r.top + r.height / 2; nC += 1;
+    });
+    if (nC) { sx /= nC; sy /= nC; }
+    const destEast = nC ? sx >= (pr.left + pr.width / 2) : true;
+    const destSouth = nC ? sy >= (pr.top + pr.height / 2) : false;
+    const narrow = (hr.width <= 430) || (window.innerWidth <= 430);
+    const apply = (left, top, transform) => {
+      hover.style.left = left + "px";
+      hover.style.top = top + "px";
+      hover.style.right = "auto";
+      hover.style.bottom = "auto";
+      hover.style.transform = transform || "none";
+    };
+    if (narrow) {
+      hover.classList.add("us-map-hover-dock");
+      hover.style.transform = "none";
+      hover.style.width = "auto";
+      hover.style.marginTop = "";
+      const half = Math.round(hr.width * 0.45) + "px";
+      const docks = [
+        { left: "8px", right: "8px", bottom: "8px", top: "auto" },
+        { left: "8px", right: half, bottom: "8px", top: "auto" },
+        { left: half, right: "8px", bottom: "8px", top: "auto" },
+        { left: "8px", right: "8px", bottom: "auto", top: "8px" },
+        { left: "8px", right: half, bottom: "auto", top: "8px" },
+        { left: half, right: "8px", bottom: "auto", top: "8px" },
+      ];
+      const applyDock = (d) => {
+        hover.style.left = d.left;
+        hover.style.right = d.right;
+        hover.style.top = d.top;
+        hover.style.bottom = d.bottom;
+        hover.style.marginTop = "";
+      };
+      let placed = false;
+      for (const d of docks) {
+        applyDock(d);
+        if (!cardHits()) { placed = true; break; }
+      }
+      if (!placed) {
+        /* Sit just under the map so Texas/Florida features stay visible. */
+        if (host._hoverOverflow == null) host._hoverOverflow = host.style.overflow || "";
+        host.style.overflow = "visible";
+        hover.style.left = "8px";
+        hover.style.right = "8px";
+        hover.style.top = "100%";
+        hover.style.bottom = "auto";
+        hover.style.marginTop = "8px";
+      }
+    } else {
+      const gap = 12;
+      const around = [];
+      const pushSide = (dx, dy, tf) => around.push({ left: pinCx + dx, top: pinCy + dy, tf: tf });
+      if (destEast && destSouth) {
+        pushSide(-gap, -gap, "translate(-100%, -100%)");
+        pushSide(-gap, 0, "translate(-100%, -50%)");
+        pushSide(0, -gap, "translate(-50%, -100%)");
+      } else if (destEast && !destSouth) {
+        pushSide(-gap, gap, "translate(-100%, 0)");
+        pushSide(-gap, 0, "translate(-100%, -50%)");
+        pushSide(0, gap, "translate(-50%, 0)");
+      } else if (!destEast && destSouth) {
+        pushSide(gap, -gap, "translate(0, -100%)");
+        pushSide(gap, 0, "translate(0, -50%)");
+        pushSide(0, -gap, "translate(-50%, -100%)");
+      } else {
+        pushSide(gap, gap, "translate(0, 0)");
+        pushSide(gap, 0, "translate(0, -50%)");
+        pushSide(0, gap, "translate(-50%, 0)");
+      }
+      pushSide(-gap, -gap, "translate(-100%, -100%)");
+      pushSide(gap, -gap, "translate(0, -100%)");
+      pushSide(-gap, gap, "translate(-100%, 0)");
+      pushSide(gap, gap, "translate(0, 0)");
+      pushSide(-gap, 0, "translate(-100%, -50%)");
+      pushSide(gap, 0, "translate(0, -50%)");
+      const corners = [
+        { left: 10, top: 10, tf: "none" },
+        { left: hr.width - 10, top: 10, tf: "translate(-100%, 0)" },
+        { left: 10, top: hr.height - 10, tf: "translate(0, -100%)" },
+        { left: hr.width - 10, top: hr.height - 10, tf: "translate(-100%, -100%)" },
+      ];
+      let placed = false;
+      for (const c of around.concat(corners)) {
+        apply(c.left, c.top, c.tf);
+        if (!cardHits()) { placed = true; break; }
+      }
+      if (!placed) apply(10, 10, "none");
     }
   };
+
   let hoverTimer = null;
   let hoverArmPin = null;
   const _showHover = showHover;
@@ -1657,6 +1849,7 @@ function buildMiniMap(host, opts) {
     _showHover(pin);
     hoverArmPin = pin;
     if (hoverTimer) clearTimeout(hoverTimer);
+    placeHover(null);
     hoverTimer = setTimeout(() => {
       hoverTimer = null;
       if (hoverArmPin === pin) placeHover(pin);
@@ -1672,9 +1865,9 @@ function buildMiniMap(host, opts) {
   };
   const _pinHoverLabel = pinHoverLabel;
   pinHoverLabel = (pin) => {
+    _pinHoverLabel(pin);
     if (hoverTimer) clearTimeout(hoverTimer);
     hoverTimer = null;
-    _pinHoverLabel(pin);
     placeHover(pin);
   };
 
@@ -1719,7 +1912,7 @@ function buildMiniMap(host, opts) {
         if (rt.name && skip.has(String(rt.name).toLowerCase())) return true;
         return false;
       };
-      const labelRoutes = [];
+      const labelByDest = new Map();
       const bestGeom = new Map();
       for (const slug of used) {
         const rec = pack.origins[slug];
@@ -1729,10 +1922,13 @@ function buildMiniMap(host, opts) {
           highlight.add(rt.id);
           if (rt.slug) highlight.add(rt.slug);
           if (rt.name) highlight.add(String(rt.name).toLowerCase());
-          labelRoutes.push(rt);
-          if (!rt.geometry) continue;
           const hrNum = rt.hr != null ? Number(rt.hr) : (rt.sec / 3600);
           const destKey = rt.slug || rt.id || String(rt.name || "");
+          const prevL = labelByDest.get(destKey);
+          if (!prevL || (Number.isFinite(hrNum) && (!Number.isFinite(prevL.hr) || hrNum < prevL.hr))) {
+            labelByDest.set(destKey, { hr: hrNum, rt });
+          }
+          if (!rt.geometry) continue;
           const prev = bestGeom.get(destKey);
           if (prev && Number.isFinite(prev.hr) && Number.isFinite(hrNum) && prev.hr <= hrNum) continue;
           const coords = decodePolyline(rt.geometry);
@@ -1767,6 +1963,7 @@ function buildMiniMap(host, opts) {
         layer.appendChild(path);
       }
 
+      const labelRoutes = [...labelByDest.values()].map((v) => v.rt);
       const placedHours = [];
       const MAX_PILL_DIST = 40;
       const CLUSTER_DIST = 28;
