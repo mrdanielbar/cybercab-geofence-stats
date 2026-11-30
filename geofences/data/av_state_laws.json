@@ -28,33 +28,21 @@
   ],
   "na": [
     "AK",
-    "AR",
     "CO",
     "CT",
-    "DC",
     "DE",
-    "HI",
     "ID",
     "IL",
     "IN",
-    "KS",
-    "MA",
-    "MD",
-    "ME",
     "MI",
     "MN",
     "MO",
     "MT",
     "NJ",
     "NM",
-    "NY",
-    "OH",
     "OR",
     "RI",
     "SC",
-    "VA",
-    "VT",
-    "WA",
     "WI",
     "WY"
   ],
@@ -80,7 +68,7 @@
       "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
     },
     "AR": {
-      "status": "na",
+      "status": "restrict",
       "operation": "deployment",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
@@ -113,7 +101,7 @@
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
     },
     "DC": {
-      "status": "na",
+      "status": "restrict",
       "operation": "testing only",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
@@ -134,7 +122,7 @@
       "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
     },
     "HI": {
-      "status": "na",
+      "status": "restrict",
       "operation": "testing only; Level 4 and Level 5 vehicles",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
@@ -166,7 +154,7 @@
       "driver": "vehicle with ADS does not require licensed driver in vehicle"
     },
     "KS": {
-      "status": "na",
+      "status": "restrict",
       "operation": "deployment",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
@@ -187,21 +175,21 @@
       "driver": "Level 4 and Level 5 commercial motor vehicles do not require operator to be present in vehicle"
     },
     "ME": {
-      "status": "na",
+      "status": "restrict",
       "operation": "testing only",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
       "driver": "vehicle with ADS does not require licensed driver in vehicle"
     },
     "MD": {
-      "status": "na",
+      "status": "restrict",
       "operation": "testing",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
       "driver": "none; vehicle with ADS requires licensed driver in vehicle"
     },
     "MA": {
-      "status": "na",
+      "status": "restrict",
       "operation": "testing only",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
@@ -275,7 +263,7 @@
       "driver": "Level 4 and Level 5 vehicles do not require licensed driver in vehicle; IIHS footnote hedges this as appearing to authorize"
     },
     "NY": {
-      "status": "na",
+      "status": "restrict",
       "operation": "testing only",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
@@ -296,7 +284,7 @@
       "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
     },
     "OH": {
-      "status": "na",
+      "status": "restrict",
       "operation": "testing only",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
@@ -363,21 +351,21 @@
       "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
     },
     "VT": {
-      "status": "na",
+      "status": "restrict",
       "operation": "testing only",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
       "driver": "none; vehicle with ADS requires licensed driver in vehicle"
     },
     "VA": {
-      "status": "na",
+      "status": "restrict",
       "operation": "deployment; autonomous truck-mounted attenuators pilot program only",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
       "driver": "ATMAs do not require licensed driver in vehicle unless outside active work zone"
     },
     "WA": {
-      "status": "na",
+      "status": "restrict",
       "operation": "testing only; Level 4 and Level 5 vehicles",
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
@@ -402,5 +390,20 @@
       "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
       "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
     }
-  }
+  },
+  "restrict": [
+    "AR",
+    "KS",
+    "VA",
+    "MD",
+    "MA",
+    "ME",
+    "NY",
+    "OH",
+    "VT",
+    "DC",
+    "HI",
+    "WA"
+  ],
+  "restrict_rule": "IIHS has no field named unfriendly. Restrict (unfriendly) is defined only from IIHS table categories: type of operation is testing-only (no general deployment), or deployment requires a licensed driver or operator in the vehicle including for an initial period, or deployment is limited to a narrow non-general pilot (Virginia's autonomous truck-mounted attenuator program only). No law, a driver rule the table marks 'not addressed', or hedged wording (for example 'appears') stay n/a. Allow is unchanged: deployment plus an explicit statement that Level 4 and Level 5 vehicles or an ADS vehicle do not require a licensed driver or operator in the vehicle, with no hedge."
 }

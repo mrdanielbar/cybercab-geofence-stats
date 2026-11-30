@@ -31,7 +31,7 @@ html[data-theme="dark"] {
   --chart-fifty: #c5cad1;
   --chart-halo: #0c0e11;
   --map-land: #232830;
-  --map-stroke: #3a414b;
+  --map-stroke: #c5cdd6;
   --map-label: #f3f4f6;
   --map-sat: #b4b9c0;
   --map-sat-sel: #e6e8eb;
@@ -61,7 +61,7 @@ html[data-theme="light"] {
   --chart-fifty: #4a525c;
   --chart-halo: #ffffff;
   --map-land: #dfe3e8;
-  --map-stroke: #b7bdc6;
+  --map-stroke: #2a3038;
   --map-label: #14161a;
   --map-sat: #5c6570;
   --map-sat-sel: #3a414b;
@@ -279,25 +279,41 @@ button:disabled { opacity: 0.55; cursor: default; }
 .minimap .pin-hit { fill: transparent; pointer-events: auto; cursor: pointer; }
 
 .minimap .pin {
-  fill: #d0d4d8;
-  stroke: #0c0e11;
-  stroke-width: 1.2;
+  fill: #3a4048;
+  stroke: #c5cdd6;
+  stroke-width: 1.3;
   cursor: pointer;
   transform-box: fill-box;
   transform-origin: center;
   transition: transform 190ms ease-out;
 }
-.minimap .pin.selected { fill: var(--accent); stroke: #fff; }
-.minimap .pin.secondary {
-  fill: var(--map-pin-secondary);
-  stroke: var(--map-pin-secondary-stroke);
-  stroke-width: 1.1;
+.minimap .pin.stage-none { fill: #3a4048; stroke: #c5cdd6; }
+.minimap .pin.stage-prep { fill: #9aa3ad; stroke: #e8edf2; }
+.minimap .pin.stage-other { fill: #2c6ea3; stroke: #d4e6f5; }
+.minimap .pin.stage-tesla { fill: #3dc6ff; stroke: #f3f8ff; }
+.minimap .pin.selected { fill: var(--accent); stroke: #fff; stroke-width: 1.5; }
+.minimap .pin.secondary { stroke-width: 1.3; }
+.minimap .pin-range-ring {
+  fill: none;
+  stroke: #ffe08a;
+  stroke-width: 1.8;
+  pointer-events: none;
+  opacity: 0.95;
 }
-.minimap .pin.secondary.selected {
-  fill: var(--map-pin-secondary);
-  stroke: #fff;
-  stroke-width: 1.4;
+.minimap .pin-reg-halo {
+  fill: none;
+  stroke-width: 1.7;
+  pointer-events: none;
+  opacity: 0.95;
 }
+.minimap .pin-reg-halo.allow { stroke: #3d8f62; }
+.minimap .pin-reg-halo.restrict { stroke: #a45a5a; }
+.minimap .pin-reg-halo.na { stroke: #8a9098; }
+html[data-theme="light"] .minimap .pin.stage-none { fill: #4a515a; stroke: #1c1f24; }
+html[data-theme="light"] .minimap .pin.stage-prep { fill: #8b939c; stroke: #1c1f24; }
+html[data-theme="light"] .minimap .pin.stage-other { fill: #245e8c; stroke: #0c1220; }
+html[data-theme="light"] .minimap .pin.stage-tesla { fill: #1290c8; stroke: #0c1220; }
+
 .us-map-legend {
   display: flex;
   flex-wrap: wrap;
@@ -2907,40 +2923,64 @@ body.us-map-expand-open .wrap > :not(header.top):not(#us-map-expand-view):not(fo
 }
 .us-county { stroke: none; }
 .us-reg-layer { pointer-events: none; }
-.us-reg-allow {
-  fill: rgba(64, 196, 132, 0.22);
-  stroke: #5ee0a0;
-  stroke-width: 1.1;
+.us-state-stroke {
+  fill: none;
+  stroke: var(--map-stroke);
+  stroke-width: 0.9;
+  pointer-events: none;
 }
-.us-reg-na { fill: none; stroke: none; }
+.us-county {
+  stroke: var(--map-stroke);
+  stroke-width: 0.28;
+  stroke-opacity: 0.4;
+}
+.us-reg-allow {
+  fill: rgba(45, 140, 90, 0.28);
+  stroke: #5eaf84;
+  stroke-width: 1.15;
+}
+.us-reg-restrict {
+  fill: rgba(160, 70, 70, 0.28);
+  stroke: #c47a7a;
+  stroke-width: 1.15;
+}
+.us-reg-na {
+  fill: rgba(110, 116, 124, 0.22);
+  stroke: #8a9098;
+  stroke-width: 0.9;
+}
+.us-reg-allow.hatch,
+.us-reg-restrict.hatch,
+.us-reg-na.hatch {
+  fill-opacity: 1;
+  stroke-width: 1.35;
+}
+.us-reg-allow.hatch { stroke: #5eaf84; }
+.us-reg-restrict.hatch { stroke: #c47a7a; }
+.us-reg-na.hatch { stroke: #8a9098; }
 html[data-theme="light"] .us-reg-allow {
-  fill: rgba(16, 130, 80, 0.16);
+  fill: rgba(16, 110, 70, 0.22);
   stroke: #0f7a4a;
 }
+html[data-theme="light"] .us-reg-restrict {
+  fill: rgba(150, 50, 50, 0.20);
+  stroke: #8a3a3a;
+}
+html[data-theme="light"] .us-reg-na {
+  fill: rgba(80, 86, 94, 0.16);
+  stroke: #4a5058;
+}
+html[data-theme="light"] .us-reg-allow.hatch { stroke: #0f7a4a; }
+html[data-theme="light"] .us-reg-restrict.hatch { stroke: #8a3a3a; }
+html[data-theme="light"] .us-reg-na.hatch { stroke: #4a5058; }
 .us-map-hover-status, .us-map-hover-reg {
   font-size: 0.78rem;
   margin-top: 3px;
   color: var(--muted);
 }
 
-.minimap .pin.reg-allow {
-  opacity: 1;
-  fill: #3ddc8a;
-  stroke: #f3f4f6;
-}
-.minimap .pin.reg-na {
-  opacity: 0.32;
-  fill: #8b919a;
-  stroke: rgba(255,255,255,0.25);
-}
-html[data-theme="light"] .minimap .pin.reg-allow {
-  fill: #0f9f5c;
-  stroke: #14161a;
-}
-html[data-theme="light"] .minimap .pin.reg-na {
-  fill: #8a8f96;
-  stroke: rgba(20,22,26,0.25);
-}
+/* Regulation city grain uses a halo; pin fill stays the stage color. */
+
 
 .minimap .pin-leader {
   stroke: var(--map-label);
@@ -2991,15 +3031,6 @@ html[data-theme="light"] .minimap .pin.reg-na {
   stroke-linejoin: round;
   pointer-events: none;
 }
-.minimap .pin.in-range {
-  opacity: 1;
-  fill: #7ec8ff;
-  stroke: #f3f4f6;
-  stroke-width: 1.3;
-}
-.minimap .pin.in-range.selected { fill: var(--accent); }
+.minimap .pin.in-range { opacity: 1; }
+.minimap .pin.in-range.selected { fill: var(--accent); stroke: #fff; }
 html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
-html[data-theme="light"] .minimap .pin.in-range {
-  fill: #1d6fc2;
-  stroke: #fff;
-}

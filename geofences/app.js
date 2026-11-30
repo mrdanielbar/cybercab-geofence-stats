@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.021.2";
+const APP_VERSION = "v1.022";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -93,6 +93,7 @@ function setupTheme() {
     const city = state.cities && state.cities.find((c) => c.slug === state.selected);
     if (city) renderSatSpark(city);
     if (city) renderFullCard();
+    if (typeof buildAllUsMaps === "function") buildAllUsMaps();
   });
 }
 
@@ -471,9 +472,72 @@ function usStateUsps(city) {
 }
 
 function usRegAllowed(city) {
-  const usps = usStateUsps(city);
-  if (!usps || !state.avLaws) return null;
-  return (state.avLaws.allows || []).indexOf(usps) >= 0;
+  return usRegClass(city) === "allow";
+}
+
+function usRegClass(cityOrUsps) {
+  const usps = typeof cityOrUsps === "string" ? cityOrUsps : usStateUsps(cityOrUsps);
+  if (!usps || !state.avLaws) return "na";
+  if ((state.avLaws.allows || []).indexOf(usps) >= 0) return "allow";
+  if ((state.avLaws.restrict || []).indexOf(usps) >= 0) return "restrict";
+  return "na";
+}
+
+const POP_BUCKETS = [
+  { key: "lt500k", label: "under 500,000 people", min: 0, max: 500000, r: 2.4 },
+  { key: "500k-1m", label: "500,000–1 million people", min: 500000, max: 1000000, r: 3.3 },
+  { key: "1-3m", label: "1–3 million people", min: 1000000, max: 3000000, r: 4.4 },
+  { key: "gt3m", label: "over 3 million people", min: 3000000, max: Infinity, r: 5.6 },
+];
+
+function pinPopForSize(city) {
+  if (city && city.metro_pop != null && !Number.isNaN(Number(city.metro_pop))) return Number(city.metro_pop);
+  if (city && city.city_pop != null && !Number.isNaN(Number(city.city_pop))) return Number(city.city_pop);
+  return null;
+}
+
+function popBucket(pop) {
+  if (pop == null || Number.isNaN(Number(pop))) return POP_BUCKETS[0];
+  const n = Number(pop);
+  for (const b of POP_BUCKETS) {
+    if (n < b.max) return b;
+  }
+  return POP_BUCKETS[POP_BUCKETS.length - 1];
+}
+
+function pinRadiusFor(city, sel) {
+  const r = popBucket(pinPopForSize(city)).r;
+  return sel ? r + 1.2 : r;
+}
+
+function lookupStage(pinOrCity) {
+  const pack = state.robotaxiStage;
+  const city = pinOrCity && pinOrCity.city ? pinOrCity.city : pinOrCity;
+  const slug = (pinOrCity && pinOrCity.slug) || (city && city.slug) || "";
+  const opens = pinOrCity && pinOrCity.opens;
+  const name = ((city && (city.short_name || city.name)) || "").toLowerCase();
+  const list = (pack && pack.cities) || [];
+  const hit = list.find((row) => {
+    if (row.slug && (row.slug === slug || (opens && row.slug === opens))) return true;
+    const names = [row.name].concat(row.names || []).map((n) => String(n).toLowerCase());
+    return !!(name && names.indexOf(name) >= 0);
+  });
+  if (hit) return hit;
+  return { stage: "nothing_yet", name: (city && (city.short_name || city.name)) || slug };
+}
+
+function stageClass(stage) {
+  if (stage === "tesla_live") return "stage-tesla";
+  if (stage === "other_companies") return "stage-other";
+  if (stage === "prep") return "stage-prep";
+  return "stage-none";
+}
+
+function stageTitle(stage) {
+  if (stage === "tesla_live") return "Tesla Robotaxi live";
+  if (stage === "other_companies") return "Other companies operating";
+  if (stage === "prep") return "Rumors or prep";
+  return "Nothing yet";
 }
 
 function densityFill(d) {
@@ -589,7 +653,8 @@ function buildMiniMap(host, opts) {
   land.setAttribute("class", "land");
   const mode = state.usMapMode || "blank";
   const grain = state.usMapGrain || "state";
-  if (mode === "heatmap" && state.countyDensity && state.countyDensity.counties) {
+  const showDensity = (mode === "heatmap" || mode === "layered") && state.countyDensity && state.countyDensity.counties;
+  if (showDensity) {
     land.setAttribute("d", pathFromGeom(state.usOutline.geometry, projectConus));
     land.setAttribute("class", "land land-outline");
     const heat = document.createElementNS(svgNS, "g");
@@ -608,15 +673,53 @@ function buildMiniMap(host, opts) {
     land.setAttribute("d", pathFromGeom(state.usOutline.geometry, projectConus));
     svg.appendChild(land);
   }
-  if (mode === "regulation" && grain === "state" && state.countyDensity && state.avLaws) {
-    const allow = new Set(state.avLaws.allows || []);
-    const layer = document.createElementNS(svgNS, "g");
-    layer.setAttribute("class", "us-reg-layer");
-    for (const st of state.countyDensity.states || []) {
+  if (!svg.querySelector("defs.us-map-defs")) {
+    const defs = document.createElementNS(svgNS, "defs");
+    defs.setAttribute("class", "us-map-defs");
+    const mkHatch = (id, color) => {
+      const pat = document.createElementNS(svgNS, "pattern");
+      pat.setAttribute("id", id);
+      pat.setAttribute("patternUnits", "userSpaceOnUse");
+      pat.setAttribute("width", "7");
+      pat.setAttribute("height", "7");
+      pat.setAttribute("patternTransform", "rotate(45)");
+      const ln = document.createElementNS(svgNS, "line");
+      ln.setAttribute("x1", "0"); ln.setAttribute("y1", "0");
+      ln.setAttribute("x2", "0"); ln.setAttribute("y2", "7");
+      ln.setAttribute("stroke", color);
+      ln.setAttribute("stroke-width", "2.2");
+      ln.setAttribute("stroke-opacity", "0.85");
+      pat.appendChild(ln);
+      defs.appendChild(pat);
+    };
+    const hid = (host && host.id) ? host.id : "map";
+    mkHatch("us-hatch-allow-"+hid, "#3d8f62");
+    mkHatch("us-hatch-restrict-"+hid, "#a45a5a");
+    mkHatch("us-hatch-na-"+hid, "#6a7078");
+    svg.appendChild(defs);
+  }
+  if (state.countyDensity && state.countyDensity.states) {
+    const borders = document.createElementNS(svgNS, "g");
+    borders.setAttribute("class", "us-state-borders");
+    for (const st of state.countyDensity.states) {
       if (st.usps === "AK" || st.usps === "HI" || !mainlandRings(st.r)) continue;
       const p = document.createElementNS(svgNS, "path");
-      p.setAttribute("class", allow.has(st.usps) ? "us-reg-allow" : "us-reg-na");
+      p.setAttribute("class", "us-state-stroke");
       p.setAttribute("d", ringsToPath(st.r, project));
+      borders.appendChild(p);
+    }
+    svg.appendChild(borders);
+  }
+  if ((mode === "regulation" || mode === "layered") && state.countyDensity && state.avLaws) {
+    const layer = document.createElementNS(svgNS, "g");
+    layer.setAttribute("class", "us-reg-layer" + (mode === "layered" ? " hatched" : ""));
+    for (const st of state.countyDensity.states || []) {
+      if (st.usps === "AK" || st.usps === "HI" || !mainlandRings(st.r)) continue;
+      const cls = usRegClass(st.usps);
+      const p = document.createElementNS(svgNS, "path");
+      p.setAttribute("class", "us-reg-" + cls + (mode === "layered" ? " hatch" : ""));
+      p.setAttribute("d", ringsToPath(st.r, project));
+      if (mode === "layered") p.setAttribute("fill", "url(#us-hatch-" + cls + "-" + ((host && host.id) ? host.id : "map") + ")");
       layer.appendChild(p);
     }
     svg.appendChild(layer);
@@ -705,6 +808,11 @@ function buildMiniMap(host, opts) {
       if (!pin.city.state && hit.state) pin.city.state = hit.state;
     }
   }
+  for (const pin of pins) {
+    pin.stageRow = lookupStage(pin);
+    pin.stage = pin.stageRow.stage || "nothing_yet";
+    pin.r = pinRadiusFor(pin.city, pin.sel);
+  }
 
   // Every city uses the same boxed label: name, rank, and sat share a center
   // x (text-anchor middle). Selected / hover is emphasis only (weight +
@@ -720,7 +828,7 @@ function buildMiniMap(host, opts) {
     return Math.hypot(px - qx, py - qy);
   }
   function placeAllPinLabels(pinList) {
-    const gap = 5;
+    const gap = 2.5;
     const maxEdge = 34;
     const placed = [];
     const servicePins = pins.filter((p) => p.hasCard && !p.city.censusOnly);
@@ -861,22 +969,28 @@ function buildMiniMap(host, opts) {
     pin.group = g;
     const circ = document.createElementNS(svgNS, "circle");
     const regCity = mode === "regulation" && grain === "city";
-    const allowed = usRegAllowed(pin.city);
-    if (regCity) pin.reg = allowed === true ? "allow" : "na";
+    if (regCity) pin.reg = usRegClass(pin.city);
     const pinClass = [
       "pin",
+      stageClass(pin.stage),
       sel ? "selected" : "",
       pin.secondary ? "secondary" : "",
-      !regCity && pin.band === "top50" && !pin.hasCard ? "ghost" : "",
-      !regCity && pin.band === "next50" && !pin.hasCard ? "faint" : "",
-      regCity && pin.reg === "allow" ? "reg-allow" : "",
-      regCity && pin.reg === "na" ? "reg-na" : "",
+      regCity && pin.reg ? "reg-ring-" + pin.reg : "",
     ].filter(Boolean).join(" ");
     circ.setAttribute("class", pinClass);
     circ.setAttribute("cx", x.toFixed(1));
     circ.setAttribute("cy", y.toFixed(1));
     circ.setAttribute("r", String(pin.r));
     circ.setAttribute("data-slug", city.slug);
+    circ.setAttribute("data-stage", pin.stage || "nothing_yet");
+    if (regCity && pin.reg) {
+      const halo = document.createElementNS(svgNS, "circle");
+      halo.setAttribute("class", "pin-reg-halo " + pin.reg);
+      halo.setAttribute("cx", x.toFixed(1));
+      halo.setAttribute("cy", y.toFixed(1));
+      halo.setAttribute("r", String(pin.r + 2.4));
+      g.appendChild(halo);
+    }
     const hit = document.createElementNS(svgNS, "circle");
     hit.setAttribute("class", "pin-hit");
     hit.setAttribute("cx", x.toFixed(1));
@@ -1100,7 +1214,7 @@ function buildMiniMap(host, opts) {
     const pop = pinPopulationText(pin.city);
     const hasSat = !pin.city.censusOnly && !pin.city.secondaryOnly;
     const satPct = hasSat ? fmtPctWhole(pin.city.pct_of_goal) : "";
-    const stage = hasSat && typeof stageAtPct === "function" ? stageAtPct(pin.city.pct_of_goal) : null;
+    const evStage = pin.stage || (pin.stageRow && pin.stageRow.stage) || "nothing_yet";
     hover.innerHTML = "";
     const n = document.createElement("div");
     n.className = "us-map-hover-name";
@@ -1116,8 +1230,7 @@ function buildMiniMap(host, opts) {
     hover.appendChild(p);
     const st = document.createElement("div");
     st.className = "us-map-hover-stage";
-    st.textContent = stage ? stage.title : "stage n/a";
-    if (stage && stage.color) st.style.color = stage.color;
+    st.textContent = stageTitle(evStage);
     hover.appendChild(st);
     const sEl = document.createElement("div");
     sEl.className = "us-map-hover-sat";
@@ -1354,7 +1467,21 @@ function buildMiniMap(host, opts) {
     applyViewBox();
     for (const pin of pins) {
       const circ = pin.group && pin.group.querySelector(".pin");
-      if (circ) circ.classList.toggle("in-range", pinInDriveSet(pin, highlight));
+      const on = pinInDriveSet(pin, highlight);
+      if (circ) circ.classList.toggle("in-range", on);
+      if (pin.group) {
+        let ring = pin.group.querySelector(".pin-range-ring");
+        if (on && !ring) {
+          ring = document.createElementNS(svgNS, "circle");
+          ring.setAttribute("class", "pin-range-ring");
+          ring.setAttribute("cx", pin.x.toFixed(1));
+          ring.setAttribute("cy", pin.y.toFixed(1));
+          ring.setAttribute("r", String(pin.r + 2.6));
+          pin.group.insertBefore(ring, pin.group.firstChild);
+        } else if (ring && !on) {
+          ring.remove();
+        }
+      }
     }
   }
   drawDriveLayer();
@@ -4055,7 +4182,7 @@ async function init() {
     if (bv == null) return -1;
     return bv - av;
   });
-  const [outline, extras, mapView, placeLabels, congestion, censusPack, densityPack, avLaws, driveRange, ...feats] = await Promise.all([
+  const [outline, extras, mapView, placeLabels, congestion, censusPack, densityPack, avLaws, driveRange, stagePack, ...feats] = await Promise.all([
     loadJSON("data/us-outline.geojson"),
     loadJSON("data/fence_extras.json").catch(() => ({ cities: {} })),
     loadJSON("data/map_view.json").catch(() => ({})),
@@ -4063,16 +4190,18 @@ async function init() {
     loadJSON("data/congestion_tti_2025.json").catch(() => ({ cities: {} })),
     loadJSON("data/us_census_points.json").catch(() => ({ points: [] })),
     loadJSON("data/us_county_density.json").catch(() => ({ counties: [], states: [] })),
-    loadJSON("data/av_state_laws.json").catch(() => ({ allows: [], na: [] })),
+    loadJSON("data/av_state_laws.json").catch(() => ({ allows: [], na: [], restrict: [] })),
     loadJSON("data/drive_range_4hr.json").catch(() => ({ origins: {} })),
+    loadJSON("data/robotaxi_stage.json").catch(() => ({ cities: [] })),
     ...state.cities.map((c) => loadJSON(c.geojson)),
   ]);
   state.usOutline = outline;
   state.censusPoints = (censusPack && censusPack.points) || [];
   state.censusMeta = censusPack || {};
   state.countyDensity = densityPack || { counties: [], states: [] };
-  state.avLaws = avLaws || { allows: [], na: [] };
+  state.avLaws = avLaws || { allows: [], na: [], restrict: [] };
   state.driveRange = driveRange || { origins: {} };
+  state.robotaxiStage = stagePack || { cities: [] };
   state.extras = (extras && extras.cities) || extras || {};
   state.mapView = mapView || {};
   state.placeLabels = placeLabels || {};

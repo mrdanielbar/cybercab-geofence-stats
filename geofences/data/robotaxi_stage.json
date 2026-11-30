@@ -1,0 +1,325 @@
+{
+  "as_of": "2026-11-30",
+  "rule": "A city is tesla_live only when Tesla's Robotaxi page lists it as a place you can already hail a Robotaxi. A city is other_companies only when an official operator page says the public can take a fully driverless robotaxi ride there (Waymo FAQ; Zoox official posts for paid public service). prep is used only for a sourced announcement of testing, supervised rides, or planned service when no public driverless service is sourced. Any city without a source stays nothing_yet. When Tesla is live and another operator is also present, tesla_live wins.",
+  "precedence": [
+    "tesla_live",
+    "other_companies",
+    "prep",
+    "nothing_yet"
+  ],
+  "cities": [
+    {
+      "name": "Austin",
+      "slug": "austin",
+      "names": [
+        "Austin"
+      ],
+      "stage": "tesla_live",
+      "as_of": "2026-11-30",
+      "source": "Tesla Robotaxi page: you can already hail a car in Austin, Dallas, Fort Worth, Houston, Miami, Orlando, San Antonio and Tampa.",
+      "source_url": "https://www.tesla.com/robotaxi",
+      "also": [
+        {
+          "operator": "Waymo",
+          "note": "Public fully autonomous Waymo rides in Austin via Uber.",
+          "source_url": "https://waymo.com/faq/",
+          "as_of": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "name": "Dallas",
+      "slug": "dallas",
+      "names": [
+        "Dallas"
+      ],
+      "stage": "tesla_live",
+      "as_of": "2026-11-30",
+      "source": "Tesla Robotaxi page: you can already hail a car in Austin, Dallas, Fort Worth, Houston, Miami, Orlando, San Antonio and Tampa.",
+      "source_url": "https://www.tesla.com/robotaxi",
+      "also": [
+        {
+          "operator": "Waymo",
+          "note": "Public fully autonomous Waymo ride-hailing in Dallas.",
+          "source_url": "https://waymo.com/faq/",
+          "as_of": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "name": "Fort Worth",
+      "slug": "fort-worth",
+      "names": [
+        "Fort Worth"
+      ],
+      "stage": "tesla_live",
+      "as_of": "2026-11-30",
+      "source": "Tesla Robotaxi page: you can already hail a car in Austin, Dallas, Fort Worth, Houston, Miami, Orlando, San Antonio and Tampa.",
+      "source_url": "https://www.tesla.com/robotaxi"
+    },
+    {
+      "name": "Houston",
+      "slug": "houston",
+      "names": [
+        "Houston"
+      ],
+      "stage": "tesla_live",
+      "as_of": "2026-11-30",
+      "source": "Tesla Robotaxi page: you can already hail a car in Austin, Dallas, Fort Worth, Houston, Miami, Orlando, San Antonio and Tampa.",
+      "source_url": "https://www.tesla.com/robotaxi",
+      "also": [
+        {
+          "operator": "Waymo",
+          "note": "Public fully autonomous Waymo ride-hailing in Houston.",
+          "source_url": "https://waymo.com/faq/",
+          "as_of": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "name": "Miami",
+      "slug": "miami",
+      "names": [
+        "Miami"
+      ],
+      "stage": "tesla_live",
+      "as_of": "2026-11-30",
+      "source": "Tesla Robotaxi page: you can already hail a car in Austin, Dallas, Fort Worth, Houston, Miami, Orlando, San Antonio and Tampa.",
+      "source_url": "https://www.tesla.com/robotaxi",
+      "also": [
+        {
+          "operator": "Waymo",
+          "note": "Public fully autonomous Waymo ride-hailing in Miami.",
+          "source_url": "https://waymo.com/faq/",
+          "as_of": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "name": "Orlando",
+      "slug": "orlando",
+      "names": [
+        "Orlando"
+      ],
+      "stage": "tesla_live",
+      "as_of": "2026-11-30",
+      "source": "Tesla Robotaxi page: you can already hail a car in Austin, Dallas, Fort Worth, Houston, Miami, Orlando, San Antonio and Tampa.",
+      "source_url": "https://www.tesla.com/robotaxi",
+      "also": [
+        {
+          "operator": "Waymo",
+          "note": "Public fully autonomous Waymo ride-hailing in Orlando.",
+          "source_url": "https://waymo.com/faq/",
+          "as_of": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "name": "San Antonio",
+      "slug": "san-antonio",
+      "names": [
+        "San Antonio"
+      ],
+      "stage": "tesla_live",
+      "as_of": "2026-11-30",
+      "source": "Tesla Robotaxi page: you can already hail a car in Austin, Dallas, Fort Worth, Houston, Miami, Orlando, San Antonio and Tampa.",
+      "source_url": "https://www.tesla.com/robotaxi",
+      "also": [
+        {
+          "operator": "Waymo",
+          "note": "Public fully autonomous Waymo ride-hailing in San Antonio.",
+          "source_url": "https://waymo.com/faq/",
+          "as_of": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "name": "Tampa",
+      "slug": "tampa",
+      "names": [
+        "Tampa"
+      ],
+      "stage": "tesla_live",
+      "as_of": "2026-11-30",
+      "source": "Tesla Robotaxi page: you can already hail a car in Austin, Dallas, Fort Worth, Houston, Miami, Orlando, San Antonio and Tampa.",
+      "source_url": "https://www.tesla.com/robotaxi",
+      "also": [
+        {
+          "operator": "Waymo",
+          "note": "Public fully autonomous Waymo ride-hailing in Tampa.",
+          "source_url": "https://waymo.com/faq/",
+          "as_of": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "name": "Bay Area",
+      "slug": "bay-area",
+      "names": [
+        "Bay Area",
+        "San Francisco"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: public fully autonomous ride-hailing operates in the San Francisco Bay Area.",
+      "source_url": "https://waymo.com/faq/",
+      "also": [
+        {
+          "operator": "Zoox",
+          "note": "Zoox Explorers early rider program in San Francisco (not used as the primary stage; Waymo already operates).",
+          "source_url": "https://zoox.com/journal/zoox-robotaxi-is-now-in-austin",
+          "as_of": "2026-03-25"
+        }
+      ]
+    },
+    {
+      "name": "San Jose",
+      "slug": null,
+      "names": [
+        "San Jose"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ lists the San Francisco Bay Area; Waymo announced expanded Bay Area rides including more destinations in San Jose (20 May 2026 announcement).",
+      "source_url": "https://waymo.com/faq/",
+      "also": [
+        {
+          "operator": "Waymo",
+          "note": "Expanded San Francisco Bay Area service area: rides to more destinations in San Jose and Campbell.",
+          "source_url": "https://support.google.com/waymo/announcements/12766613?hl=en",
+          "as_of": "2026-05-20"
+        }
+      ]
+    },
+    {
+      "name": "Oakland",
+      "slug": null,
+      "names": [
+        "Oakland"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: public fully autonomous ride-hailing operates in the San Francisco Bay Area, which includes Oakland.",
+      "source_url": "https://waymo.com/faq/"
+    },
+    {
+      "name": "Phoenix",
+      "slug": "phoenix",
+      "names": [
+        "Phoenix"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: public fully autonomous ride-hailing operates in Phoenix / Metro Phoenix.",
+      "source_url": "https://waymo.com/faq/"
+    },
+    {
+      "name": "Mesa",
+      "slug": null,
+      "names": [
+        "Mesa"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: riders can take a fully autonomous ride in Metro Phoenix.",
+      "source_url": "https://waymo.com/faq/"
+    },
+    {
+      "name": "Chandler",
+      "slug": null,
+      "names": [
+        "Chandler"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: riders can take a fully autonomous ride in Metro Phoenix.",
+      "source_url": "https://waymo.com/faq/"
+    },
+    {
+      "name": "Scottsdale",
+      "slug": null,
+      "names": [
+        "Scottsdale"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: riders can take a fully autonomous ride in Metro Phoenix.",
+      "source_url": "https://waymo.com/faq/"
+    },
+    {
+      "name": "Los Angeles",
+      "slug": "los-angeles",
+      "names": [
+        "Los Angeles"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: public fully autonomous ride-hailing operates in Los Angeles.",
+      "source_url": "https://waymo.com/faq/"
+    },
+    {
+      "name": "Denver",
+      "slug": null,
+      "names": [
+        "Denver"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: public fully autonomous ride-hailing operates in Denver.",
+      "source_url": "https://waymo.com/faq/"
+    },
+    {
+      "name": "Las Vegas",
+      "slug": null,
+      "names": [
+        "Las Vegas"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: public fully autonomous ride-hailing operates in Las Vegas (riders are being welcomed).",
+      "source_url": "https://waymo.com/faq/",
+      "also": [
+        {
+          "operator": "Zoox",
+          "note": "Zoox states public paid robotaxi service in Las Vegas.",
+          "source_url": "https://zoox.com/journal/zoox-robotaxi-is-now-in-austin",
+          "as_of": "2026-03-25"
+        }
+      ]
+    },
+    {
+      "name": "Nashville",
+      "slug": null,
+      "names": [
+        "Nashville",
+        "Nashville-Davidson"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: public fully autonomous ride-hailing operates in Nashville.",
+      "source_url": "https://waymo.com/faq/"
+    },
+    {
+      "name": "San Diego",
+      "slug": null,
+      "names": [
+        "San Diego"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: public fully autonomous ride-hailing operates in San Diego.",
+      "source_url": "https://waymo.com/faq/"
+    },
+    {
+      "name": "Atlanta",
+      "slug": null,
+      "names": [
+        "Atlanta"
+      ],
+      "stage": "other_companies",
+      "as_of": "2026-11-30",
+      "source": "Waymo FAQ: anyone can ride with Waymo in Atlanta today via Uber.",
+      "source_url": "https://waymo.com/faq/"
+    }
+  ]
+}
