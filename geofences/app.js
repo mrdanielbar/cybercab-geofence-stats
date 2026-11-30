@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.3.1";
+const APP_VERSION = "v1.023.4a";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
 const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
@@ -1259,7 +1259,35 @@ function buildMiniMap(host, opts) {
       if (p !== exceptPin && p.hoverNameBox) out.push(p.hoverNameBox);
     }
     for (const b of collectRouteBoxes()) out.push(b);
+    for (const b of mapChromeBoxes()) out.push(b);
     if (extra) for (const b of extra) if (b) out.push(b);
+    return out;
+  }
+  function mapChromeBoxes() {
+    const out = [];
+    const frame = host.parentElement;
+    const root = frame || host;
+    if (!svg.createSVGPoint || !svg.getScreenCTM) return out;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return out;
+    const toSvg = (x, y) => {
+      const pt = svg.createSVGPoint();
+      pt.x = x; pt.y = y;
+      const p = pt.matrixTransform(ctm.inverse());
+      return { x: p.x, y: p.y };
+    };
+    root.querySelectorAll(".us-map-toolbar, .overview-map-info-btn, .us-map-zoom-btns").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      /* Extra gutter so a label never sits under the Map/Blank control. */
+      const a = toSvg(r.left - 8, r.top - 8);
+      const b = toSvg(r.right + 8, r.bottom + 8);
+      if (!a || !b) return;
+      out.push({
+        x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y),
+        x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y),
+      });
+    });
     return out;
   }
   function applyPinLabelBox(pin) {
@@ -1355,6 +1383,7 @@ function buildMiniMap(host, opts) {
         obstacles.push(pinMarkBox(other, 2.5));
       }
       for (const other of placed) obstacles.push(other);
+      for (const ch of mapChromeBoxes()) obstacles.push(ch);
       const ok = pickAvoidingBox(pin.x, pin.y, pin.r, w, h, obstacles) || boxAtDir(pin.x, pin.y, pin.r, w, h, LABEL_DIRS[2], 0);
       ok.sat = sat; ok.rank = rank; ok.pop = pop; ok.third = third; ok.w = w; ok.h = h;
       pin.labelBox = ok;
@@ -1397,6 +1426,34 @@ function buildMiniMap(host, opts) {
   };
   applyViewBox();
   svg.dataset.vbLocked = "1";
+
+  function inViewBox(box, pad) {
+    pad = pad == null ? 4 : pad;
+    const raw = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+    if (raw.length !== 4 || raw.some((n) => !Number.isFinite(n))) return true;
+    const [vx, vy, vw, vh] = raw;
+    return box.x0 >= vx + pad && box.y0 >= vy + pad && box.x1 <= vx + vw - pad && box.y1 <= vy + vh - pad;
+  }
+  function relayoutLabeledPins() {
+    const labeled = pins.filter((p) => p.labelGroup && p.labelBox);
+    for (const pin of labeled) {
+      const w = pin.labelBox.w, h = pin.labelBox.h;
+      const saved = pin.labelBox;
+      pin.labelBox = null;
+      const box = pickAvoidingBox(pin.x, pin.y, pin.r, w, h, labelObstacles(pin), { inFrame: inViewBox });
+      pin.labelBox = box || saved;
+      if (box) {
+        box.sat = saved.sat; box.rank = saved.rank; box.pop = saved.pop; box.third = saved.third;
+        box.w = w; box.h = h;
+        applyPinLabelBox(pin);
+      }
+    }
+  }
+  /* After the tight viewBox, re-pick labels so SE cities (Miami) miss the Map/Blank gutter. */
+  requestAnimationFrame(() => {
+    relayoutLabeledPins();
+    requestAnimationFrame(relayoutLabeledPins);
+  });
 
 
   function setPinEmphasis(pin, on) {
@@ -2213,12 +2270,21 @@ function buildMiniMap(host, opts) {
       const labelRoutes = [...labelByDest.values()].map((v) => v.rt);
       const placedHours = [];
       const MAX_PILL_DIST = 26;
+      const PILL_FONT_PX = 11;
+      const uPx = (px) => {
+        const raw = (svg.getAttribute("viewBox") || ("0 0 " + W + " " + H)).trim().split(/[\s,]+/).map(Number);
+        const vw = (raw.length === 4 && raw.every(Number.isFinite)) ? raw[2] : W;
+        const r = svg.getBoundingClientRect();
+        const per = (r.width > 1 && vw > 0) ? (r.width / vw) : 1;
+        return px / Math.max(per, 0.01);
+      };
       const pillMetrics = (name, stat) => {
         const n = String(name || "");
         const s = String(stat || "");
-        const w = Math.max(n.length * 4.8, s.length * 4.25) + 8;
-        const h = 18;
-        return { w, h, name: n, stat: s };
+        const fs = uPx(PILL_FONT_PX);
+        const w = Math.max(n.length * fs * 0.72, s.length * fs * 0.68) + uPx(12);
+        const h = uPx(PILL_FONT_PX * 2 + 9);
+        return { w, h, name: n, stat: s, fs, padY: uPx(4), gap: uPx(3) };
       };
       const pillBox = (cx, cy, name, stat) => {
         // Back-compat: a single string is treated as the name line.
@@ -2358,17 +2424,22 @@ function buildMiniMap(host, opts) {
         bg.setAttribute("height", box.h.toFixed(1));
         bg.setAttribute("rx", "3");
         const tName = document.createElementNS(svgNS, "text");
+        const fs = (box.fs != null) ? box.fs : uPx(PILL_FONT_PX);
+        const padY = (box.padY != null) ? box.padY : uPx(4);
+        const gap = (box.gap != null) ? box.gap : uPx(3);
         tName.setAttribute("class", "us-drive-hours us-drive-hours-name");
         tName.setAttribute("x", box.cx.toFixed(1));
-        tName.setAttribute("y", (box.y0 + 8).toFixed(1));
+        tName.setAttribute("y", (box.y0 + padY + fs * 0.82).toFixed(1));
         tName.setAttribute("text-anchor", "middle");
+        tName.setAttribute("font-size", fs.toFixed(2));
         tName.setAttribute("data-dest", destKey || "");
         tName.textContent = name;
         const tStat = document.createElementNS(svgNS, "text");
         tStat.setAttribute("class", "us-drive-hours us-drive-hours-stat");
         tStat.setAttribute("x", box.cx.toFixed(1));
-        tStat.setAttribute("y", (box.y0 + 15.4).toFixed(1));
+        tStat.setAttribute("y", (box.y0 + padY + fs * 0.82 + gap + fs * 0.95).toFixed(1));
         tStat.setAttribute("text-anchor", "middle");
+        tStat.setAttribute("font-size", fs.toFixed(2));
         tStat.textContent = stat;
         if (dest) {
           bg.setAttribute("data-ax", dest.x.toFixed(1));
@@ -2388,7 +2459,7 @@ function buildMiniMap(host, opts) {
         for (const ch of chromeBoxes()) obstacles.push(ch);
         const box = pickAvoidingBox(dest.x, dest.y, dest.r, m.w, m.h, obstacles, { inFrame })
           || pillBox(dest.x + dest.r + 3 + m.w / 2, dest.y, name, stat);
-        box.name = m.name; box.stat = m.stat; box.w = m.w; box.h = m.h;
+        box.name = m.name; box.stat = m.stat; box.w = m.w; box.h = m.h; box.fs = m.fs; box.padY = m.padY; box.gap = m.gap;
         const pick = box;
         if (!pick) return false;
         placedHours.push(pick);
@@ -2402,8 +2473,12 @@ function buildMiniMap(host, opts) {
       const placeColumn = (group, opts) => {
         const rows = group.filter((it) => it.dest).sort((a, b) => a.dest.y - b.dest.y || a.dest.x - b.dest.x);
         if (!rows.length) return false;
-        const lineH = 13, padX = 5, padY = 3;
-        const w = Math.max.apply(null, rows.map((it) => it.text.length * 4.8 + padX * 2));
+        const lineH = uPx(PILL_FONT_PX + 4), padX = uPx(6), padY = uPx(4);
+        const fs = uPx(PILL_FONT_PX);
+        const w = Math.max.apply(null, rows.map((it) => {
+          const t = it.text || ((it.name || "") + " " + (it.stat || ""));
+          return t.length * fs * 0.72 + padX * 2;
+        }));
         const h = padY * 2 + rows.length * lineH;
         let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
         rows.forEach((it) => {
@@ -3643,8 +3718,9 @@ function maxCropHeightForWidth(cropW) {
 }
 
 function fitContainedMap(inner, host, mapW, mapH, availW, availH) {
-  const boxW = Math.max(40, availW);
-  const boxH = Math.max(40, availH);
+  /* Keep a little inner pad so a tall metro (Miami) is never edge-cropped. */
+  const boxW = Math.max(40, availW * 0.94);
+  const boxH = Math.max(40, availH * 0.94);
   const ar = (mapW > 0 && mapH > 0) ? (mapW / mapH) : 1.2;
   let w = boxW, h = w / ar;
   if (h > boxH) { h = boxH; w = h * ar; }
@@ -3724,7 +3800,12 @@ function sizeCompactMapInner() {
     const availW = Math.max(40, cropW - pad.left - pad.right);
     const availH = Math.max(40, mapBoxH - pad.top - pad.bottom);
     fitContainedMap(inner, host, mapW, mapH, availW, availH);
-    requestAnimationFrame(() => { fitProdWeeksLine(); relayoutAllPlaceLabels(); });
+    requestAnimationFrame(() => {
+    fitProdWeeksLine();
+    relayoutAllPlaceLabels();
+    const navHost = stage.querySelector(".card-map");
+    if (navHost && navHost._cardNav) navHost._cardNav.reset();
+  });
     return;
   }
 
@@ -3733,9 +3814,16 @@ function sizeCompactMapInner() {
   const rowW = Math.round(stage.getBoundingClientRect().width);
   if (rowW < 200) return;
   const gap = 20;
-  /* Stats pane at most 30% of the row; map gets the rest. */
-  const statsW = Math.round(rowW * 0.30);
-  const cropW = rowW - gap - statsW;
+  /* Stats pane must fit the 3-up trio + tile (i) at 66vw; 30% was 242px and overflowed. */
+  let statsW = Math.max(328, Math.round(rowW * 0.44));
+  let cropW = rowW - gap - statsW;
+  if (cropW < 280 && rowW > 620) {
+    cropW = 280;
+    statsW = rowW - gap - cropW;
+  } else if (cropW < 200) {
+    statsW = Math.round(rowW * 0.44);
+    cropW = rowW - gap - statsW;
+  }
   stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
 
   const cropH = cropHeightForAspect(cropW, FRAME_INNER_ASPECT);
@@ -3763,7 +3851,12 @@ function sizeCompactMapInner() {
   const availW = Math.max(40, cropW - pad.left - pad.right);
   const availH = Math.max(40, paneH - pad.top - pad.bottom);
   fitContainedMap(inner, host, mapW, mapH, availW, availH);
-  requestAnimationFrame(() => { fitProdWeeksLine(); relayoutAllPlaceLabels(); });
+  requestAnimationFrame(() => {
+    fitProdWeeksLine();
+    relayoutAllPlaceLabels();
+    const navHost = stage.querySelector(".card-map");
+    if (navHost && navHost._cardNav) navHost._cardNav.reset();
+  });
 }
 
 function bindCompactMapHeight() {
@@ -3827,6 +3920,22 @@ function renderMetroCardMaps(city) {
     svg.setAttribute("viewBox", rec.viewBox || "0 0 1000 1000");
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.setAttribute("role", "img");
+    const defs = svgEl("defs");
+    const pat = svgEl("pattern", {
+      id: "fleet-hatch",
+      patternUnits: "userSpaceOnUse",
+      width: "8",
+      height: "8",
+    });
+    pat.appendChild(svgEl("rect", { width: "8", height: "8", fill: "var(--fleet-fill)" }));
+    pat.appendChild(svgEl("path", {
+      d: "M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6",
+      stroke: "var(--fleet-stroke)",
+      "stroke-width": "1.6",
+      "stroke-opacity": "0.85",
+    }));
+    defs.appendChild(pat);
+    svg.appendChild(defs);
     const title = (city && (city.title || city.name)) || "Geofence";
     svg.setAttribute("aria-label", `${title}: Tesla geofence inside the city and metro`);
     svg.removeAttribute("aria-hidden");

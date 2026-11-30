@@ -3150,7 +3150,7 @@ html[data-theme="light"] .us-reg-na.hatch { stroke: #4a5058; }
   text-anchor: start;
 }
 .minimap .us-drive-hours {
-  font-size: 7.5px;
+  font-size: 11px;
   font-weight: 650;
   fill: var(--map-label);
   paint-order: stroke;
@@ -3160,11 +3160,11 @@ html[data-theme="light"] .us-reg-na.hatch { stroke: #4a5058; }
   pointer-events: none;
 }
 .minimap .us-drive-hours-name {
-  font-size: 7.5px;
+  font-size: 11px;
   font-weight: 700;
 }
 .minimap .us-drive-hours-stat {
-  font-size: 6.6px;
+  font-size: 11px;
   font-weight: 600;
   opacity: 0.92;
 }
@@ -3460,16 +3460,20 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
 
 /* v1.023: city-card metro / city / geofence mini-map and coverage line */
 :root, html[data-theme="dark"] {
-  --metro-fill: #2a3a4e;
-  --metro-stroke: #8eabc8;
+  --metro-fill: #3a3d44;
+  --metro-stroke: #8a8e96;
+  --fleet-fill: color-mix(in srgb, var(--stage-other) 18%, transparent);
+  --fleet-stroke: color-mix(in srgb, var(--stage-other) 55%, white);
   --city-fill: #3d4a32;
   --city-stroke: #c5d4a8;
   --fence-fill: rgba(255, 45, 45, 0.42);
   --fence-stroke: #ff6b6b;
 }
 html[data-theme="light"] {
-  --metro-fill: #c5d6ea;
-  --metro-stroke: #3a6a96;
+  --metro-fill: #d5d7dc;
+  --metro-stroke: #6a6e76;
+  --fleet-fill: color-mix(in srgb, var(--stage-other) 16%, transparent);
+  --fleet-stroke: color-mix(in srgb, var(--stage-other) 70%, #0b4a78);
   --city-fill: #cfe0c4;
   --city-stroke: #3d5a30;
   --fence-fill: rgba(225, 29, 29, 0.32);
@@ -3501,8 +3505,10 @@ html[data-theme="light"] {
 }
 .card-metro-svg .metro-area {
   fill: var(--metro-fill);
+  fill-opacity: 0.52;
   stroke: var(--metro-stroke);
-  stroke-width: 1.6px;
+  stroke-width: 1.2px;
+  stroke-opacity: 0.7;
 }
 .card-metro-svg .city-area {
   fill: var(--city-fill);
@@ -3562,12 +3568,16 @@ html[data-theme="light"] .metro-map-legend {
   flex: 0 0 auto;
   box-sizing: border-box;
 }
-.metro-map-legend .sw-metro { background: var(--metro-fill); border: 1.6px solid var(--metro-stroke); }
+.metro-map-legend .sw-metro { background: var(--metro-fill); opacity: 0.7; border: 1.4px solid var(--metro-stroke); }
 .metro-map-legend .sw-city { background: var(--city-fill); border: 1.6px solid var(--city-stroke); }
 .metro-map-legend .sw-fence { background: var(--fence-fill); border: 1.8px solid var(--fence-stroke); }
 .metro-map-legend .sw-other {
-  background: color-mix(in srgb, var(--stage-other) 35%, transparent);
-  border: 1.8px solid var(--stage-other);
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--fleet-stroke) 42%, transparent) 0 3px,
+    color-mix(in srgb, var(--fleet-stroke) 12%, transparent) 3px 6px
+  );
+  border: 1.8px solid var(--fleet-stroke);
 }
 .metro-map-legend .sw-range {
   background: transparent;
@@ -3610,9 +3620,9 @@ html[data-theme="light"] .card-metro-svg .ctx-counties,
 html[data-theme="light"] .card-metro-svg .ctx-cbsa { stroke: #1c1f24; }
 
 .card-metro-svg .fleet-area {
-  fill: color-mix(in srgb, var(--stage-other) 32%, transparent);
-  stroke: var(--stage-other);
-  stroke-width: 2px;
+  fill: url(#fleet-hatch);
+  stroke: var(--fleet-stroke);
+  stroke-width: 2.2px;
   vector-effect: non-scaling-stroke;
 }
 .card-metro-svg .range-line {
@@ -3624,12 +3634,8 @@ html[data-theme="light"] .card-metro-svg .ctx-cbsa { stroke: #1c1f24; }
   opacity: 0.9;
 }
 .card-metro-svg .range-label {
-  fill: var(--muted);
-  font: 600 13px Inter, "Segoe UI", system-ui, sans-serif;
-  paint-order: stroke;
-  stroke: var(--bg-2);
-  stroke-width: 3px;
-  stroke-linejoin: round;
+  /* On-map copy scaled with the SVG and was unreadable; the legend carries the same text. */
+  display: none;
 }
 
 .card-map { overflow: hidden; touch-action: none; }
@@ -3946,4 +3952,27 @@ html[data-theme="light"] .card-metro-svg .ctx-cbsa { stroke: #1c1f24; }
 .us-map-frame[data-us-map-mode="heatmap"] .pin.pin-metro.faint:not(.in-range):not(.selected),
 .minimap[data-us-map-mode="heatmap"] .pin.pin-metro.faint:not(.in-range):not(.selected) {
   opacity: 0.18; /* was 0.12 × 1.5 */
+}
+
+
+/* v1.023.4a: compact stats column + trio (i) must fit at 66vw; no clip. */
+@media (min-width: 801px) {
+  .stage:not(.full-stage) .stat-trio,
+  .stage:not(.full-stage) .stat-trio > .trio-col,
+  .stage:not(.full-stage) .trio-col {
+    overflow: visible;
+  }
+  .stage:not(.full-stage) .stat-trio > .trio-col {
+    padding-left: 0.55rem;
+    padding-right: 1.2rem;
+    min-width: 0;
+  }
+  .stage:not(.full-stage) .trio-num,
+  .stage:not(.full-stage) .stat-trio .trio-num {
+    overflow: visible;
+    max-width: 100%;
+  }
+}
+.stage:not(.full-stage) .card-map-inner.map-contain-frame {
+  overflow: visible;
 }
