@@ -4078,8 +4078,11 @@ html[data-theme="light"] .card-metro-svg .ctx-cbsa { stroke: #1c1f24; }
     width: 100%;
     box-sizing: border-box;
   }
-  .card-map.has-metro-map.legend-open + .legend-dock {
+  /* Dock lives after .card-pane, outside .card-crop's fixed height / overflow:hidden. */
+  .stage:has(.card-map.legend-open) > .legend-dock {
     display: block;
+    grid-column: 1;
+    grid-row: 4;
   }
   .legend-dock .metro-map-legend {
     display: block;

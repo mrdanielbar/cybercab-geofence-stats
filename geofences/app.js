@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.4d";
+const APP_VERSION = "v1.023.4d.1";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
 const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
@@ -4162,12 +4162,31 @@ function syncCongToggles() {
   });
 }
 
+function legendDockFor(host) {
+  if (!host) return null;
+  const stage = host.closest(".stage");
+  if (stage) {
+    const d = stage.querySelector(":scope > .legend-dock");
+    if (d) return d;
+  }
+  const nxt = host.nextElementSibling;
+  if (nxt && nxt.classList.contains("legend-dock")) return nxt;
+  return null;
+}
+
 function placeLegendDock(host) {
   if (!host || !host.classList.contains("card-map")) return;
-  let dock = host.nextElementSibling;
-  if (!dock || !dock.classList.contains("legend-dock")) {
+  const stage = host.closest(".stage");
+  const pane = stage && stage.querySelector(":scope > .card-pane");
+  let dock = legendDockFor(host);
+  if (!dock) {
     dock = document.createElement("div");
     dock.className = "legend-dock";
+  }
+  /* Sit after the map pane, not inside .card-crop (fixed height + overflow:hidden). */
+  if (stage && pane) {
+    if (dock.previousElementSibling !== pane) pane.after(dock);
+  } else if (host.nextElementSibling !== dock) {
     host.after(dock);
   }
   const legend = host.querySelector(":scope > .metro-map-legend") || dock.querySelector(".metro-map-legend");
@@ -4208,8 +4227,9 @@ function renderMetroCardMaps(city) {
   document.querySelectorAll(".card-map-inner").forEach((inner) => {
     const host = inner.closest(".card-map") || inner.parentElement || inner;
     const svg = inner.querySelector(".card-metro-svg");
+    const existingDock = legendDockFor(host);
     const legend = host.querySelector(".metro-map-legend")
-      || (host.nextElementSibling && host.nextElementSibling.classList.contains("legend-dock") && host.nextElementSibling.querySelector(".metro-map-legend"))
+      || (existingDock && existingDock.querySelector(".metro-map-legend"))
       || inner.querySelector(".metro-map-legend");
     const has = !!(rec && rec.paths && rec.paths.metro && rec.paths.geofence);
     const noCity = !!(rec && rec.has_city === false);
@@ -4335,22 +4355,7 @@ function renderMetroCardMaps(city) {
     }
     renderCongestionRoutes(svg, city && city.slug);
     if (host !== inner) {
-      let dock = host.nextElementSibling;
-      if (!dock || !dock.classList.contains("legend-dock")) {
-        dock = document.createElement("div");
-        dock.className = "legend-dock";
-        host.after(dock);
-      }
-      const legend = host.querySelector(":scope > .metro-map-legend");
-      const tog = host.querySelector(":scope > .cong-toggle");
-      const narrow = window.matchMedia("(max-width: 600px)").matches;
-      if (narrow) {
-        if (legend) dock.appendChild(legend);
-        if (tog) dock.appendChild(tog);
-      } else {
-        if (legend && legend.parentElement === dock) host.appendChild(legend);
-        if (tog && tog.parentElement === dock) host.appendChild(tog);
-      }
+      placeLegendDock(host);
       if (!host.querySelector(":scope > .legend-chip")) {
         const chip = document.createElement("button");
         chip.type = "button";
