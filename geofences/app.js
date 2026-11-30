@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.4b.3";
+const APP_VERSION = "v1.023.4d";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
 const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
@@ -4073,15 +4073,27 @@ function layoutSpillMuniLabels(svg) {
   const m = inner && /scale\(([\d.]+)\)/.exec(inner.style.transform || "");
   const z = m ? Math.max(1, Number(m[1]) || 1) : 1;
   svg.style.setProperty("--card-z", String(z));
+  const overlaps = (a) => placed.some((p) => !(a.x + a.width + 2 <= p.x || p.x + p.width + 2 <= a.x || a.y + a.height + 2 <= p.y || p.y + p.height + 2 <= a.y));
   for (const item of boxes) {
-    if (!item.b) { item.el.setAttribute("visibility", "hidden"); continue; }
-    const a = item.b;
-    const hit = placed.some((p) => !(a.x + a.width + 2 <= p.x || p.x + p.width + 2 <= a.x || a.y + a.height + 2 <= p.y || p.y + p.height + 2 <= a.y));
-    if (hit) item.el.setAttribute("visibility", "hidden");
-    else {
-      item.el.removeAttribute("visibility");
-      placed.push(a);
+    const el = item.el;
+    if (el.dataset.x0 == null) { el.dataset.x0 = el.getAttribute("x"); el.dataset.y0 = el.getAttribute("y"); }
+    const x0 = Number(el.dataset.x0), y0 = Number(el.dataset.y0);
+    el.setAttribute("x", x0); el.setAttribute("y", y0);
+    let b0 = null;
+    try { b0 = el.getBBox(); } catch (err) { b0 = null; }
+    if (!b0) { el.setAttribute("visibility", "hidden"); continue; }
+    /* Try the anchor, then nudge above/below/left/right before hiding. */
+    const dy = b0.height * 1.1, dx = b0.width * 0.6;
+    const tries = [[0, 0], [0, -dy], [0, dy], [dx, 0], [-dx, 0], [dx, -dy], [-dx, -dy], [dx, dy], [-dx, dy]];
+    let ok = null;
+    for (const [ox, oy] of tries) {
+      const a = { x: b0.x + ox, y: b0.y + oy, width: b0.width, height: b0.height };
+      if (!overlaps(a)) { ok = { a, ox, oy }; break; }
     }
+    if (!ok) { el.setAttribute("visibility", "hidden"); continue; }
+    el.setAttribute("x", x0 + ok.ox); el.setAttribute("y", y0 + ok.oy);
+    el.removeAttribute("visibility");
+    placed.push(ok.a);
   }
 }
 
@@ -4150,6 +4162,33 @@ function syncCongToggles() {
   });
 }
 
+function placeLegendDock(host) {
+  if (!host || !host.classList.contains("card-map")) return;
+  let dock = host.nextElementSibling;
+  if (!dock || !dock.classList.contains("legend-dock")) {
+    dock = document.createElement("div");
+    dock.className = "legend-dock";
+    host.after(dock);
+  }
+  const legend = host.querySelector(":scope > .metro-map-legend") || dock.querySelector(".metro-map-legend");
+  const tog = host.querySelector(":scope > .cong-toggle") || dock.querySelector(".cong-toggle");
+  const narrow = window.matchMedia("(max-width: 600px)").matches;
+  if (narrow) {
+    if (legend) dock.appendChild(legend);
+    if (tog) dock.appendChild(tog);
+  } else {
+    if (legend && legend.parentElement === dock) host.appendChild(legend);
+    if (tog && tog.parentElement === dock) host.appendChild(tog);
+  }
+}
+function setupLegendDockResize() {
+  if (setupLegendDockResize._on) return;
+  setupLegendDockResize._on = true;
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".card-map.has-metro-map").forEach(placeLegendDock);
+  });
+}
+
 function setupCongToggles() {
   document.querySelectorAll(".cong-toggle").forEach((box) => {
     if (box.dataset.ready) return;
@@ -4169,7 +4208,9 @@ function renderMetroCardMaps(city) {
   document.querySelectorAll(".card-map-inner").forEach((inner) => {
     const host = inner.closest(".card-map") || inner.parentElement || inner;
     const svg = inner.querySelector(".card-metro-svg");
-    const legend = host.querySelector(".metro-map-legend") || inner.querySelector(".metro-map-legend");
+    const legend = host.querySelector(".metro-map-legend")
+      || (host.nextElementSibling && host.nextElementSibling.classList.contains("legend-dock") && host.nextElementSibling.querySelector(".metro-map-legend"))
+      || inner.querySelector(".metro-map-legend");
     const has = !!(rec && rec.paths && rec.paths.metro && rec.paths.geofence);
     const noCity = !!(rec && rec.has_city === false);
     inner.classList.toggle("has-metro-map", has);
@@ -4293,10 +4334,43 @@ function renderMetroCardMaps(city) {
       }
     }
     renderCongestionRoutes(svg, city && city.slug);
+    if (host !== inner) {
+      let dock = host.nextElementSibling;
+      if (!dock || !dock.classList.contains("legend-dock")) {
+        dock = document.createElement("div");
+        dock.className = "legend-dock";
+        host.after(dock);
+      }
+      const legend = host.querySelector(":scope > .metro-map-legend");
+      const tog = host.querySelector(":scope > .cong-toggle");
+      const narrow = window.matchMedia("(max-width: 600px)").matches;
+      if (narrow) {
+        if (legend) dock.appendChild(legend);
+        if (tog) dock.appendChild(tog);
+      } else {
+        if (legend && legend.parentElement === dock) host.appendChild(legend);
+        if (tog && tog.parentElement === dock) host.appendChild(tog);
+      }
+      if (!host.querySelector(":scope > .legend-chip")) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "legend-chip";
+        chip.textContent = "Legend";
+        chip.setAttribute("aria-expanded", "false");
+        chip.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const open = host.classList.toggle("legend-open");
+          chip.setAttribute("aria-expanded", open ? "true" : "false");
+          chip.textContent = open ? "Hide legend" : "Legend";
+        });
+        host.appendChild(chip);
+      }
+    }
     setupCardMapNav(host);
     if (host._cardNav) host._cardNav.reset();
     requestAnimationFrame(() => { layoutSpillMuniLabels(svg); applyCongestionStyles(svg); });
     setupCongToggles();
+    setupLegendDockResize();
   });
 }
 
@@ -4386,6 +4460,8 @@ function setupCardMapNav(host) {
   const apply = () => {
     inner.style.transformOrigin = "0 0";
     inner.style.transform = "translate(" + st.tx + "px, " + st.ty + "px) scale(" + st.z + ")";
+    const zsvg = inner.querySelector(".card-metro-svg");
+    if (zsvg) zsvg.style.setProperty("--card-z", String(Math.max(1, st.z || 1)));
     if (!spillRaf) {
       spillRaf = requestAnimationFrame(() => {
         spillRaf = 0;
