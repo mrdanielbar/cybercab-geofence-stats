@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.4b.1";
+const APP_VERSION = "v1.023.4b.2";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
 const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
@@ -4046,6 +4046,45 @@ function svgEl(name, attrs) {
   return el;
 }
 
+
+function layoutSpillMuniLabels(svg) {
+  if (!svg) return;
+  const labels = [...svg.querySelectorAll(".spill-muni-label")];
+  if (!labels.length) return;
+  const vb = (svg.getAttribute("viewBox") || "0 0 1000 1000").trim().split(/[\s,]+/).map(Number);
+  const vw = (vb.length === 4 && vb[2]) ? vb[2] : 1000;
+  const sr = svg.getBoundingClientRect();
+  const screenW = sr.width || 1;
+  const fontU = Math.max(12, 11 * (vw / screenW));
+  const haloU = Math.max(2.5, fontU * 0.22);
+  labels.forEach((el) => {
+    el.setAttribute("font-size", fontU.toFixed(2));
+    el.setAttribute("stroke-width", haloU.toFixed(2));
+  });
+  const boxes = labels.map((el) => {
+    try { return { el, b: el.getBBox() }; } catch (err) { return { el, b: null }; }
+  });
+  const placed = [];
+  svg.querySelectorAll(".metro-label").forEach((el) => {
+    try { const b = el.getBBox(); if (b && b.width) placed.push(b); } catch (err) { /* not ready */ }
+  });
+  /* Outline stroke stays ~1.15 screen px under the card-map CSS zoom. */
+  const inner = svg.closest(".card-map-inner");
+  const m = inner && /scale\(([\d.]+)\)/.exec(inner.style.transform || "");
+  const z = m ? Math.max(1, Number(m[1]) || 1) : 1;
+  svg.style.setProperty("--card-z", String(z));
+  for (const item of boxes) {
+    if (!item.b) { item.el.setAttribute("visibility", "hidden"); continue; }
+    const a = item.b;
+    const hit = placed.some((p) => !(a.x + a.width + 2 <= p.x || p.x + p.width + 2 <= a.x || a.y + a.height + 2 <= p.y || p.y + p.height + 2 <= a.y));
+    if (hit) item.el.setAttribute("visibility", "hidden");
+    else {
+      item.el.removeAttribute("visibility");
+      placed.push(a);
+    }
+  }
+}
+
 function renderMetroCardMaps(city) {
   const rec = metroRecFor(city && city.slug);
   document.querySelectorAll(".card-map-inner").forEach((inner) => {
@@ -4128,6 +4167,25 @@ function renderMetroCardMaps(city) {
       text.textContent = rec.label.text;
       svg.appendChild(text);
     }
+    const munis = rec.spill_munis || [];
+    for (const m of munis) {
+      if (!m || !m.path) continue;
+      const el = addPath(m.path, "spill-muni");
+      if (el && m.name) el.setAttribute("data-muni", m.name);
+    }
+    for (const m of munis) {
+      if (!m || !m.name || m.label_x == null || m.label_y == null) continue;
+      const tx = svgEl("text", {
+        class: "spill-muni-label",
+        x: m.label_x,
+        y: m.label_y,
+        "text-anchor": "middle",
+        dy: "0.35em",
+        "data-muni": m.name,
+      });
+      tx.textContent = m.name;
+      svg.appendChild(tx);
+    }
     if (legend) {
       legend.hidden = false;
       legend.querySelectorAll(".lg-extra").forEach((el) => el.remove());
@@ -4149,9 +4207,11 @@ function renderMetroCardMaps(city) {
         addRow("lg-na", "", name + " area: n/a");
       }
       if (ctx.range && rng && rng.label) addRow("", "sw-range", rng.label);
+      if (munis.length) addRow("", "sw-spill", "Other municipalities");
     }
     setupCardMapNav(host);
     if (host._cardNav) host._cardNav.reset();
+    requestAnimationFrame(() => layoutSpillMuniLabels(svg));
   });
 }
 
@@ -4237,9 +4297,16 @@ function setupCardMapNav(host) {
   const inner = host.querySelector(".card-map-inner");
   if (!inner) return null;
   const st = { z: 1, tx: 0, ty: 0 };
+  let spillRaf = 0;
   const apply = () => {
     inner.style.transformOrigin = "0 0";
     inner.style.transform = "translate(" + st.tx + "px, " + st.ty + "px) scale(" + st.z + ")";
+    if (!spillRaf) {
+      spillRaf = requestAnimationFrame(() => {
+        spillRaf = 0;
+        layoutSpillMuniLabels(inner.querySelector(".card-metro-svg"));
+      });
+    }
   };
   const reset = () => { st.userMoved = false; fitCardMapToContent(host, st, apply); };
   const zoomAt = (factor, cx, cy) => {

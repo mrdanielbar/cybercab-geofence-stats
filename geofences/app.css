@@ -3531,6 +3531,38 @@ html[data-theme="light"] {
   pointer-events: none;
 }
 
+.card-metro-svg .spill-muni {
+  fill: none;
+  stroke: #e8d9a8;
+  stroke-width: calc(1.15px / var(--card-z, 1));
+  stroke-opacity: 0.9;
+  vector-effect: non-scaling-stroke;
+}
+html[data-theme="light"] .card-metro-svg .spill-muni {
+  stroke: #6b5720;
+}
+.card-metro-svg .spill-muni-label {
+  fill: #f3ebd0;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-weight: 650;
+  paint-order: stroke;
+  stroke: var(--card-crop-bg);
+  text-anchor: middle;
+  pointer-events: none;
+}
+html[data-theme="light"] .card-metro-svg .spill-muni-label {
+  fill: #3f3412;
+}
+.metro-map-legend .sw-spill {
+  background: transparent;
+  border: 1.4px solid #e8d9a8;
+  height: 11px;
+}
+html[data-theme="light"] .metro-map-legend .sw-spill {
+  border-color: #6b5720;
+}
+
+
 .metro-map-legend {
   display: none;
   position: absolute;
