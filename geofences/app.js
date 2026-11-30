@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.4b.2";
+const APP_VERSION = "v1.023.4b.3";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
 const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
@@ -4085,6 +4085,85 @@ function layoutSpillMuniLabels(svg) {
   }
 }
 
+
+function congestionMode() {
+  return state.cardCongMode === "routes" ? "routes" : "congested";
+}
+
+function congSegStyle(score, z) {
+  const plain = congestionMode() === "routes";
+  const t = (score == null || !Number.isFinite(Number(score))) ? 0.45 : Math.max(0, Math.min(1, Number(score)));
+  const zSafe = Math.max(1, z || 1);
+  if (plain) {
+    return { stroke: "rgba(176,180,186,0.72)", width: (1.15 / zSafe).toFixed(2) + "px" };
+  }
+  const r = Math.round(90 + t * 165);
+  const g = Math.round(94 + t * 161);
+  const b = Math.round(100 + t * 155);
+  return { stroke: "rgb(" + r + "," + g + "," + b + ")", width: ((1.05 + t * 3.4) / zSafe).toFixed(2) + "px" };
+}
+
+function cardZoom(svg) {
+  const inner = svg && svg.closest(".card-map-inner");
+  const m = inner && /scale\(([\d.]+)\)/.exec(inner.style.transform || "");
+  return m ? Math.max(1, Number(m[1]) || 1) : 1;
+}
+
+function applyCongestionStyles(svg) {
+  if (!svg) return;
+  const z = cardZoom(svg);
+  svg.querySelectorAll(".cong-seg").forEach((el) => {
+    const st = congSegStyle(Number(el.getAttribute("data-score")), z);
+    el.setAttribute("stroke", st.stroke);
+    el.setAttribute("stroke-width", st.width);
+  });
+}
+
+function renderCongestionRoutes(svg, slug) {
+  if (!svg) return;
+  svg.querySelectorAll(".cong-routes").forEach((el) => el.remove());
+  const pack = (state.congestionRoutes && state.congestionRoutes.cities) || {};
+  const rec = pack[slug];
+  const routes = rec && rec.routes;
+  if (!routes || !routes.length) return;
+  const g = svgEl("g", { class: "cong-routes", "aria-hidden": "true" });
+  for (const rt of routes) {
+    if (!rt || !rt.d) continue;
+    const el = svgEl("path", { class: "cong-seg", d: rt.d, "data-score": rt.score == null ? "" : String(rt.score), "data-class": rt.class || "" });
+    g.appendChild(el);
+  }
+  /* Under other fleets and the geofence so service areas stay readable. */
+  const anchor = svg.querySelector(".fleet-area, .geofence-area, .range-line, .spill-muni, .metro-label");
+  if (anchor) svg.insertBefore(g, anchor);
+  else svg.appendChild(g);
+  applyCongestionStyles(svg);
+}
+
+function syncCongToggles() {
+  const mode = congestionMode();
+  document.querySelectorAll(".cong-toggle button[data-cong]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", btn.getAttribute("data-cong") === mode ? "true" : "false");
+  });
+  document.querySelectorAll(".card-metro-svg").forEach((svg) => applyCongestionStyles(svg));
+  document.querySelectorAll(".lg-cong").forEach((el) => {
+    el.hidden = mode !== "congested";
+  });
+}
+
+function setupCongToggles() {
+  document.querySelectorAll(".cong-toggle").forEach((box) => {
+    if (box.dataset.ready) return;
+    box.dataset.ready = "1";
+    box.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("button[data-cong]");
+      if (!btn) return;
+      state.cardCongMode = btn.getAttribute("data-cong") === "routes" ? "routes" : "congested";
+      syncCongToggles();
+    });
+  });
+  syncCongToggles();
+}
+
 function renderMetroCardMaps(city) {
   const rec = metroRecFor(city && city.slug);
   document.querySelectorAll(".card-map-inner").forEach((inner) => {
@@ -4208,10 +4287,16 @@ function renderMetroCardMaps(city) {
       }
       if (ctx.range && rng && rng.label) addRow("", "sw-range", rng.label);
       if (munis.length) addRow("", "sw-spill", "Other municipalities");
+      const congPack = ((state.congestionRoutes && state.congestionRoutes.cities) || {})[city && city.slug];
+      if (congPack && congPack.routes && congPack.routes.length) {
+        addRow("lg-cong", "sw-cong", "Congestion (est.)");
+      }
     }
+    renderCongestionRoutes(svg, city && city.slug);
     setupCardMapNav(host);
     if (host._cardNav) host._cardNav.reset();
-    requestAnimationFrame(() => layoutSpillMuniLabels(svg));
+    requestAnimationFrame(() => { layoutSpillMuniLabels(svg); applyCongestionStyles(svg); });
+    setupCongToggles();
   });
 }
 
@@ -4304,7 +4389,9 @@ function setupCardMapNav(host) {
     if (!spillRaf) {
       spillRaf = requestAnimationFrame(() => {
         spillRaf = 0;
-        layoutSpillMuniLabels(inner.querySelector(".card-metro-svg"));
+        const _svg = inner.querySelector(".card-metro-svg");
+        layoutSpillMuniLabels(_svg);
+        applyCongestionStyles(_svg);
       });
     }
   };
@@ -6006,16 +6093,19 @@ async function init() {
     loadJSON("data/robotaxi_stage.json").catch(() => ({ cities: [] })),
     loadJSON("data/us_urban_density.json").catch(() => ({ points: [] })),
     loadJSON("data/metro-card-maps.json").catch(() => ({ cities: {} })),
+    loadJSON("data/congestion_routes.json").catch(() => ({ cities: {} })),
     ...state.cities.map((c) => loadJSON(c.geojson)),
   ]);
   const urbanPack = feats.shift();
   const metroMaps = feats.shift();
+  const congestionRoutes = feats.shift();
   state.usOutline = outline;
   state.censusPoints = (censusPack && censusPack.points) || [];
   state.censusMeta = censusPack || {};
   state.countyDensity = densityPack || { counties: [], states: [] };
   state.urbanDensity = urbanPack || { points: [] };
   state.metroMaps = metroMaps || { cities: {} };
+  state.congestionRoutes = congestionRoutes || { cities: {} };
   state.avLaws = avLaws || { allows: [], na: [], restrict: [] };
   state.driveRange = driveRange || { origins: {} };
   (function ensureDriveMiles(pack) {
@@ -6059,6 +6149,11 @@ async function init() {
     const city = state.cities.find((c) => c.slug === state.selected);
     if (city) renderSatSpark(city);
     if (city) fillFullCardDetails(city);
+    if (city) {
+      /* Week since spotted comes from the growth model; refresh the fleet line once it loads. */
+      setOtherFleets("stat-other", "other-info-text", city.slug);
+      setOtherFleets("full-stat-other", "full-other-info-text", city.slug);
+    }
     renderCityTiles();
   });
   const lookup = $("#lookup-form");

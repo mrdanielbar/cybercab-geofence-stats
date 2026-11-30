@@ -79,6 +79,7 @@ def viewport_for(spec, places, cbsa):
         "minx": minx, "miny": miny, "maxx": maxx, "maxy": maxy,
         "sx": sx, "sy": sy, "height": height,
         "clip": shp_box(minx, miny, maxx, maxy),
+        "range_g": range_g,
     }
 
 
