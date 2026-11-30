@@ -269,7 +269,8 @@ button:disabled { opacity: 0.55; cursor: default; }
   background: transparent;
   border: 0;
 }
-.minimap svg { width: 100%; height: auto; display: block; }
+.minimap { overflow: hidden; }
+.minimap svg { width: 100%; height: auto; display: block; overflow: hidden; }
 .minimap .land { fill: var(--map-land); stroke: var(--map-stroke); stroke-width: 0.6; }
 .minimap .pin-group { outline: none; cursor: pointer; touch-action: none; }
 .minimap .pin-group.no-card,
@@ -279,19 +280,32 @@ button:disabled { opacity: 0.55; cursor: default; }
 .minimap .pin-hit { fill: transparent; pointer-events: auto; cursor: pointer; }
 
 .minimap .pin {
-  fill: #3a4048;
-  stroke: #c5cdd6;
+  fill: #3a3f46;
+  stroke: #6b727b;
   stroke-width: 1.3;
   cursor: pointer;
   transform-box: fill-box;
   transform-origin: center;
   transition: transform 190ms ease-out;
 }
-.minimap .pin.stage-none { fill: #3a4048; stroke: #c5cdd6; }
+.minimap .pin.stage-none { fill: #3a3f46; stroke: #6b727b; }
+.minimap .pin.stage-tesla,
+.minimap .pin.stage-other,
+.minimap .pin.selected { opacity: 1; }
 .minimap .pin.stage-prep { fill: #9aa3ad; stroke: #e8edf2; }
 .minimap .pin.stage-other { fill: #2c6ea3; stroke: #d4e6f5; }
-.minimap .pin.stage-tesla { fill: #3dc6ff; stroke: #f3f8ff; }
-.minimap .pin.selected { fill: var(--accent); stroke: #fff; stroke-width: 1.5; }
+.minimap .pin.stage-tesla { fill: var(--accent); stroke: #ffd0d0; }
+.minimap .pin.selected { /* selection is the white ring, not a fill override */ }
+.minimap .pin-sel-ring {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  pointer-events: none;
+}
+html[data-theme="light"] .minimap .pin-sel-ring {
+  stroke: #fff;
+  filter: drop-shadow(0 0 0.6px #1a1a1a) drop-shadow(0 0 0.6px #1a1a1a);
+}
 .minimap .pin.secondary { stroke-width: 1.3; }
 .minimap .pin-range-ring {
   fill: none;
@@ -309,10 +323,10 @@ button:disabled { opacity: 0.55; cursor: default; }
 .minimap .pin-reg-halo.allow { stroke: #3d8f62; }
 .minimap .pin-reg-halo.restrict { stroke: #a45a5a; }
 .minimap .pin-reg-halo.na { stroke: #8a9098; }
-html[data-theme="light"] .minimap .pin.stage-none { fill: #4a515a; stroke: #1c1f24; }
+html[data-theme="light"] .minimap .pin.stage-none { fill: #8a9098; stroke: #3a4048; }
 html[data-theme="light"] .minimap .pin.stage-prep { fill: #8b939c; stroke: #1c1f24; }
 html[data-theme="light"] .minimap .pin.stage-other { fill: #245e8c; stroke: #0c1220; }
-html[data-theme="light"] .minimap .pin.stage-tesla { fill: #1290c8; stroke: #0c1220; }
+html[data-theme="light"] .minimap .pin.stage-tesla { fill: var(--accent); stroke: #3a1010; }
 
 .us-map-legend {
   display: flex;
@@ -350,12 +364,13 @@ html[data-theme="light"] .minimap .pin.stage-tesla { fill: #1290c8; stroke: #0c1
 }
 .minimap .pin-label-group { cursor: pointer; pointer-events: auto; }
 .minimap .pin-label-group.no-card { cursor: default; }
-/* Geofence-city labels stay visible: name, then City #N · Metro #M, then sat.
-   Selected and hover are heavier, still with no frame. */
+/* Only the selected city's name is shown by default; other names appear on hover. */
 .minimap .pin-label-group:not(.selected):not(.is-hover) {
-  visibility: visible;
-  pointer-events: auto;
+  visibility: hidden;
+  pointer-events: none;
 }
+.minimap .pin-leader { visibility: hidden; }
+.minimap .pin-leader.is-on { visibility: visible; }
 .minimap .pin-label-bg {
   /* Keep a transparent hit area; do not draw a frame. */
   fill: transparent;
@@ -2834,6 +2849,9 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 .minimap-full svg { min-height: 62vh; }
 .minimap .pin.ghost { opacity: 0.34; }
 .minimap .pin.faint { opacity: 0.12; }
+.minimap .pin.stage-tesla,
+.minimap .pin.stage-other,
+.minimap .pin.selected { opacity: 1; }
 .minimap .pin-rank {
   font-size: 8.2px;
   font-weight: 600;
@@ -2875,7 +2893,25 @@ html[data-theme="light"] .us-map-hover {
 }
 .us-map-hover-name { font-weight: 700; font-size: 0.95rem; }
 .us-map-hover-rank { font-size: 0.82rem; margin-top: 2px; }
-.us-map-hover-pop, .us-map-hover-sat { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+.us-map-hover-pop, .us-map-hover-sat { display: none; }
+.us-map-hover-fleets, .us-map-hover-members { margin-top: 6px; }
+.us-map-hover-fleets-label, .us-map-hover-members-label {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.us-map-hover-fleet, .us-map-hover-member {
+  font-size: 0.78rem;
+  line-height: 1.3;
+  padding-left: 0.75em;
+  position: relative;
+}
+.us-map-hover-fleet::before, .us-map-hover-member::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+}
 .us-map-legend-swatch.ghost,
 .us-map-legend-swatch.faint {
   background: var(--muted);
@@ -3021,6 +3057,9 @@ html[data-theme="light"] .us-reg-na.hatch { stroke: #4a5058; }
   stroke: none;
   pointer-events: none;
 }
+.minimap .us-drive-hours-stack {
+  text-anchor: start;
+}
 .minimap .us-drive-hours {
   font-size: 7.5px;
   font-weight: 650;
@@ -3032,5 +3071,138 @@ html[data-theme="light"] .us-reg-na.hatch { stroke: #4a5058; }
   pointer-events: none;
 }
 .minimap .pin.in-range { opacity: 1; }
-.minimap .pin.in-range.selected { fill: var(--accent); stroke: #fff; }
+.minimap .pin.in-range.selected { /* keep stage fill; selection is the white ring */ }
 html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
+
+
+/* v1.022.1 zoom controls and compact map (i) */
+.us-map-zoom-btns {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.us-map-zoom-btns button {
+  box-sizing: border-box;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-2);
+  color: var(--ink);
+  font: 650 16px/1 inherit;
+  cursor: pointer;
+}
+.us-map-zoom-btns button[data-zoom="reset"] {
+  width: auto;
+  min-width: 36px;
+  padding: 0 6px;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+}
+.us-map-zoom-btns button:hover { background: var(--bg-3); }
+@media (max-width: 430px) {
+  .us-map-zoom-btns button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+}
+
+#overview-info-pop {
+  position: absolute;
+  left: auto;
+  right: 8px;
+  top: auto;
+  bottom: 48px;
+  z-index: 80;
+  width: 30%;
+  min-width: min(22rem, calc(100% - 16px));
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 8px 10px 8px;
+  font-size: 0.7rem;
+  line-height: 1.28;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+}
+#overview-info-pop[hidden] { display: none !important; }
+#overview-info-pop .overview-info-list {
+  list-style: disc;
+  margin: 0 0 6px;
+  padding: 0 0 0 1.1em;
+}
+#overview-info-pop .overview-info-list li { margin: 0 0 3px; }
+#overview-info-pop .overview-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin: 0 0 6px;
+}
+#overview-info-pop .overview-legend-title {
+  font-weight: 700;
+  margin: 0 0 3px;
+  grid-column: 1 / -1;
+}
+#overview-info-pop .overview-swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 2px;
+  white-space: nowrap;
+}
+#overview-info-pop .overview-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+}
+#overview-info-pop .overview-swatch.sq { border-radius: 3px; }
+#overview-info-pop .overview-sources {
+  margin: 4px 0 0;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+#overview-info-pop .overview-sources a { color: var(--accent); }
+@media (max-width: 430px) {
+  #overview-info-pop {
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: none;
+    height: auto;
+    border-radius: inherit;
+    padding: 6px 8px 8px;
+    font-size: 0.58rem;
+    line-height: 1.2;
+    overflow: visible;
+  }
+  #overview-info-pop .overview-info-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 8px;
+    margin: 0 0 4px;
+    padding: 0 0 0 1em;
+  }
+  #overview-info-pop .overview-info-list li { margin: 0; }
+  #overview-info-pop .overview-legend { gap: 2px 8px; margin: 0 0 3px; }
+  #overview-info-pop .overview-swatch-row { margin: 0; gap: 4px; }
+  #overview-info-pop .overview-swatch { width: 8px; height: 8px; }
+  #overview-info-pop .overview-sources { margin: 2px 0 0; font-size: 0.55rem; }
+}

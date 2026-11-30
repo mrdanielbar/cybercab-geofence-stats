@@ -12,8 +12,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.022">
-  <link rel="stylesheet" href="growth.css?v=1.022">
+  <link rel="stylesheet" href="app.css?v=1.022.1">
+  <link rel="stylesheet" href="growth.css?v=1.022.1">
   <script>
     (function () {
       var pref = "dark";
@@ -72,28 +72,51 @@
             <option value="city">City</option>
           </select>
         </label>
-        <label class="theme-picker">
-          <span class="theme-label">4-hr links</span>
-          <select id="us-map-links" aria-label="4-hour driving links">
-            <option value="auto">Selected or hovered</option>
-            <option value="all">Show all</option>
-          </select>
-        </label>
       </div>
       <div class="us-map-frame">
         <div id="minimap" class="minimap"></div>
+        <div class="us-map-zoom-btns" role="group" aria-label="Map zoom">
+          <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+          <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+          <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
+        </div>
         <button type="button" class="sat-info-btn overview-map-info-btn" id="btn-overview-info" aria-expanded="false" aria-controls="overview-info-pop" aria-label="How to use this page">i</button>
         <div class="sat-info-pop" id="overview-info-pop" hidden>
-          <p>Adoption modeling (est.). Pick cities to compare how each robotaxi fleet is growing toward a rough saturation goal (est.).</p>
-          <p>Figures are estimates. The US map shows every city in the top 50 U.S. incorporated places or the top 50 metros. Map labels show the city name and saturation only — ranks are not on the label. Hover a point or label for 1.5 seconds — or tap it — to open a small card with the city and metro ranks, population with units, robotaxi stage, and saturation. City ranks are incorporated places; metro ranks are metropolitan area population (Census Vintage 2025, 1 July 2025).</p>
-          <p>Circle size is metro-area population when a metro figure is available, otherwise city population, in four buckets (people): under 500,000; 500,000–1 million; 1–3 million; and over 3 million. Source: Census Vintage 2025, 1 July 2025.</p>
-          <p>Circle color is a discrete robotaxi stage, sourced only: dark grey with a brighter grey border = nothing yet (no source); brighter grey = rumors or prep; mid-dark blue = other companies operating public driverless robotaxi service (Waymo, Zoox, and similar, from official operator pages); a bright cyan = Tesla Robotaxi live (from Tesla’s Robotaxi page). The selected city is red. A city without a source stays nothing yet. Sources and as-of dates are in the stage data file.</p>
-          <p>When a robotaxi city is selected or hovered, the map draws driving routes to mainland U.S. cities and metros from the top-100 lists that are within a 4-hour drive, and highlights those destinations. Drive times are labeled in hours. The 4-hr links control can also show every such route at once. Routes and times come from the Open Source Routing Machine (OSRM) driving profile on the public demo server, using OpenStreetMap road data. The map is mainland United States only — Alaska and Hawaii are not shown. Source: https://router.project-osrm.org</p>
-          <p>The Map control has four modes: a blank base; a regulation map; a county population-density layer (people per square mile of land area; Census Vintage 2025 population, 1 July 2025, and Census 2024 1:20,000,000 cartographic boundaries); and a layered mode that keeps the density ramp and draws regulation as a state hatch and outline so city dots stay readable. In Regulation mode, the Show control adds a state-law halo around each city point (State still shades the states). Circle color stays the stage scale in every mode. State borders are drawn on every mode; they are bright in dark mode and dark in light mode. This map does not include separate city or metro polygon outlines (no city/metro boundary file is shipped with the page).</p>
-          <p>Regulation uses three classes from the Insurance Institute for Highway Safety table of November 2026. Allow (green): the table lists deployment and explicitly says Level 4 and Level 5 vehicles (or a vehicle with an automated driving system) do not require a licensed driver or operator in the vehicle, with no hedge. Restrict, or unfriendly (muted red): IIHS has no field named unfriendly, so this class is defined only from IIHS categories — testing-only (no general deployment), deployment that requires a licensed driver or operator in the vehicle including for an initial period, or a narrow non-general pilot (Virginia’s autonomous truck-mounted attenuator program only). n/a (grey): no law, a driver rule the table marks “not addressed,” or hedged wording (for example “appears”). The table is state-level. Source: https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws</p>
-          <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
-          <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
-        </div>
+          <ul class="overview-info-list">
+            <li>Top 50 U.S. cities and top 50 metros. Mainland U.S. only — Alaska and Hawaii are not shown.</li>
+            <li>Only the selected city’s name is labeled; other names appear on hover. Hover 1.5s or tap the card for ranks, stage, fleets, and member cities. No population or sat on the card.</li>
+            <li>Overlapping cities in the same Census metro merge into a rounded square (metro population, metro name, highest member stage). 4-hour routes target that marker.</li>
+            <li>4-hour drives, destination highlights, and hour pills appear only while hovering a robotaxi city — not from selection alone.</li>
+            <li>Zoom and pan: wheel or pinch, drag to pan, or use + / − / reset. Dots and labels stay the same screen size.</li>
+            <li>Blank mode is the U.S. outline only; other modes add state lines. Regulation: allow (green), restrict (muted red: testing-only, required in-vehicle driver including an initial period, or Virginia’s ATMA-only pilot), or n/a (grey: no law, “not addressed,” or hedged). No city/metro polygons. Card maps are all-vehicle traffic, not Tesla miles.</li>
+          </ul>
+          <div class="overview-legend">
+            <div class="overview-legend-title">Size (metro population, else city) · Stage (sourced)</div>
+            <div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="width:5px;height:5px;background:#8a9098;border-color:#3a4048"></span> under 500,000</div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="width:9px;height:9px;background:#8a9098;border-color:#3a4048"></span> 500,000–1 million</div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="width:14px;height:14px;background:#8a9098;border-color:#3a4048"></span> 1–3 million</div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="width:20px;height:20px;background:#8a9098;border-color:#3a4048"></span> over 3 million</div>
+            </div>
+            <div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#3a3f46;border-color:#6b727b"></span> nothing yet</div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#9aa3ad;border-color:#e8edf2"></span> rumors or prep</div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#2c6ea3;border-color:#d4e6f5"></span> other companies</div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#ff2d2d;border-color:#ffd0d0"></span> Tesla Robotaxi live</div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#2c6ea3;box-shadow:0 0 0 2px #fff,0 0 0 3px #333"></span> selected: white ring</div>
+              <div class="overview-swatch-row"><span class="overview-swatch sq" style="background:#ff2d2d;border-color:#ffd0d0"></span> merged metro</div>
+            </div>
+          </div>
+          <div class="overview-sources">Sources:
+            <a href="https://www.census.gov/programs-surveys/popest.html">Census Vintage 2025</a>,
+            <a href="https://www.tesla.com/robotaxi">Tesla Robotaxi</a>,
+            <a href="https://waymo.com/faq/">Waymo FAQ</a>,
+            <a href="https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws">IIHS Nov 2026</a>,
+            <a href="https://router.project-osrm.org">OSRM</a>,
+            <a href="https://www.bts.gov/ntad">FHWA HPMS 2024 / BTS</a>.
+            Figures are estimates.
+          </div>
+</div>
       </div>
     </div>
 
@@ -540,16 +563,14 @@
             <option value="city">City</option>
           </select>
         </label>
-        <label class="theme-picker">
-          <span class="theme-label">4-hr links</span>
-          <select id="us-map-links-full" aria-label="4-hour driving links">
-            <option value="auto">Selected or hovered</option>
-            <option value="all">Show all</option>
-          </select>
-        </label>
       </div>
       <div class="us-map-frame us-map-frame-full">
         <div id="us-map-expand" class="minimap minimap-full"></div>
+        <div class="us-map-zoom-btns" role="group" aria-label="Map zoom">
+          <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+          <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+          <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
+        </div>
       </div>
     </section>
         <section id="map-expand-view" class="map-expand-view" hidden>
@@ -684,8 +705,8 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.022"></script>
-  <script src="growth.js?v=1.022"></script>
+  <script src="app.js?v=1.022.1"></script>
+  <script src="growth.js?v=1.022.1"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

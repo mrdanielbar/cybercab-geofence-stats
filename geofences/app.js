@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.022";
+const APP_VERSION = "v1.022.1";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -335,16 +335,7 @@ function pinPopulationText(city) {
 function hoverLabelSize(city) {
   const name = String((city && (city.short_name || city.name)) || "");
   const nameW = name.length * 7.4;
-  const hasSat = !!(city && !city.censusOnly && !city.secondaryOnly);
-  let sat = "";
-  if (hasSat) {
-    const satPct = fmtPctWhole(city && city.pct_of_goal);
-    sat = satPct ? `sat ${satPct}` : "sat n/a";
-  }
-  const satW = sat ? sat.length * 5.2 : 0;
-  const lines = sat ? 2 : 1;
-  const h = lines === 2 ? 28 : 16;
-  return { w: Math.max(nameW, satW) + 8, h, sat, rank: "", pop: "", third: sat };
+  return { w: nameW + 8, h: 16, sat: "", rank: "", pop: "", third: "" };
 }
 
 function decodePolyline(str, precision) {
@@ -374,13 +365,21 @@ function decodePolyline(str, precision) {
   return coords;
 }
 
-function driveFocusSlug() {
+function driveFocusSlugs() {
   const pack = state.driveRange;
-  if (!pack || !pack.origins) return null;
-  const hover = state.usMapHoverSlug;
-  if (hover && pack.origins[hover]) return hover;
-  if (pack.origins[state.selected]) return state.selected;
-  return null;
+  if (!pack || !pack.origins) return [];
+  const hover = state.usMapHoverSlugs;
+  if (Array.isArray(hover) && hover.length) {
+    return hover.filter((s) => pack.origins[s]);
+  }
+  const one = state.usMapHoverSlug;
+  if (one && pack.origins[one]) return [one];
+  return [];
+}
+
+function driveFocusSlug() {
+  const slugs = driveFocusSlugs();
+  return slugs.length ? slugs[0] : null;
 }
 
 function circleHitsRect(cx, cy, r, x0, y0, x1, y1) {
@@ -484,10 +483,10 @@ function usRegClass(cityOrUsps) {
 }
 
 const POP_BUCKETS = [
-  { key: "lt500k", label: "under 500,000 people", min: 0, max: 500000, r: 2.4 },
-  { key: "500k-1m", label: "500,000–1 million people", min: 500000, max: 1000000, r: 3.3 },
-  { key: "1-3m", label: "1–3 million people", min: 1000000, max: 3000000, r: 4.4 },
-  { key: "gt3m", label: "over 3 million people", min: 3000000, max: Infinity, r: 5.6 },
+  { key: "lt500k", label: "under 500,000 people", min: 0, max: 500000, r: 2.5 },
+  { key: "500k-1m", label: "500,000–1 million people", min: 500000, max: 1000000, r: 4.5 },
+  { key: "1-3m", label: "1–3 million people", min: 1000000, max: 3000000, r: 7 },
+  { key: "gt3m", label: "over 3 million people", min: 3000000, max: Infinity, r: 10 },
 ];
 
 function pinPopForSize(city) {
@@ -506,8 +505,7 @@ function popBucket(pop) {
 }
 
 function pinRadiusFor(city, sel) {
-  const r = popBucket(pinPopForSize(city)).r;
-  return sel ? r + 1.2 : r;
+  return popBucket(pinPopForSize(city)).r;
 }
 
 function lookupStage(pinOrCity) {
@@ -538,6 +536,155 @@ function stageTitle(stage) {
   if (stage === "other_companies") return "Other companies operating";
   if (stage === "prep") return "Rumors or prep";
   return "Nothing yet";
+}
+
+const STAGE_RANK = { tesla_live: 3, other_companies: 2, prep: 1, nothing_yet: 0 };
+
+function shortMetroName(metroName) {
+  if (!metroName) return "Metro";
+  const s = String(metroName).replace(/,\s*[A-Z]{2}(-[A-Z]{2})?$/, "").trim();
+  const parts = s.split("-").map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 2) return parts[0] + "–" + parts[1];
+  return s;
+}
+
+function operatorNamesFromRow(row) {
+  if (!row || row.stage === "nothing_yet" || row.stage === "prep") return [];
+  const names = [];
+  if (row.stage === "tesla_live") names.push("Tesla Robotaxi");
+  const blob = ((row.source || "") + " " + (row.source_url || "")).toLowerCase();
+  if (blob.indexOf("waymo") >= 0 && names.indexOf("Waymo") < 0) names.push("Waymo");
+  if (blob.indexOf("zoox") >= 0 && names.indexOf("Zoox") < 0) names.push("Zoox");
+  for (const a of row.also || []) {
+    const op = a && a.operator ? String(a.operator).trim() : "";
+    if (op && names.indexOf(op) < 0) names.push(op);
+  }
+  return names;
+}
+
+function fleetNamesForPin(pin) {
+  const rows = [];
+  if (pin && pin.members && pin.members.length) {
+    for (const m of pin.members) if (m.stageRow) rows.push(m.stageRow);
+  } else if (pin && pin.stageRow) {
+    rows.push(pin.stageRow);
+  }
+  const names = [];
+  for (const row of rows) {
+    for (const n of operatorNamesFromRow(row)) {
+      if (names.indexOf(n) < 0) names.push(n);
+    }
+  }
+  return names;
+}
+
+function driveOriginSlugsForPin(pin) {
+  const pack = state.driveRange;
+  if (!pin || !pack || !pack.origins) return [];
+  const out = [];
+  const cands = (pin.members && pin.members.length) ? pin.members : [pin];
+  for (const p of cands) {
+    const s = p.opens || p.slug;
+    if (s && pack.origins[s] && out.indexOf(s) < 0) out.push(s);
+  }
+  return out;
+}
+
+function metroKeyOf(pin) {
+  const n = pin && pin.city && pin.city.metro_name;
+  return n ? String(n).trim().toLowerCase() : "";
+}
+
+function makeMetroPin(members) {
+  const metroName = (members[0].city && members[0].city.metro_name) || "";
+  const short = shortMetroName(metroName);
+  let sx = 0, sy = 0, wsum = 0;
+  for (const m of members) {
+    const w = Math.max(1, Number(m.city && m.city.city_pop) || 1);
+    sx += m.x * w; sy += m.y * w; wsum += w;
+  }
+  const x = sx / wsum, y = sy / wsum;
+  let best = members[0];
+  for (const m of members) {
+    const rb = STAGE_RANK[best.stage] || 0, rm = STAGE_RANK[m.stage] || 0;
+    if (rm > rb || (rm === rb && (Number(m.city && m.city.city_pop) || 0) > (Number(best.city && best.city.city_pop) || 0))) best = m;
+  }
+  const carded = members.filter((m) => m.hasCard).sort((a, b) => {
+    return (STAGE_RANK[b.stage] || 0) - (STAGE_RANK[a.stage] || 0)
+      || (Number(b.city && b.city.city_pop) || 0) - (Number(a.city && a.city.city_pop) || 0);
+  });
+  const primary = carded[0] || best;
+  const sel = members.some((m) => m.sel);
+  const city = {
+    slug: "metro:" + short.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    short_name: short,
+    name: short,
+    metro_name: metroName,
+    metro_pop: members[0].city && members[0].city.metro_pop,
+    metro_rank: members[0].city && members[0].city.metro_rank,
+    city_rank: null,
+    state: members[0].city && members[0].city.state,
+    censusOnly: members.every((m) => m.city && m.city.censusOnly),
+    secondaryOnly: members.every((m) => m.city && m.city.secondaryOnly),
+    pct_of_goal: null,
+  };
+  const band = members.some((m) => m.hasCard || m.band === "service") ? "service"
+    : (members.some((m) => m.band === "top50") ? "top50" : "next50");
+  return {
+    city,
+    slug: city.slug,
+    x, y,
+    sel,
+    hasCard: carded.length > 0,
+    secondary: members.every((m) => m.secondary),
+    opens: primary && (primary.opens || primary.slug),
+    primarySlug: primary && (primary.hasCard ? primary.slug : (primary.opens || primary.slug)),
+    members,
+    metroMerged: true,
+    shape: "square",
+    stage: best.stage,
+    stageRow: best.stageRow,
+    band,
+    r: pinRadiusFor(city, false),
+  };
+}
+
+function clusterDisplayPins(atomics, k) {
+  k = k || 1;
+  const n = atomics.length;
+  const parent = atomics.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const unite = (i, j) => { i = find(i); j = find(j); if (i !== j) parent[j] = i; };
+  const pad = 3;
+  for (let i = 0; i < n; i++) {
+    const ki = metroKeyOf(atomics[i]);
+    if (!ki) continue;
+    for (let j = i + 1; j < n; j++) {
+      if (metroKeyOf(atomics[j]) !== ki) continue;
+      const a = atomics[i], b = atomics[j];
+      const vis = Math.hypot(a.x - b.x, a.y - b.y) * k;
+      if (vis < a.r + b.r + pad) unite(i, j);
+    }
+  }
+  const groups = new Map();
+  atomics.forEach((p, i) => {
+    const r = find(i);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(p);
+  });
+  const out = [];
+  for (const g of groups.values()) {
+    if (g.length === 1) {
+      const p = g[0];
+      p.shape = "circle";
+      p.members = null;
+      p.metroMerged = false;
+      out.push(p);
+    } else {
+      out.push(makeMetroPin(g));
+    }
+  }
+  return out;
 }
 
 function densityFill(d) {
@@ -648,6 +795,12 @@ function buildMiniMap(host, opts) {
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", "Map of current Tesla Robotaxi geofences in the United States");
+  const geoG = document.createElementNS(svgNS, "g");
+  geoG.setAttribute("class", "us-map-geo");
+  const marksG = document.createElementNS(svgNS, "g");
+  marksG.setAttribute("class", "us-map-marks");
+  svg.appendChild(geoG);
+  svg.appendChild(marksG);
 
   const land = document.createElementNS(svgNS, "path");
   land.setAttribute("class", "land");
@@ -667,11 +820,11 @@ function buildMiniMap(host, opts) {
       p.setAttribute("fill", densityFill(cty.d));
       heat.appendChild(p);
     }
-    svg.appendChild(heat);
-    svg.appendChild(land);
+    geoG.appendChild(heat);
+    geoG.appendChild(land);
   } else {
     land.setAttribute("d", pathFromGeom(state.usOutline.geometry, projectConus));
-    svg.appendChild(land);
+    geoG.appendChild(land);
   }
   if (!svg.querySelector("defs.us-map-defs")) {
     const defs = document.createElementNS(svgNS, "defs");
@@ -698,7 +851,7 @@ function buildMiniMap(host, opts) {
     mkHatch("us-hatch-na-"+hid, "#6a7078");
     svg.appendChild(defs);
   }
-  if (state.countyDensity && state.countyDensity.states) {
+  if (mode !== "blank" && state.countyDensity && state.countyDensity.states) {
     const borders = document.createElementNS(svgNS, "g");
     borders.setAttribute("class", "us-state-borders");
     for (const st of state.countyDensity.states) {
@@ -708,7 +861,7 @@ function buildMiniMap(host, opts) {
       p.setAttribute("d", ringsToPath(st.r, project));
       borders.appendChild(p);
     }
-    svg.appendChild(borders);
+    geoG.appendChild(borders);
   }
   if ((mode === "regulation" || mode === "layered") && state.countyDensity && state.avLaws) {
     const layer = document.createElementNS(svgNS, "g");
@@ -722,9 +875,9 @@ function buildMiniMap(host, opts) {
       if (mode === "layered") p.setAttribute("fill", "url(#us-hatch-" + cls + "-" + ((host && host.id) ? host.id : "map") + ")");
       layer.appendChild(p);
     }
-    svg.appendChild(layer);
+    geoG.appendChild(layer);
   }
-  const pins = state.cities.map((city) => {
+  let pins = state.cities.map((city) => {
     const [x, y] = project(city.lon, city.lat);
     const sel = city.slug === state.selected;
     const secondary = SECONDARY_SLUGS.has(city.slug);
@@ -813,6 +966,9 @@ function buildMiniMap(host, opts) {
     pin.stage = pin.stageRow.stage || "nothing_yet";
     pin.r = pinRadiusFor(pin.city, pin.sel);
   }
+  const atomicPins = pins.slice();
+  const zoomK0 = (state.usMapZoom && state.usMapZoom.k) || 1;
+  pins = clusterDisplayPins(atomicPins, zoomK0);
 
   // Every city uses the same boxed label: name, rank, and sat share a center
   // x (text-anchor middle). Selected / hover is emphasis only (weight +
@@ -906,7 +1062,7 @@ function buildMiniMap(host, opts) {
   }
 
   const serviceSlugs = new Set((state.cities || []).map((c) => c.slug));
-  const labeledPins = pins.filter((p) => p.hasCard && serviceSlugs.has(p.slug) && !p.city.censusOnly);
+  const labeledPins = pins.filter((p) => p.metroMerged || (p.hasCard && serviceSlugs.has(p.slug) && !(p.city && p.city.censusOnly)));
   placeAllPinLabels(labeledPins);
 
   /* Tight viewBox around land, pins, and labels so the projection fills
@@ -935,14 +1091,23 @@ function buildMiniMap(host, opts) {
   }
   const vbPad = 16;
   const applyViewBox = () => {
+    if (svg.dataset.vbLocked) return;
     svg.setAttribute("viewBox", `${vx0 - vbPad} ${vy0 - vbPad} ${vx1 - vx0 + vbPad * 2} ${vy1 - vy0 + vbPad * 2}`);
   };
   applyViewBox();
+  svg.dataset.vbLocked = "1";
 
 
   function setPinEmphasis(pin, on) {
     if (pin && pin.group) pin.group.classList.toggle("is-hover", !!on);
     if (pin && pin.labelGroup) pin.labelGroup.classList.toggle("is-hover", !!on);
+    if (pin) {
+      const vis = !!(on || pin.sel);
+      svg.querySelectorAll('.pin-leader[data-slug="' + pin.slug + '"]').forEach((el) => {
+        el.style.visibility = vis ? "visible" : "hidden";
+        el.classList.toggle("is-on", vis);
+      });
+    }
   }
   let pinnedHover = null;
   function showHover(pin) {
@@ -964,32 +1129,79 @@ function buildMiniMap(host, opts) {
   for (const pin of pins) {
     const { city, x, y, sel } = pin;
     const g = document.createElementNS(svgNS, "g");
+    const square = pin.shape === "square" || pin.metroMerged;
     g.style.cursor = pin.hasCard ? "pointer" : "default";
-    g.setAttribute("class", "pin-group" + (sel ? " selected" : "") + (pin.hasCard ? "" : " no-card"));
+    g.setAttribute("class", "pin-group" + (sel ? " selected" : "") + (pin.hasCard ? "" : " no-card") + (square ? " metro" : ""));
     pin.group = g;
-    const circ = document.createElementNS(svgNS, "circle");
     const regCity = mode === "regulation" && grain === "city";
     if (regCity) pin.reg = usRegClass(pin.city);
+    const quiet = (pin.stage === "nothing_yet" || pin.stage === "prep") && !sel;
     const pinClass = [
       "pin",
       stageClass(pin.stage),
       sel ? "selected" : "",
       pin.secondary ? "secondary" : "",
+      quiet && pin.band === "next50" ? "faint" : "",
+      quiet && pin.band !== "next50" ? "ghost" : "",
+      square ? "pin-metro" : "",
       regCity && pin.reg ? "reg-ring-" + pin.reg : "",
     ].filter(Boolean).join(" ");
-    circ.setAttribute("class", pinClass);
-    circ.setAttribute("cx", x.toFixed(1));
-    circ.setAttribute("cy", y.toFixed(1));
-    circ.setAttribute("r", String(pin.r));
-    circ.setAttribute("data-slug", city.slug);
-    circ.setAttribute("data-stage", pin.stage || "nothing_yet");
+    let shape;
+    if (square) {
+      shape = document.createElementNS(svgNS, "rect");
+      shape.setAttribute("class", pinClass);
+      const s = pin.r * 2;
+      shape.setAttribute("x", (x - pin.r).toFixed(1));
+      shape.setAttribute("y", (y - pin.r).toFixed(1));
+      shape.setAttribute("width", s.toFixed(1));
+      shape.setAttribute("height", s.toFixed(1));
+      const rx = Math.max(2.2, pin.r * 0.28);
+      shape.setAttribute("rx", rx.toFixed(1));
+      shape.setAttribute("ry", rx.toFixed(1));
+    } else {
+      shape = document.createElementNS(svgNS, "circle");
+      shape.setAttribute("class", pinClass);
+      shape.setAttribute("cx", x.toFixed(1));
+      shape.setAttribute("cy", y.toFixed(1));
+      shape.setAttribute("r", String(pin.r));
+    }
+    shape.setAttribute("data-slug", city.slug);
+    shape.setAttribute("data-stage", pin.stage || "nothing_yet");
     if (regCity && pin.reg) {
-      const halo = document.createElementNS(svgNS, "circle");
+      const halo = document.createElementNS(svgNS, square ? "rect" : "circle");
       halo.setAttribute("class", "pin-reg-halo " + pin.reg);
-      halo.setAttribute("cx", x.toFixed(1));
-      halo.setAttribute("cy", y.toFixed(1));
-      halo.setAttribute("r", String(pin.r + 2.4));
+      if (square) {
+        const hr = pin.r + 2.4;
+        halo.setAttribute("x", (x - hr).toFixed(1));
+        halo.setAttribute("y", (y - hr).toFixed(1));
+        halo.setAttribute("width", (hr * 2).toFixed(1));
+        halo.setAttribute("height", (hr * 2).toFixed(1));
+        halo.setAttribute("rx", Math.max(2.4, hr * 0.28).toFixed(1));
+        halo.setAttribute("ry", Math.max(2.4, hr * 0.28).toFixed(1));
+      } else {
+        halo.setAttribute("cx", x.toFixed(1));
+        halo.setAttribute("cy", y.toFixed(1));
+        halo.setAttribute("r", String(pin.r + 2.4));
+      }
       g.appendChild(halo);
+    }
+    if (sel) {
+      const ring = document.createElementNS(svgNS, square ? "rect" : "circle");
+      ring.setAttribute("class", "pin-sel-ring");
+      const rr = pin.r + 2.8;
+      if (square) {
+        ring.setAttribute("x", (x - rr).toFixed(1));
+        ring.setAttribute("y", (y - rr).toFixed(1));
+        ring.setAttribute("width", (rr * 2).toFixed(1));
+        ring.setAttribute("height", (rr * 2).toFixed(1));
+        ring.setAttribute("rx", Math.max(2.6, rr * 0.28).toFixed(1));
+        ring.setAttribute("ry", Math.max(2.6, rr * 0.28).toFixed(1));
+      } else {
+        ring.setAttribute("cx", x.toFixed(1));
+        ring.setAttribute("cy", y.toFixed(1));
+        ring.setAttribute("r", String(rr));
+      }
+      g.appendChild(ring);
     }
     const hit = document.createElementNS(svgNS, "circle");
     hit.setAttribute("class", "pin-hit");
@@ -1000,7 +1212,8 @@ function buildMiniMap(host, opts) {
     pin.hit = hit;
     const activate = () => {
       if (!pin.hasCard) return;
-      selectCity(city.slug, { fromPicker: true, scrollToCard: true });
+      const slug = pin.primarySlug || pin.opens || city.slug;
+      selectCity(slug, { fromPicker: true, scrollToCard: true });
     };
     g.style.touchAction = "none";
     g.style.cursor = pin.hasCard ? "pointer" : "default";
@@ -1022,16 +1235,18 @@ function buildMiniMap(host, opts) {
       g.setAttribute("role", "img");
     }
     const rankTxt = pinRankText(city);
-    const popTxt = pinPopulationText(city);
-    g.setAttribute("aria-label", [city.name || city.short_name, rankTxt, popTxt].filter(Boolean).join(", "));
+    const memberTxt = pin.members && pin.members.length
+      ? pin.members.map((m) => (m.city && (m.city.short_name || m.city.name)) || "").filter(Boolean).join(", ")
+      : "";
+    g.setAttribute("aria-label", [city.name || city.short_name, rankTxt, memberTxt].filter(Boolean).join(", "));
     g.appendChild(hit);
-    g.appendChild(circ);
-    svg.appendChild(g);
+    g.appendChild(shape);
+    marksG.appendChild(g);
   }
 
   /* Selected pin last so it sits above every other pin. */
   const selectedPin = pins.find((p) => p.sel);
-  if (selectedPin && selectedPin.group) svg.appendChild(selectedPin.group);
+  if (selectedPin && selectedPin.group) marksG.appendChild(selectedPin.group);
 
   /* Labels in one layer above pins: name + sat only. Rank lives in the hover card. */
   const leadersG = document.createElementNS(svgNS, "g");
@@ -1046,14 +1261,16 @@ function buildMiniMap(host, opts) {
     if (len < pin.r + 5) continue;
     const s0 = (pin.r + 1) / len;
     const line = document.createElementNS(svgNS, "line");
-    line.setAttribute("class", "pin-leader");
+    line.setAttribute("class", "pin-leader" + (pin.sel ? " is-on" : ""));
+    line.setAttribute("data-slug", pin.slug);
     line.setAttribute("x1", (pin.x + dx * s0).toFixed(1));
     line.setAttribute("y1", (pin.y + dy * s0).toFixed(1));
     line.setAttribute("x2", qx.toFixed(1));
     line.setAttribute("y2", qy.toFixed(1));
+    if (!pin.sel) line.style.visibility = "hidden";
     leadersG.appendChild(line);
   }
-  svg.appendChild(leadersG);
+  marksG.appendChild(leadersG);
   const labelsG = document.createElementNS(svgNS, "g");
   labelsG.setAttribute("class", "pin-labels-layer");
   for (const pin of labeledPins) {
@@ -1117,12 +1334,13 @@ function buildMiniMap(host, opts) {
     labelsG.appendChild(lg);
   }
   if (selectedPin && selectedPin.labelGroup) labelsG.appendChild(selectedPin.labelGroup);
-  svg.appendChild(labelsG);
+  marksG.appendChild(labelsG);
 
   // Lookup marker, if any
   if (state.lookup) {
     const [x, y] = project(state.lookup.lon, state.lookup.lat);
     const m = document.createElementNS(svgNS, "circle");
+    m.setAttribute("class", "us-lookup-mark");
     m.setAttribute("cx", x.toFixed(1));
     m.setAttribute("cy", y.toFixed(1));
     m.setAttribute("r", "4");
@@ -1130,13 +1348,67 @@ function buildMiniMap(host, opts) {
     m.setAttribute("stroke", "#fff");
     m.setAttribute("stroke-width", "2");
     m.setAttribute("pointer-events", "none");
-    svg.appendChild(m);
+    marksG.appendChild(m);
   }
 
+  if (!state.usMapZoom) state.usMapZoom = { k: 1, tx: 0, ty: 0 };
+  const ptrs = new Map();
+  function viewBoxNums() {
+    const vb = (svg.getAttribute("viewBox") || ("0 0 " + W + " " + H)).trim().split(/[\s,]+/).map(Number);
+    return vb;
+  }
+  function zoomedPt(x, y) {
+    const z = state.usMapZoom || { k: 1, tx: 0, ty: 0 };
+    const vb = viewBoxNums();
+    const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2;
+    return [(x - cx) * z.k + cx + z.tx, (y - cy) * z.k + cy + z.ty];
+  }
+  function applyMapTransform() {
+    const z = state.usMapZoom || { k: 1, tx: 0, ty: 0 };
+    const vb = viewBoxNums();
+    const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2;
+    geoG.setAttribute("transform", "translate(" + z.tx + " " + z.ty + ") translate(" + cx + " " + cy + ") scale(" + z.k + ") translate(" + (-cx) + " " + (-cy) + ")");
+    const shift = (x, y) => {
+      const pt = zoomedPt(x, y);
+      return "translate(" + (pt[0] - x) + " " + (pt[1] - y) + ")";
+    };
+    for (const pin of pins) {
+      const t = shift(pin.x, pin.y);
+      if (pin.group) pin.group.setAttribute("transform", t);
+      if (pin.labelGroup) pin.labelGroup.setAttribute("transform", t);
+    }
+    svg.querySelectorAll(".pin-leader").forEach((ln) => {
+      const slug = ln.getAttribute("data-slug");
+      const pin = pins.find((pp) => pp.slug === slug);
+      if (pin) ln.setAttribute("transform", shift(pin.x, pin.y));
+    });
+    svg.querySelectorAll("[data-ax]").forEach((el) => {
+      el.setAttribute("transform", shift(+el.getAttribute("data-ax"), +el.getAttribute("data-ay")));
+    });
+    const lu = svg.querySelector(".us-lookup-mark");
+    if (lu) {
+      lu.setAttribute("transform", shift(+lu.getAttribute("cx"), +lu.getAttribute("cy")));
+    }
+  }
+  function zoomAt(vbX, vbY, newK) {
+    const z = state.usMapZoom || (state.usMapZoom = { k: 1, tx: 0, ty: 0 });
+    const k = z.k || 1;
+    const clamped = Math.min(12, Math.max(1, newK));
+    const vb = viewBoxNums();
+    const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2;
+    z.tx = vbX - cx - (vbX - cx - z.tx) * (clamped / k);
+    z.ty = vbY - cy - (vbY - cy - z.ty) * (clamped / k);
+    z.k = clamped;
+    applyMapTransform();
+  }
+  function resetZoom() {
+    state.usMapZoom = { k: 1, tx: 0, ty: 0 };
+    applyMapTransform();
+  }
   function clientToSvg(cx, cy) {
     const r = svg.getBoundingClientRect();
     if (!r.width || !r.height) return null;
-    const vb = (svg.getAttribute("viewBox") || ("0 0 " + W + " " + H)).trim().split(/[\s,]+/).map(Number);
+    const vb = viewBoxNums();
     const [vx, vy, vw, vh] = vb;
     return [vx + (cx - r.left) * (vw / r.width), vy + (cy - r.top) * (vh / r.height)];
   }
@@ -1151,13 +1423,14 @@ function buildMiniMap(host, opts) {
     const hitR = hitRadiusSvg();
     let best = null, bestD = Infinity;
     for (const pin of pins) {
-      const d = Math.hypot(pin.x - sx, pin.y - sy);
+      const zp = zoomedPt(pin.x, pin.y);
+      const d = Math.hypot(zp[0] - sx, zp[1] - sy);
       if (d <= hitR && d < bestD) { best = pin; bestD = d; }
-      if (pin.labelGroup) {
+      if (pin.labelGroup && pin.labelGroup.style.visibility !== "hidden") {
         const br = pin.labelGroup.getBoundingClientRect();
         if (br.width && cx >= br.left && cx <= br.right && cy >= br.top && cy <= br.bottom) {
-          best = pin;
-          bestD = 0;
+          const vis = pin.sel || pin.labelGroup.classList.contains("is-hover") || pin.labelGroup.classList.contains("selected");
+          if (vis) { best = pin; bestD = 0; }
         }
       }
     }
@@ -1165,42 +1438,121 @@ function buildMiniMap(host, opts) {
   }
 
   svg.style.touchAction = "none";
+  svg.style.overflow = "hidden";
   svg.addEventListener("pointerdown", (e) => {
     if (e.button != null && e.button !== 0) return;
+    const pt = clientToSvg(e.clientX, e.clientY);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, vb: pt });
+    const z = state.usMapZoom || (state.usMapZoom = { k: 1, tx: 0, ty: 0 });
+    if (ptrs.size === 2) {
+      const arr = Array.from(ptrs.values());
+      const dx = arr[0].x - arr[1].x, dy = arr[0].y - arr[1].y;
+      const mid = clientToSvg((arr[0].x + arr[1].x) / 2, (arr[0].y + arr[1].y) / 2);
+      svg._pinch = { dist: Math.hypot(dx, dy) || 1, mid: mid, k: z.k, tx: z.tx, ty: z.ty };
+      svg._armedSlug = null;
+      svg._panned = true;
+      return;
+    }
+    svg._panned = false;
+    svg._pan = pt ? { id: e.pointerId, x: pt[0], y: pt[1], tx: z.tx, ty: z.ty } : null;
+    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     const slug = pinSlugAt(e.clientX, e.clientY);
     if (!slug) {
       if (pinnedHover) hideHover(pinnedHover, true);
       return;
     }
-    e.preventDefault();
-    e.stopPropagation();
     svg._armedSlug = slug;
     svg._armedPtr = e.pointerId;
-    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  svg.addEventListener("pointermove", (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, vb: clientToSvg(e.clientX, e.clientY) });
+    if (svg._pinch && ptrs.size >= 2) {
+      const arr = Array.from(ptrs.values());
+      const dist = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y) || 1;
+      const mid = svg._pinch.mid;
+      if (mid) zoomAt(mid[0], mid[1], svg._pinch.k * (dist / svg._pinch.dist));
+      e.preventDefault();
+      return;
+    }
+    const pan = svg._pan;
+    if (!pan || pan.id !== e.pointerId) return;
+    const pt = clientToSvg(e.clientX, e.clientY);
+    if (!pt) return;
+    const dx = pt[0] - pan.x, dy = pt[1] - pan.y;
+    if (!svg._panned && Math.hypot(dx, dy) < 3) return;
+    svg._panned = true;
+    svg._armedSlug = null;
+    const z = state.usMapZoom || (state.usMapZoom = { k: 1, tx: 0, ty: 0 });
+    z.tx = pan.tx + dx;
+    z.ty = pan.ty + dy;
+    applyMapTransform();
+    e.preventDefault();
   });
   svg.addEventListener("pointerup", (e) => {
+    ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) svg._pinch = null;
+    const panned = svg._panned;
     const slug = svg._armedSlug;
     const ptr = svg._armedPtr;
+    if (svg._pan && svg._pan.id === e.pointerId) svg._pan = null;
     svg._armedSlug = null;
     svg._armedPtr = null;
+    svg._panned = false;
     try {
       if (svg.hasPointerCapture && svg.hasPointerCapture(e.pointerId)) svg.releasePointerCapture(e.pointerId);
     } catch (err) { /* ignore */ }
+    if (panned) return;
     if (!slug || (ptr != null && e.pointerId !== ptr)) return;
     const up = pinSlugAt(e.clientX, e.clientY) || slug;
-    const pin = pins.find((p) => p.slug === up);
+    const pin = pins.find((pp) => pp.slug === up);
     if (!pin) return;
     const touch = e.pointerType === "touch" || e.pointerType === "pen";
     if (touch || !pin.hasCard) {
       pinHoverLabel(pin);
       return;
     }
-    selectCity(up, { fromPicker: true, scrollToCard: true });
+    const go = pin.primarySlug || pin.opens || up;
+    selectCity(go, { fromPicker: true, scrollToCard: true });
   });
   svg.addEventListener("pointercancel", () => {
+    ptrs.clear();
+    svg._pinch = null;
+    svg._pan = null;
+    svg._panned = false;
     svg._armedSlug = null;
     svg._armedPtr = null;
   });
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const pt = clientToSvg(e.clientX, e.clientY);
+    if (!pt) return;
+    const z = state.usMapZoom || (state.usMapZoom = { k: 1, tx: 0, ty: 0 });
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    zoomAt(pt[0], pt[1], z.k * factor);
+  }, { passive: false });
+  host._mapZoom = { zoomAt, resetZoom, applyMapTransform, viewBoxNums };
+  const frame = host.parentElement;
+  if (frame && !frame._zoomBound) {
+    frame._zoomBound = true;
+    frame.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-zoom]");
+      if (!btn || !frame.contains(btn)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const mapHost = frame.querySelector(".minimap");
+      const api = mapHost && mapHost._mapZoom;
+      if (!api) return;
+      const z = state.usMapZoom || (state.usMapZoom = { k: 1, tx: 0, ty: 0 });
+      const vb = api.viewBoxNums();
+      const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2;
+      const act = btn.getAttribute("data-zoom");
+      if (act === "in") api.zoomAt(cx, cy, z.k * 1.35);
+      else if (act === "out") api.zoomAt(cx, cy, z.k / 1.35);
+      else if (act === "reset") api.resetZoom();
+    });
+  }
+  applyMapTransform();
 
   host.appendChild(svg);
   const hover = document.createElement("div");
@@ -1211,9 +1563,6 @@ function buildMiniMap(host, opts) {
     if (!pin) { hover.hidden = true; hover.innerHTML = ""; return; }
     const name = pin.city.short_name || pin.city.name || "";
     const rank = pinRankText(pin.city);
-    const pop = pinPopulationText(pin.city);
-    const hasSat = !pin.city.censusOnly && !pin.city.secondaryOnly;
-    const satPct = hasSat ? fmtPctWhole(pin.city.pct_of_goal) : "";
     const evStage = pin.stage || (pin.stageRow && pin.stageRow.stage) || "nothing_yet";
     hover.innerHTML = "";
     const n = document.createElement("div");
@@ -1224,19 +1573,52 @@ function buildMiniMap(host, opts) {
     rln.className = "us-map-hover-rank";
     rln.textContent = rank || "City n/a · Metro n/a";
     hover.appendChild(rln);
-    const p = document.createElement("div");
-    p.className = "us-map-hover-pop";
-    p.textContent = pop || "population n/a";
-    hover.appendChild(p);
     const st = document.createElement("div");
     st.className = "us-map-hover-stage";
     st.textContent = stageTitle(evStage);
     hover.appendChild(st);
-    const sEl = document.createElement("div");
-    sEl.className = "us-map-hover-sat";
-    sEl.textContent = satPct ? "sat " + satPct : "sat n/a";
-    hover.appendChild(sEl);
+    const fl = document.createElement("div");
+    fl.className = "us-map-hover-fleets";
+    const flh = document.createElement("div");
+    flh.className = "us-map-hover-fleets-label";
+    flh.textContent = "Robotaxi fleets";
+    fl.appendChild(flh);
+    const fleets = fleetNamesForPin(pin);
+    if (!fleets.length) {
+      const one = document.createElement("div");
+      one.className = "us-map-hover-fleet";
+      one.textContent = "none (sourced)";
+      fl.appendChild(one);
+    } else {
+      for (const f of fleets) {
+        const one = document.createElement("div");
+        one.className = "us-map-hover-fleet";
+        one.textContent = f;
+        fl.appendChild(one);
+      }
+    }
+    hover.appendChild(fl);
+    if (pin.members && pin.members.length) {
+      const ml = document.createElement("div");
+      ml.className = "us-map-hover-members";
+      const mh = document.createElement("div");
+      mh.className = "us-map-hover-members-label";
+      mh.textContent = "Cities";
+      ml.appendChild(mh);
+      const seen = new Set();
+      for (const m of pin.members) {
+        const nm = (m.city && (m.city.short_name || m.city.name)) || "";
+        if (!nm || seen.has(nm)) continue;
+        seen.add(nm);
+        const one = document.createElement("div");
+        one.className = "us-map-hover-member";
+        one.textContent = nm;
+        ml.appendChild(one);
+      }
+      hover.appendChild(ml);
+    }
     hover.hidden = false;
+
     const hr = host.getBoundingClientRect();
     const pinEl = pin.group || svg;
     const pr = pinEl.getBoundingClientRect();
@@ -1249,6 +1631,24 @@ function buildMiniMap(host, opts) {
     if (br.left < hr.left + 6) hover.style.transform = "translate(0, -100%)";
     if (br.right > hr.right - 6) hover.style.transform = "translate(-100%, -100%)";
     if (br.top < hr.top + 6) hover.style.transform = "translate(-50%, 10px)";
+    const overlapsHours = () => {
+      const hb = hover.getBoundingClientRect();
+      const els = host.querySelectorAll(".us-drive-hours, .us-drive-hours-bg, .us-drive-hours-stack-bg");
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        if (hb.left < r.right && hb.right > r.left && hb.top < r.bottom && hb.bottom > r.top) return true;
+      }
+      return false;
+    };
+    if (host.querySelector(".us-drive-hours")) {
+      hover.style.transform = "translate(-100%, -50%)";
+      let br2 = hover.getBoundingClientRect();
+      if (br2.left < hr.left + 6) hover.style.transform = "translate(0, -50%)";
+      br2 = hover.getBoundingClientRect();
+      if (overlapsHours()) hover.style.transform = "translate(-50%, 14px)";
+      br2 = hover.getBoundingClientRect();
+      if (br2.bottom > hr.bottom - 4) hover.style.transform = "translate(-100%, -50%)";
+    }
   };
   let hoverTimer = null;
   let hoverArmPin = null;
@@ -1280,10 +1680,14 @@ function buildMiniMap(host, opts) {
 
   function pinInDriveSet(pin, ids) {
     if (!ids || !ids.size) return false;
-    if (ids.has(pin.slug) || (pin.opens && ids.has(pin.opens))) return true;
-    if (pin.slug && pin.slug.indexOf("census-") === 0 && ids.has(pin.slug.slice(7))) return true;
-    const name = (pin.city && (pin.city.short_name || pin.city.name) || "").toLowerCase();
-    return !!(name && ids.has(name));
+    const cands = (pin.members && pin.members.length) ? pin.members.concat([pin]) : [pin];
+    for (const p of cands) {
+      if (ids.has(p.slug) || (p.opens && ids.has(p.opens))) return true;
+      if (p.slug && p.slug.indexOf("census-") === 0 && ids.has(p.slug.slice(7))) return true;
+      const name = (p.city && (p.city.short_name || p.city.name) || "").toLowerCase();
+      if (name && ids.has(name)) return true;
+    }
+    return false;
   }
   function drawDriveLayer() {
     const old = svg.querySelector(".us-drive-layer");
@@ -1297,22 +1701,40 @@ function buildMiniMap(host, opts) {
     hoursG.setAttribute("class", "us-drive-hours-layer");
     const highlight = new Set();
     if (pack && pack.origins) {
-      const links = state.usMapLinks || "auto";
-      const focus = driveFocusSlug();
-      const slugs = links === "all" ? Object.keys(pack.origins) : (focus ? [focus] : []);
-      const labelRoutes = (focus && pack.origins[focus] && pack.origins[focus].routes) || [];
-      const used = links === "all" ? slugs : (focus ? [focus] : []);
+      const used = driveFocusSlugs();
+      const hoverPin = pins.find((p) => driveOriginSlugsForPin(p).some((sl) => used.indexOf(sl) >= 0)) || null;
+      const skip = new Set();
+      if (hoverPin) {
+        const cands = (hoverPin.members && hoverPin.members.length) ? hoverPin.members : [hoverPin];
+        for (const p of cands) {
+          if (p.slug) skip.add(p.slug);
+          if (p.opens) skip.add(p.opens);
+          const nm = (p.city && (p.city.short_name || p.city.name) || "").toLowerCase();
+          if (nm) skip.add(nm);
+        }
+      }
+      const routeSkipped = (rt) => {
+        if (rt.slug && skip.has(rt.slug)) return true;
+        if (rt.id && skip.has("census-" + rt.id)) return true;
+        if (rt.name && skip.has(String(rt.name).toLowerCase())) return true;
+        return false;
+      };
+      const labelRoutes = [];
+      const bestGeom = new Map();
       for (const slug of used) {
         const rec = pack.origins[slug];
         if (!rec) continue;
-        const isFocus = slug === focus;
         for (const rt of rec.routes || []) {
-          if (isFocus || links === "all") {
-            highlight.add(rt.id);
-            if (rt.slug) highlight.add(rt.slug);
-            if (rt.name) highlight.add(String(rt.name).toLowerCase());
-          }
+          if (routeSkipped(rt)) continue;
+          highlight.add(rt.id);
+          if (rt.slug) highlight.add(rt.slug);
+          if (rt.name) highlight.add(String(rt.name).toLowerCase());
+          labelRoutes.push(rt);
           if (!rt.geometry) continue;
+          const hrNum = rt.hr != null ? Number(rt.hr) : (rt.sec / 3600);
+          const destKey = rt.slug || rt.id || String(rt.name || "");
+          const prev = bestGeom.get(destKey);
+          if (prev && Number.isFinite(prev.hr) && Number.isFinite(hrNum) && prev.hr <= hrNum) continue;
           const coords = decodePolyline(rt.geometry);
           if (coords.length < 2) continue;
           const pts = [];
@@ -1322,16 +1744,32 @@ function buildMiniMap(host, opts) {
             pts.push(project(coords[i][0], coords[i][1]));
           }
           if (pts.length < 2) continue;
-          let d = "";
-          for (let i = 0; i < pts.length; i++) d += (i ? "L" : "M") + pts[i][0].toFixed(1) + " " + pts[i][1].toFixed(1);
-          const path = document.createElementNS(svgNS, "path");
-          path.setAttribute("class", "us-drive-route" + (isFocus ? "" : " muted"));
-          path.setAttribute("d", d);
-          layer.appendChild(path);
+          bestGeom.set(destKey, { hr: hrNum, pts, rt });
         }
       }
-      const placedHours = [];
+      for (const rec of bestGeom.values()) {
+        let pts = rec.pts;
+        const dest = pins.find((pin) => {
+          const rt = rec.rt;
+          if (rt.slug && (pin.slug === rt.slug || pin.opens === rt.slug || pin.primarySlug === rt.slug)) return true;
+          if (pin.members && pin.members.some((m) => rt.slug && (m.slug === rt.slug || m.opens === rt.slug))) return true;
+          return false;
+        });
+        if (dest && pts.length) {
+          const last = pts[pts.length - 1];
+          if (Math.hypot(last[0] - dest.x, last[1] - dest.y) > 4) pts = pts.concat([[dest.x, dest.y]]);
+        }
+        let d = "";
+        for (let i = 0; i < pts.length; i++) d += (i ? "L" : "M") + pts[i][0].toFixed(1) + " " + pts[i][1].toFixed(1);
+        const path = document.createElementNS(svgNS, "path");
+        path.setAttribute("class", "us-drive-route");
+        path.setAttribute("d", d);
+        layer.appendChild(path);
+      }
 
+      const placedHours = [];
+      const MAX_PILL_DIST = 40;
+      const CLUSTER_DIST = 28;
       const pillBox = (cx, cy, text) => {
         const w = text.length * 4.8 + 8;
         const h = 12;
@@ -1343,16 +1781,24 @@ function buildMiniMap(host, opts) {
         }
         for (const pin of pins) {
           if (circleHitsRect(pin.x, pin.y, pin.r + 2.4, box.x0, box.y0, box.x1, box.y1)) return true;
-          if (pin.labelBox && rectsOverlap(box, pin.labelBox, 3)) return true;
+          if (pin.labelBox && (pin.sel || (pin.labelGroup && pin.labelGroup.classList.contains("is-hover"))) && rectsOverlap(box, pin.labelBox, 3)) return true;
         }
         return false;
       };
-      const pinForRoute = (rt) => pins.find((pin) => {
-        if (rt.slug && (pin.slug === rt.slug || pin.opens === rt.slug)) return true;
+      const routeHitsPin = (rt, pin) => {
+        if (rt.slug && (pin.slug === rt.slug || pin.opens === rt.slug || pin.primarySlug === rt.slug)) return true;
         if (rt.id && pin.slug === "census-" + rt.id) return true;
         const name = (pin.city && (pin.city.short_name || pin.city.name) || "").toLowerCase();
-        return !!(name && name === String(rt.name || "").toLowerCase());
-      });
+        if (name && name === String(rt.name || "").toLowerCase()) return true;
+        return false;
+      };
+      const pinForRoute = (rt) => {
+        for (const pin of pins) {
+          if (routeHitsPin(rt, pin)) return pin;
+          if (pin.members && pin.members.some((m) => routeHitsPin(rt, m))) return pin;
+        }
+        return null;
+      };
       const destName = (rt, dest) => {
         if (rt && rt.name) return String(rt.name);
         if (dest && dest.city) return dest.city.short_name || dest.city.name || "";
@@ -1364,20 +1810,60 @@ function buildMiniMap(host, opts) {
         const name = destName(rt, dest);
         return (name ? name + " " : "") + hrNum.toFixed(1) + " hr";
       };
-      const routesOrdered = [...labelRoutes].sort((a, b) => {
-        const pa = pinForRoute(a), pb = pinForRoute(b);
-        const sa = pa && pa.labelBox ? 0 : 1;
-        const sb = pb && pb.labelBox ? 0 : 1;
-        return sa - sb;
-      });
-      for (const rt of routesOrdered) {
-        const dest = pinForRoute(rt);
-        const text = hourText(rt, dest);
-        if (!text) continue;
+      const nearEnough = (box, dest) => {
+        if (!dest) return true;
+        return edgeDistToBox(dest.x, dest.y, box) <= MAX_PILL_DIST;
+      };
+      const drawLeader = (dest, box, rowY) => {
+        if (!dest) return;
+        const y = rowY != null ? rowY : Math.max(box.y0, Math.min(dest.y, box.y1));
+        const qx = dest.x < box.x0 ? box.x0 : (dest.x > box.x1 ? box.x1 : Math.max(box.x0, Math.min(dest.x, box.x1)));
+        const qy = dest.x < box.x0 || dest.x > box.x1 ? Math.max(box.y0, Math.min(y, box.y1)) : Math.max(box.y0, Math.min(dest.y, box.y1));
+        const dx = qx - dest.x, dy = qy - dest.y;
+        const len = Math.hypot(dx, dy);
+        if (len <= dest.r + 6) return;
+        const s0 = (dest.r + 1) / len;
+        const line = document.createElementNS(svgNS, "line");
+        line.setAttribute("class", "us-drive-hours-leader");
+        line.setAttribute("x1", (dest.x + dx * s0).toFixed(1));
+        line.setAttribute("y1", (dest.y + dy * s0).toFixed(1));
+        line.setAttribute("x2", qx.toFixed(1));
+        line.setAttribute("y2", qy.toFixed(1));
+        line.setAttribute("data-ax", dest.x.toFixed(1));
+        line.setAttribute("data-ay", dest.y.toFixed(1));
+        hoursG.appendChild(line);
+      };
+      const drawPill = (box, text, destKey, dest) => {
+        const bg = document.createElementNS(svgNS, "rect");
+        bg.setAttribute("class", "us-drive-hours-bg");
+        bg.setAttribute("x", box.x0.toFixed(1));
+        bg.setAttribute("y", box.y0.toFixed(1));
+        bg.setAttribute("width", box.w.toFixed(1));
+        bg.setAttribute("height", box.h.toFixed(1));
+        bg.setAttribute("rx", "3");
+        const t = document.createElementNS(svgNS, "text");
+        t.setAttribute("class", "us-drive-hours");
+        t.setAttribute("x", box.cx.toFixed(1));
+        t.setAttribute("y", (box.cy + 3.2).toFixed(1));
+        t.setAttribute("text-anchor", "middle");
+        t.setAttribute("data-dest", destKey || "");
+        t.textContent = text;
+        if (dest) {
+          bg.setAttribute("data-ax", dest.x.toFixed(1));
+          bg.setAttribute("data-ay", dest.y.toFixed(1));
+          t.setAttribute("data-ax", dest.x.toFixed(1));
+          t.setAttribute("data-ay", dest.y.toFixed(1));
+        }
+        hoursG.appendChild(bg);
+        hoursG.appendChild(t);
+      };
+      const placeSingle = (item) => {
+        const { dest, text, rt } = item;
         const cands = [];
         const add = (cx, cy, pref) => {
           const box = pillBox(cx, cy, text);
           box.pref = pref;
+          if (dest && !nearEnough(box, dest)) return;
           cands.push(box);
         };
         if (dest && dest.labelBox) {
@@ -1387,84 +1873,166 @@ function buildMiniMap(host, opts) {
           add(b.cx, b.y0 - 3 - ph / 2, 1);
           add(b.x1 + 3 + pw / 2, b.cy, 1);
           add(b.x0 - 3 - pw / 2, b.cy, 1);
-          add(b.x1 + 3 + pw / 2, b.y1 + 3 + ph / 2, 2);
-          add(b.x0 - 3 - pw / 2, b.y1 + 3 + ph / 2, 2);
-          add(b.cx + b.w / 3, b.y1 + 3 + ph / 2, 2);
-          add(b.cx - b.w / 3, b.y1 + 3 + ph / 2, 2);
-          add(b.x1 + 3 + pw / 2, b.y0 - 3 - ph / 2, 3);
-          add(b.x0 - 3 - pw / 2, b.y0 - 3 - ph / 2, 3);
         }
-        const ox = dest ? dest.x : 0;
-        const oy = dest ? dest.y : 0;
         if (dest) {
           const gap = dest.r + 5;
           const pw = text.length * 4.8 + 8, ph = 12;
-          const base = dest.labelBox ? 4 : 0;
+          const base = dest.labelBox ? 2 : 0;
           add(dest.x + gap + pw / 2, dest.y, base);
           add(dest.x - gap - pw / 2, dest.y, base);
           add(dest.x, dest.y - gap - ph / 2, base + 1);
           add(dest.x, dest.y + gap + ph / 2, base + 1);
-          for (let rad = 10; rad <= 140; rad += 6) {
-            const step = rad < 36 ? 30 : 20;
-            for (let ang = 0; ang < 360; ang += step) {
+          for (let rad = 8; rad <= MAX_PILL_DIST; rad += 4) {
+            for (let ang = 0; ang < 360; ang += 25) {
               const a = ang * Math.PI / 180;
-              add(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 8 + rad * 0.04);
+              add(dest.x + Math.cos(a) * rad, dest.y + Math.sin(a) * rad, 6 + rad * 0.05);
             }
           }
         }
         const scored = cands.map((box) => {
           const blocked = pillBlocked(box);
-          const dx = dest ? box.cx - dest.x : 0;
-          const dy = dest ? box.cy - dest.y : 0;
-          return { ...box, blocked, score: (blocked ? 1e6 : 0) + box.pref * 20 + Math.hypot(dx, dy) };
+          const dist = dest ? edgeDistToBox(dest.x, dest.y, box) : 0;
+          return { ...box, blocked, score: (blocked ? 1e6 : 0) + box.pref * 8 + dist };
         });
         scored.sort((a, b) => a.score - b.score);
         const pick = scored.find((c) => !c.blocked);
-        if (!pick) continue;
+        if (!pick) return false;
         placedHours.push(pick);
         bumpV(pick.x0, pick.y0);
         bumpV(pick.x1, pick.y1);
-        if (dest) {
-          const qx = Math.max(pick.x0, Math.min(dest.x, pick.x1));
-          const qy = Math.max(pick.y0, Math.min(dest.y, pick.y1));
-          const dx = qx - dest.x, dy = qy - dest.y;
-          const len = Math.hypot(dx, dy);
-          if (len > dest.r + 8) {
-            const s0 = (dest.r + 1) / len;
-            const line = document.createElementNS(svgNS, "line");
-            line.setAttribute("class", "us-drive-hours-leader");
-            line.setAttribute("x1", (dest.x + dx * s0).toFixed(1));
-            line.setAttribute("y1", (dest.y + dy * s0).toFixed(1));
-            line.setAttribute("x2", qx.toFixed(1));
-            line.setAttribute("y2", qy.toFixed(1));
-            hoursG.appendChild(line);
-          }
+        drawLeader(dest, pick);
+        item.placed = true;
+        drawPill(pick, text, (rt && (rt.slug || rt.id || rt.name)) || "", dest);
+        return true;
+      };
+      const placeStack = (group) => {
+        const lineH = 11;
+        const padX = 5, padY = 3.5;
+        const rows = group.slice().sort((a, b) => {
+          const ha = a.rt && a.rt.hr != null ? Number(a.rt.hr) : 99;
+          const hb = b.rt && b.rt.hr != null ? Number(b.rt.hr) : 99;
+          return ha - hb || a.text.localeCompare(b.text);
+        });
+        const w = Math.max.apply(null, rows.map((it) => it.text.length * 4.6 + padX * 2));
+        const h = padY * 2 + rows.length * lineH;
+        let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
+        const bumpG = (x, y) => {
+          if (x < gx0) gx0 = x; if (y < gy0) gy0 = y;
+          if (x > gx1) gx1 = x; if (y > gy1) gy1 = y;
+        };
+        for (const it of rows) {
+          if (!it.dest) continue;
+          bumpG(it.dest.x - it.dest.r, it.dest.y - it.dest.r);
+          bumpG(it.dest.x + it.dest.r, it.dest.y + it.dest.r);
         }
+        if (!isFinite(gx0)) return false;
+        const gcx = (gx0 + gx1) / 2, gcy = (gy0 + gy1) / 2;
+        const cands = [];
+        const addTL = (x, y, pref) => {
+          cands.push({ x0: x, y0: y, x1: x + w, y1: y + h, w, h, cx: x + w / 2, cy: y + h / 2, pref });
+        };
+        for (const gap of [6, 8, 10, 14, 18, 24, 32]) {
+          addTL(gcx - w / 2, gy0 - gap - h, gap);
+          addTL(gcx - w / 2, gy1 + gap, gap);
+          addTL(gx1 + gap, gcy - h / 2, gap + 6);
+          addTL(gx0 - gap - w, gcy - h / 2, gap + 6);
+          for (const t of [-0.6, -0.3, 0.3, 0.6, -0.9, 0.9]) {
+            addTL(gcx - w / 2 + t * w, gy0 - gap - h, gap + 3);
+            addTL(gcx - w / 2 + t * w, gy1 + gap, gap + 3);
+          }
+          addTL(gx1 + gap, gy0 - h, gap + 8);
+          addTL(gx1 + gap, gy1, gap + 8);
+          addTL(gx0 - gap - w, gy0 - h, gap + 8);
+          addTL(gx0 - gap - w, gy1, gap + 8);
+        }
+        const scored = cands.map((box) => {
+          const blocked = pillBlocked(box);
+          const dests = rows.filter((it) => it.dest);
+          const dists = dests.map((it) => edgeDistToBox(it.dest.x, it.dest.y, box));
+          const minD = Math.min.apply(null, dists);
+          const maxD = Math.max.apply(null, dists);
+          const farPen = dists.reduce((s, d) => s + Math.max(0, d - MAX_PILL_DIST), 0);
+          return { ...box, blocked, score: (blocked ? 1e6 : 0) + farPen * 40 + box.pref * 3 + minD + maxD * 0.25 };
+        });
+        scored.sort((a, b) => a.score - b.score);
+        let pick = scored.find((c) => !c.blocked);
+        if (!pick) {
+          pick = {
+            x0: gx1 + 6, y0: gcy - h / 2, x1: gx1 + 6 + w, y1: gcy - h / 2 + h,
+            w, h, cx: gx1 + 6 + w / 2, cy: gcy,
+          };
+        }
+        placedHours.push(pick);
+        bumpV(pick.x0, pick.y0);
+        bumpV(pick.x1, pick.y1);
         const bg = document.createElementNS(svgNS, "rect");
-        bg.setAttribute("class", "us-drive-hours-bg");
+        bg.setAttribute("class", "us-drive-hours-bg us-drive-hours-stack-bg");
         bg.setAttribute("x", pick.x0.toFixed(1));
         bg.setAttribute("y", pick.y0.toFixed(1));
         bg.setAttribute("width", pick.w.toFixed(1));
         bg.setAttribute("height", pick.h.toFixed(1));
-        bg.setAttribute("rx", "3");
-        const t = document.createElementNS(svgNS, "text");
-        t.setAttribute("class", "us-drive-hours");
-        t.setAttribute("x", pick.cx.toFixed(1));
-        t.setAttribute("y", (pick.cy + 3.2).toFixed(1));
-        t.setAttribute("text-anchor", "middle");
-        t.setAttribute("data-dest", rt.slug || rt.id || rt.name || "");
-        t.textContent = text;
+        bg.setAttribute("rx", "4");
+        const anchor = rows.find((it) => it.dest) || rows[0];
+        if (anchor && anchor.dest) {
+          bg.setAttribute("data-ax", anchor.dest.x.toFixed(1));
+          bg.setAttribute("data-ay", anchor.dest.y.toFixed(1));
+        }
         hoursG.appendChild(bg);
-        hoursG.appendChild(t);
+        rows.forEach((it, i) => {
+          it.placed = true;
+          const rowY = pick.y0 + padY + i * lineH + 8;
+          const t = document.createElementNS(svgNS, "text");
+          t.setAttribute("class", "us-drive-hours us-drive-hours-stack");
+          t.setAttribute("x", (pick.x0 + padX).toFixed(1));
+          t.setAttribute("y", rowY.toFixed(1));
+          t.setAttribute("text-anchor", "start");
+          t.setAttribute("data-dest", (it.rt && (it.rt.slug || it.rt.id || it.rt.name)) || "");
+          t.textContent = it.text;
+          if (it.dest) {
+            t.setAttribute("data-ax", it.dest.x.toFixed(1));
+            t.setAttribute("data-ay", it.dest.y.toFixed(1));
+          }
+          hoursG.appendChild(t);
+          drawLeader(it.dest, pick, pick.y0 + padY + i * lineH + lineH / 2);
+        });
+        return true;
+      };
+      const items = [];
+      for (const rt of labelRoutes) {
+        const dest = pinForRoute(rt);
+        const text = hourText(rt, dest);
+        if (!text) continue;
+        items.push({ rt, dest, text });
       }
+      const parent = items.map((_, i) => i);
+      const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+      const unite = (i, j) => { i = find(i); j = find(j); if (i !== j) parent[j] = i; };
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i].dest, b = items[j].dest;
+          if (a && b && Math.hypot(a.x - b.x, a.y - b.y) < CLUSTER_DIST) unite(i, j);
+        }
+      }
+      const groups = new Map();
+      items.forEach((it, i) => {
+        const r = find(i);
+        if (!groups.has(r)) groups.set(r, []);
+        groups.get(r).push(it);
+      });
+      for (const group of groups.values()) {
+        if (group.length === 1) {
+          if (!placeSingle(group[0])) placeStack(group);
+        } else {
+          if (!placeStack(group)) {
+            for (const it of group) placeSingle(it);
+          }
+        }
+      }
+      const leftover = items.filter((it) => !it.placed);
+      if (leftover.length) placeStack(leftover);
     }
-    const firstPin = svg.querySelector(".pin-group");
-    if (firstPin) svg.insertBefore(layer, firstPin);
-    else svg.appendChild(layer);
-    const labelsLayer = svg.querySelector(".pin-labels-layer");
-    if (labelsLayer && labelsLayer.nextSibling) svg.insertBefore(hoursG, labelsLayer.nextSibling);
-    else svg.appendChild(hoursG);
-    applyViewBox();
+    geoG.appendChild(layer);
+    marksG.appendChild(hoursG);
     for (const pin of pins) {
       const circ = pin.group && pin.group.querySelector(".pin");
       const on = pinInDriveSet(pin, highlight);
@@ -1472,37 +2040,74 @@ function buildMiniMap(host, opts) {
       if (pin.group) {
         let ring = pin.group.querySelector(".pin-range-ring");
         if (on && !ring) {
-          ring = document.createElementNS(svgNS, "circle");
+          const square = pin.shape === "square" || pin.metroMerged;
+          ring = document.createElementNS(svgNS, square ? "rect" : "circle");
           ring.setAttribute("class", "pin-range-ring");
-          ring.setAttribute("cx", pin.x.toFixed(1));
-          ring.setAttribute("cy", pin.y.toFixed(1));
-          ring.setAttribute("r", String(pin.r + 2.6));
+          const rr = pin.r + 2.6;
+          if (square) {
+            ring.setAttribute("x", (pin.x - rr).toFixed(1));
+            ring.setAttribute("y", (pin.y - rr).toFixed(1));
+            ring.setAttribute("width", (rr * 2).toFixed(1));
+            ring.setAttribute("height", (rr * 2).toFixed(1));
+            ring.setAttribute("rx", Math.max(2.4, rr * 0.28).toFixed(1));
+            ring.setAttribute("ry", Math.max(2.4, rr * 0.28).toFixed(1));
+          } else {
+            ring.setAttribute("cx", pin.x.toFixed(1));
+            ring.setAttribute("cy", pin.y.toFixed(1));
+            ring.setAttribute("r", String(rr));
+          }
           pin.group.insertBefore(ring, pin.group.firstChild);
         } else if (ring && !on) {
           ring.remove();
         }
       }
     }
+    if (typeof applyMapTransform === "function") applyMapTransform();
   }
   drawDriveLayer();
 
   const _showHoverDrive = showHover;
   showHover = (pin) => {
     _showHoverDrive(pin);
-    const slug = pin && pin.hasCard && !(pin.city && pin.city.censusOnly) ? pin.slug : null;
-    if (slug && state.driveRange && state.driveRange.origins && state.driveRange.origins[slug]) {
-      if (state.usMapHoverSlug !== slug) {
-        state.usMapHoverSlug = slug;
+    let hn = svg.querySelector(".us-hover-name");
+    if (hn) hn.remove();
+    if (pin && !pin.labelGroup) {
+      const nm = (pin.city && (pin.city.short_name || pin.city.name)) || "";
+      if (nm) {
+        hn = document.createElementNS(svgNS, "text");
+        hn.setAttribute("class", "pin-label pin-name us-hover-name");
+        hn.setAttribute("x", (pin.x + pin.r + 4).toFixed(1));
+        hn.setAttribute("y", (pin.y + 4).toFixed(1));
+        hn.setAttribute("data-ax", pin.x.toFixed(1));
+        hn.setAttribute("data-ay", pin.y.toFixed(1));
+        hn.textContent = nm;
+        marksG.appendChild(hn);
+        if (typeof applyMapTransform === "function") applyMapTransform();
+      }
+    }
+    const slugs = driveOriginSlugsForPin(pin);
+    const key = slugs.join(",");
+    if (key) {
+      if (state.usMapHoverSlug !== key) {
+        state.usMapHoverSlug = key;
+        state.usMapHoverSlugs = slugs;
         drawDriveLayer();
       }
+    } else if (state.usMapHoverSlug) {
+      state.usMapHoverSlug = null;
+      state.usMapHoverSlugs = null;
+      drawDriveLayer();
     }
   };
   const _hideHoverDrive = hideHover;
   hideHover = (pin, force) => {
     _hideHoverDrive(pin, force);
     if (force || !pinnedHover) {
+      const hn = svg.querySelector(".us-hover-name");
+      if (hn) hn.remove();
       if (state.usMapHoverSlug) {
         state.usMapHoverSlug = null;
+        state.usMapHoverSlugs = null;
         drawDriveLayer();
       }
     }
@@ -2009,6 +2614,12 @@ function showNoconcealPop(btn, pop) {
 
 function clampInfoPopover(btn, pop) {
   if (!btn || !pop || pop.hidden) return;
+  /* The map (i) is laid out in CSS so it fits with no inner scroll.
+     Do not clamp it to the generic 320px scrolling popover. */
+  if (pop.id === "overview-info-pop") {
+    if (typeof clearInfoPopoverClamp === "function") clearInfoPopoverClamp(pop);
+    return;
+  }
   if (pop.getAttribute("data-noconceal") === "1") {
     showNoconcealPop(btn, pop);
     return;
