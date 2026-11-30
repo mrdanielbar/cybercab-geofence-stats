@@ -13,8 +13,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.023.2">
-  <link rel="stylesheet" href="growth.css?v=1.023.2">
+  <link rel="stylesheet" href="app.css?v=1.023.3">
+  <link rel="stylesheet" href="growth.css?v=1.023.3">
   <link rel="stylesheet" href="edit-mode.css?v=2">
   <script>
     (function () {
@@ -148,10 +148,15 @@
                 <div class="lg-row lg-city"><span class="sw sw-city"></span>City boundary</div>
                 <div class="lg-row"><span class="sw sw-fence"></span>Tesla geofence</div>
               </div>
+            <div class="card-map-zoom-btns" role="group" aria-label="Map zoom">
+              <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+              <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+              <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
+            </div>
               <button type="button" class="map-expand-btn" id="btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
               <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="btn-map-info" aria-expanded="false" aria-controls="map-info-pop" aria-label="About the map">i</button>
               <div class="sat-info-pop" id="map-info-pop" hidden>
-                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. The metro outline is not cropped.</p>
+                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. Other operators’ published service areas are in blue (same color as other companies on the US map). A dashed contour is 10 miles from the city edge (metro edge if there is no single city) — a distance buffer (est.), not a drive-time isochrone. Surroundings (counties, nearby metros, state lines, coast) are heavily ghosted. Scroll or pinch to zoom, drag to pan; reset shows the whole metro and does not crop the geofence.</p>
                 <p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
               </div>
 
@@ -164,12 +169,12 @@
             <div class="panel-title-row">
               <h2 id="panel-title">Austin</h2>
               <div class="rank-line" id="rank-line">
-                <span class="label-with-info label-with-info-start"><span class="rank-ordinal" id="stat-rank">City #12 ·</span>
+                <span class="rank-ordinal" id="stat-rank">City #12 ·</span>
                 <span class="rank-explainer" id="rank-explainer">Metro #25</span>
-                <button type="button" class="sat-info-btn" id="btn-rank-info" aria-expanded="false" aria-controls="rank-info-pop" aria-label="About the city and metro ranks">i</button>
-                <div class="sat-info-pop" id="rank-info-pop" hidden>
-                  <p id="rank-info-text"></p>
-                </div></span>
+              </div>
+              <button type="button" class="sat-info-btn" id="btn-rank-info" aria-expanded="false" aria-controls="rank-info-pop" aria-label="About the city and metro ranks">i</button>
+              <div class="sat-info-pop" id="rank-info-pop" hidden>
+                <p id="rank-info-text"></p>
               </div>
             </div>
           </div>
@@ -238,7 +243,7 @@
             <div class="prod-weeks" id="stat-prod-weeks">
             <span class="label-with-info">
               <span class="prod-weeks-keep">
-                <span class="prod-weeks-lead"><span class="prod-weeks-n">—</span> <span data-edit-id="label-weeks-unit">weeks</span></span><span class="prod-weeks-units" data-edit-id="label-prod-weeks"> of current Cybercab production to fill demand (est.)</span>
+                <span class="prod-weeks-lead"><span class="prod-weeks-n">—</span> <span data-edit-id="label-weeks-unit">weeks</span></span><span class="prod-weeks-units" data-edit-id="label-prod-weeks"> of current Cybercab production to fill demand</span>
                 <button type="button" class="sat-info-btn" id="btn-prod-weeks-info" aria-expanded="false" aria-controls="prod-weeks-info-pop" aria-label="About the Cybercab production rate">i</button>
                 <span class="sat-info-pop" id="prod-weeks-info-pop" hidden>
                   <p data-edit-id="info-prod-50">50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
@@ -308,10 +313,10 @@
           </div>
         </div>
         </div>
+        <p class="card-caption">
+          <button type="button" class="expand-card-btn" id="btn-expand-card" data-edit-id="btn-expand-card">Expand card</button>
+        </p>
       </aside>
-      <p class="card-caption">
-        <button type="button" class="expand-card-btn" id="btn-expand-card" data-edit-id="btn-expand-card">Expand card</button>
-      </p>
     </div>
 
     <section id="full-card-view" class="full-card-view" hidden>
@@ -330,10 +335,15 @@
                 <div class="lg-row lg-city"><span class="sw sw-city"></span>City boundary</div>
                 <div class="lg-row"><span class="sw sw-fence"></span>Tesla geofence</div>
               </div>
+            <div class="card-map-zoom-btns" role="group" aria-label="Map zoom">
+              <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+              <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+              <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
+            </div>
                 <button type="button" class="map-expand-btn" id="full-btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
                 <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="full-btn-map-info" aria-expanded="false" aria-controls="full-map-info-pop" aria-label="About the map">i</button>
                 <div class="sat-info-pop" id="full-map-info-pop" hidden>
-                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. The metro outline is not cropped.</p>
+                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. Other operators’ published service areas are in blue (same color as other companies on the US map). A dashed contour is 10 miles from the city edge (metro edge if there is no single city) — a distance buffer (est.), not a drive-time isochrone. Surroundings (counties, nearby metros, state lines, coast) are heavily ghosted. Scroll or pinch to zoom, drag to pan; reset shows the whole metro and does not crop the geofence.</p>
                 <p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
                 </div>
 
@@ -346,12 +356,13 @@
             <div class="panel-title-row">
               <h2 id="full-panel-title">Austin</h2>
               <div class="rank-line" id="full-rank-line">
-              <span class="label-with-info label-with-info-start"><span class="rank-ordinal" id="full-stat-rank">City #12 ·</span>
+                <span class="rank-ordinal" id="full-stat-rank">City #12 ·</span>
                 <span class="rank-explainer" id="full-rank-explainer">Metro #25</span>
-                <button type="button" class="sat-info-btn" id="full-btn-rank-info" aria-expanded="false" aria-controls="full-rank-info-pop" aria-label="About the city and metro ranks">i</button>
-                <div class="sat-info-pop" id="full-rank-info-pop" hidden>
-                  <p id="full-rank-info-text"></p>
-                </div></span>
+              </div>
+              <button type="button" class="sat-info-btn" id="full-btn-rank-info" aria-expanded="false" aria-controls="full-rank-info-pop" aria-label="About the city and metro ranks">i</button>
+              <div class="sat-info-pop" id="full-rank-info-pop" hidden>
+                <p id="full-rank-info-text"></p>
+              </div>
             </div>
             </div>
           </div>
@@ -420,7 +431,7 @@
             <div class="prod-weeks" id="full-stat-prod-weeks">
             <span class="label-with-info">
               <span class="prod-weeks-keep">
-                <span class="prod-weeks-lead"><span class="prod-weeks-n">—</span> <span data-edit-id="label-weeks-unit">weeks</span></span><span class="prod-weeks-units" data-edit-id="label-prod-weeks"> of current Cybercab production to fill demand (est.)</span>
+                <span class="prod-weeks-lead"><span class="prod-weeks-n">—</span> <span data-edit-id="label-weeks-unit">weeks</span></span><span class="prod-weeks-units" data-edit-id="label-prod-weeks"> of current Cybercab production to fill demand</span>
                 <button type="button" class="sat-info-btn" id="full-btn-prod-weeks-info" aria-expanded="false" aria-controls="full-prod-weeks-info-pop" aria-label="About the Cybercab production rate">i</button>
                 <span class="sat-info-pop" id="full-prod-weeks-info-pop" hidden>
                   <p data-edit-id="info-prod-50">50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
@@ -633,9 +644,14 @@
                 <div class="lg-row lg-city"><span class="sw sw-city"></span>City boundary</div>
                 <div class="lg-row"><span class="sw sw-fence"></span>Tesla geofence</div>
               </div>
+            <div class="card-map-zoom-btns" role="group" aria-label="Map zoom">
+              <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+              <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+              <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
+            </div>
               <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="map-expand-btn-info" aria-expanded="false" aria-controls="map-expand-info-pop" aria-label="About the map">i</button>
               <div class="sat-info-pop" id="map-expand-info-pop" hidden>
-                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. The metro outline is not cropped.</p>
+                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. Other operators’ published service areas are in blue (same color as other companies on the US map). A dashed contour is 10 miles from the city edge (metro edge if there is no single city) — a distance buffer (est.), not a drive-time isochrone. Surroundings (counties, nearby metros, state lines, coast) are heavily ghosted. Scroll or pinch to zoom, drag to pan; reset shows the whole metro and does not crop the geofence.</p>
                 <p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
               </div>
 
@@ -757,8 +773,8 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.023.2"></script>
-  <script src="growth.js?v=1.023.2"></script>
+  <script src="app.js?v=1.023.3"></script>
+  <script src="growth.js?v=1.023.3"></script>
   <script src="edit-mode.js?v=2"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

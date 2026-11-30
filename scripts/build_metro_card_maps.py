@@ -31,6 +31,32 @@ CRS = "EPSG:5070"
 SQM_TO_SQMI = 1 / 2_589_988.110336
 PAD = 0.10
 VIEW_W = 1000
+RANGE_MI = 10
+MI_M = 1609.344  # international mile in meters
+TRACKER_BASE = ROOT / "raw/other-fleets"
+TRACKER_URL = "https://github.com/Robotaxi-Tracker/robotaxi-service-areas"
+TRACKER_ATTR = "Service areas: Robotaxi Tracker"
+COUNTY_PATH = ROOT / "raw/census/cb_2020_us_county_500k.zip"
+STATE_PATHS = [
+    ROOT / "raw/census/cb_2025_us_state_500k.zip",
+    ROOT / "raw/census/cb_2024_us_state_500k.zip",
+    ROOT / "raw/census/cb_2020_us_state_500k.zip",
+]
+OUTLINE_PATH = ROOT / "geofences/data/us-outline.geojson"
+STAGE_PATH = ROOT / "geofences/data/robotaxi_stage.json"
+
+# Tracker file slugs for card cities (published GeoJSON only).
+FLEET_FILES = {
+    "austin": [("Waymo", "waymo/austin-waymo")],
+    "dallas": [("Waymo", "waymo/dallas")],
+    "houston": [("Waymo", "waymo/houston")],
+    "miami": [("Waymo", "waymo/miami")],
+    "orlando": [("Waymo", "waymo/orlando")],
+    "san-antonio": [("Waymo", "waymo/san-antonio")],
+    "tampa": [("Waymo", "waymo/tampa")],
+    "bay-area": [("Waymo", "waymo/bay-area-waymo"), ("Zoox", "zoox/bay-area-zoox")],
+    "fort-worth": [],
+}
 
 SPECS = [
     dict(slug="austin", fence="data/austin-2026-11-09_current.geojson",
@@ -69,8 +95,14 @@ def nverts(g):
         return n
     if g.geom_type == "MultiPolygon":
         return sum(nverts(p) for p in g.geoms)
+    if g.geom_type == "LineString":
+        return len(g.coords)
+    if g.geom_type == "MultiLineString":
+        return sum(len(p.coords) for p in g.geoms)
     if hasattr(g, "geoms"):
         return sum(nverts(p) for p in g.geoms)
+    if hasattr(g, "coords"):
+        return len(g.coords)
     return 0
 
 
@@ -117,7 +149,7 @@ def simplify_to(geom, max_verts, start_tol, min_verts=40):
     return under if under is not None else best
 
 
-def ring_d(coords, sx, sy, minx, maxy):
+def ring_d(coords, sx, sy, minx, maxy, close=True):
     parts = []
     prev = None
     for x, y in coords:
@@ -129,12 +161,12 @@ def ring_d(coords, sx, sy, minx, maxy):
         prev = pt
         cmd = "M" if not parts else "L"
         parts.append(f"{cmd}{px:.2f},{py:.2f}")
-    if parts:
+    if close and parts:
         parts.append("Z")
     return " ".join(parts)
 
 
-def geom_d(geom, sx, sy, minx, maxy):
+def geom_d(geom, sx, sy, minx, maxy, close=None):
     if geom is None or geom.is_empty:
         return ""
     g = mapping(geom)
@@ -142,11 +174,20 @@ def geom_d(geom, sx, sy, minx, maxy):
     chunks = []
     if t == "Polygon":
         for ring in g["coordinates"]:
-            chunks.append(ring_d(ring, sx, sy, minx, maxy))
+            chunks.append(ring_d(ring, sx, sy, minx, maxy, True if close is None else close))
     elif t == "MultiPolygon":
         for poly in g["coordinates"]:
             for ring in poly:
-                chunks.append(ring_d(ring, sx, sy, minx, maxy))
+                chunks.append(ring_d(ring, sx, sy, minx, maxy, True if close is None else close))
+    elif t == "LineString":
+        chunks.append(ring_d(g["coordinates"], sx, sy, minx, maxy, False if close is None else close))
+    elif t == "MultiLineString":
+        for line in g["coordinates"]:
+            chunks.append(ring_d(line, sx, sy, minx, maxy, False if close is None else close))
+    elif t == "GeometryCollection":
+        from shapely.geometry import shape as shp_shape
+        for piece in g["geometries"]:
+            chunks.append(geom_d(shp_shape(piece), sx, sy, minx, maxy, close))
     return " ".join(c for c in chunks if c)
 
 
@@ -166,9 +207,161 @@ def jsonable(v):
     return v
 
 
+def first_existing(paths):
+    for p in paths:
+        if p and Path(p).exists():
+            return Path(p)
+    return None
+
+
+def other_operators(slug, stage):
+    """Non-Tesla operators listed for this card city in robotaxi_stage.json."""
+    names = []
+    for row in (stage.get("cities") or []):
+        if row.get("slug") != slug:
+            continue
+        blob = ((row.get("source") or "") + " " + (row.get("source_url") or "")).lower()
+        if "waymo" in blob and "Waymo" not in names:
+            names.append("Waymo")
+        if "zoox" in blob and "Zoox" not in names:
+            names.append("Zoox")
+        for a in row.get("also") or []:
+            op = (a or {}).get("operator")
+            if op and op not in names and not str(op).lower().startswith("tesla"):
+                names.append(str(op).strip())
+    return names
+
+
+def load_fleet_geom(rel):
+    path = TRACKER_BASE / rel / "boundary.geojson"
+    if not path.exists():
+        return None, None
+    gdf = gpd.read_file(path)
+    if gdf.empty:
+        return None, None
+    geom = gdf.to_crs(CRS).geometry.union_all().buffer(0)
+    meta_path = TRACKER_BASE / rel / "meta.json"
+    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    return geom, meta
+
+
+def as_lines(geom):
+    if geom is None or geom.is_empty:
+        return None
+    g = make_valid(geom)
+    if g.geom_type in ("LineString", "MultiLineString"):
+        return g
+    if g.geom_type in ("Polygon", "MultiPolygon"):
+        return g.boundary
+    if g.geom_type == "GeometryCollection":
+        parts = [as_lines(p) for p in g.geoms]
+        parts = [p for p in parts if p is not None and not p.is_empty]
+        return unary_union(parts) if parts else None
+    return None
+
+
+
+def boundaries_in_view(gdf_or_geoms, clip, tol, max_verts=500):
+    """County/state/CBSA outlines inside the viewport, minus the frame edge."""
+    if gdf_or_geoms is None:
+        return None
+    geoms = list(gdf_or_geoms.geometry) if hasattr(gdf_or_geoms, "geometry") else list(gdf_or_geoms)
+    span = max(clip.bounds[2] - clip.bounds[0], clip.bounds[3] - clip.bounds[1], 1.0)
+    frame = clip.boundary.buffer(span * 0.002)
+    parts = []
+    for g in geoms:
+        if g is None or g.is_empty:
+            continue
+        g = make_valid(g).simplify(max(tol, 1200), preserve_topology=True)
+        ln = as_lines(g)
+        if ln is None or ln.is_empty:
+            continue
+        c = ln.intersection(clip)
+        if c is None or c.is_empty:
+            continue
+        try:
+            c = c.difference(frame)
+        except Exception:
+            pass
+        if c is not None and not c.is_empty:
+            parts.append(c)
+    if not parts:
+        return None
+    u = unary_union(parts)
+    s = u.simplify(tol, preserve_topology=True)
+    if s is None or s.is_empty:
+        s = u
+    if nverts(s) > max_verts:
+        for mul in (2.5, 5, 10, 20, 40):
+            s2 = u.simplify(tol * mul, preserve_topology=False)
+            if s2 is not None and not s2.is_empty:
+                s = s2
+                if nverts(s) <= max_verts:
+                    break
+    return s
+
+
+def clip_simplify_lines(geom, clip, tol, max_verts=500):
+    if geom is None or geom.is_empty:
+        return None
+    g = make_valid(geom).intersection(clip)
+    if g is None or g.is_empty:
+        return None
+    ln = as_lines(g)
+    if ln is None or ln.is_empty:
+        return None
+    s = ln.simplify(tol, preserve_topology=True)
+    if s is None or s.is_empty:
+        s = ln
+    # If still too heavy, bump tolerance.
+    if nverts(s) > max_verts:
+        s2 = ln.simplify(tol * 2.5, preserve_topology=True)
+        if s2 is not None and not s2.is_empty:
+            s = s2
+    return s
+
+
+def label_point_on_ring(geom, sx, sy, minx, maxy):
+    """Pick a label spot on the east side of a contour."""
+    if geom is None or geom.is_empty:
+        return None
+    g = geom
+    if g.geom_type == "MultiPolygon":
+        g = max(g.geoms, key=lambda p: p.area)
+    if g.geom_type == "Polygon":
+        coords = list(g.exterior.coords)
+    elif g.geom_type == "MultiLineString":
+        coords = list(max(g.geoms, key=lambda p: p.length).coords)
+    elif g.geom_type == "LineString":
+        coords = list(g.coords)
+    else:
+        c = g.centroid
+        return {"x": round((c.x - minx) * sx, 1), "y": round((maxy - c.y) * sy, 1)}
+    if not coords:
+        return None
+    # Prefer a point near the right (east) extreme, slightly inset.
+    mid_y = (g.bounds[1] + g.bounds[3]) / 2
+    best = max(coords, key=lambda xy: xy[0] - abs(xy[1] - mid_y) * 0.15)
+    return {"x": round((best[0] - minx) * sx, 1), "y": round((maxy - best[1]) * sy, 1)}
+
+
 def main():
     cbsa = gpd.read_file(CBSA_PATH)
     places = {k: gpd.read_file(v) for k, v in PLACE.items()}
+    counties = gpd.read_file(COUNTY_PATH) if COUNTY_PATH.exists() else None
+    state_path = first_existing(STATE_PATHS)
+    states = gpd.read_file(state_path) if state_path else None
+    outline = gpd.read_file(OUTLINE_PATH) if OUTLINE_PATH.exists() else None
+    stage = json.loads(STAGE_PATH.read_text()) if STAGE_PATH.exists() else {"cities": []}
+    if counties is not None:
+        counties = counties.to_crs(CRS)
+    if states is not None:
+        states = states.to_crs(CRS)
+    if outline is not None:
+        outline = outline.to_crs(CRS)
+        land = outline.geometry.union_all()
+    else:
+        land = None
     cities = {}
 
     for spec in SPECS:
@@ -219,11 +412,37 @@ def main():
         fence_d = as_solid(fence)
         city_d = as_solid(city) if city is not None else None
 
-        # Viewport: never crop metro, and don't crop a geofence that sticks out
+        # Other fleets: only real published polygons (Robotaxi Tracker, CC BY 4.0).
+        expected = other_operators(slug, stage)
+        fleet_geoms = []  # (name, solid_geom, meta)
+        for name, rel in FLEET_FILES.get(slug, []):
+            geom, meta = load_fleet_geom(rel)
+            if geom is None or geom.is_empty:
+                continue
+            fleet_geoms.append((name, as_solid(geom), meta, rel))
+        have_names = {n for n, *_ in fleet_geoms}
+        fleets_na = [n for n in expected if n not in have_names]
+
+        # Range contour: outward distance buffer of the city (metro if no city).
+        # Public OSRM has no cheap isochrone, so this is a Euclidean buffer, labeled (est.).
+        range_base = city if (city is not None and not city_na) else metro
+        range_label = "10 mi from city edge (est.)" if (city is not None and not city_na) else "10 mi from metro edge (est.)"
+        range_g = None
+        if range_base is not None and not range_base.is_empty:
+            rng = make_valid(as_solid(range_base)).buffer(RANGE_MI * MI_M)
+            if rng is not None and not rng.is_empty:
+                range_g = as_solid(rng)
+
+        # Viewport: never crop metro, geofence, other fleets, or the range contour
         layers = [metro_d, fence_d]
         if city_d is not None:
             layers.append(city_d)
-        bounds_g = unary_union(layers)
+        for _, fg, *_ in fleet_geoms:
+            if fg is not None:
+                layers.append(fg)
+        if range_g is not None:
+            layers.append(range_g)
+        bounds_g = unary_union([g for g in layers if g is not None and not g.is_empty])
         minx, miny, maxx, maxy = bounds_g.bounds
         bw, bh = maxx - minx, maxy - miny
         pad = PAD * max(bw, bh)
@@ -247,6 +466,74 @@ def main():
         if fence_s is not None:
             fence_s = orient(fence_s, sign=1.0)
 
+        fleets_out = []
+        for name, fg, meta, rel in fleet_geoms:
+            fs = as_solid(simplify_to(fg, 260, start_tol=40, min_verts=12))
+            if fs is not None and nverts(fs) > 280:
+                fs = as_solid(fs.simplify(80, preserve_topology=True)) or fs
+            if fs is not None:
+                fs = orient(fs, sign=1.0)
+            fleets_out.append({
+                "name": name,
+                "path": geom_d(fs, sx, sy, minx, maxy) if fs is not None else "",
+                "verts": nverts(fs) if fs is not None else 0,
+                "source": "Robotaxi Tracker service-area boundary (CC BY 4.0)",
+                "source_url": TRACKER_URL,
+                "attribution": TRACKER_ATTR,
+                "tracker_slug": rel,
+                "display_name": (meta or {}).get("name") or name,
+            })
+
+        range_s = None
+        range_line = None
+        if range_g is not None:
+            range_s = as_solid(simplify_to(range_g, 240, start_tol=200, min_verts=24))
+            if range_s is not None:
+                range_s = orient(range_s, sign=1.0)
+            range_line = as_lines(range_s) if range_s is not None else None
+
+        # Ghosted surroundings: only the ring around the metro (the metro fill
+        # is opaque, so interior linework would add weight and never be seen).
+        from shapely.geometry import box as shp_box
+        clip = shp_box(minx, miny, maxx, maxy)
+        if metro_d is not None and not metro_d.is_empty:
+            visible = clip.difference(make_valid(metro_d).buffer(0))
+            if visible is None or visible.is_empty:
+                visible = clip
+        else:
+            visible = clip
+        ctx = {"counties": "", "cbsa": "", "states": "", "coast": "", "water": ""}
+        ctx_verts = {}
+        if counties is not None:
+            hit = counties[counties.intersects(visible)]
+            ln = boundaries_in_view(hit, visible, tol=500, max_verts=280)
+            ctx["counties"] = geom_d(ln, sx, sy, minx, maxy)
+            ctx_verts["counties"] = nverts(ln)
+        if cbsa is not None:
+            other = cbsa[~cbsa["GEOID"].astype(str).isin(spec["cbsa"])].to_crs(CRS)
+            hit = other[other.intersects(visible)]
+            ln = boundaries_in_view(hit, visible, tol=500, max_verts=200)
+            ctx["cbsa"] = geom_d(ln, sx, sy, minx, maxy)
+            ctx_verts["cbsa"] = nverts(ln)
+        if states is not None:
+            hit = states[states.intersects(visible)]
+            ln = boundaries_in_view(hit, visible, tol=400, max_verts=180)
+            ctx["states"] = geom_d(ln, sx, sy, minx, maxy)
+            ctx_verts["states"] = nverts(ln)
+        if land is not None:
+            land_c = make_valid(land).intersection(visible)
+            coast = clip_simplify_lines(land_c, visible, tol=400, max_verts=200)
+            ctx["coast"] = geom_d(coast, sx, sy, minx, maxy)
+            ctx_verts["coast"] = nverts(coast)
+            water = visible.intersection(clip.difference(make_valid(land)))
+            if water is not None and not water.is_empty:
+                water_s = as_solid(simplify_to(as_solid(water), 160, start_tol=500, min_verts=6))
+                ctx["water"] = geom_d(water_s, sx, sy, minx, maxy) if water_s is not None else ""
+                ctx_verts["water"] = nverts(water_s)
+        # Highways omitted: no small published interstate layer on hand (TIGER primary roads are too heavy).
+
+        range_pt = label_point_on_ring(range_s, sx, sy, minx, maxy) if range_s is not None else None
+
         label = None
         if spec.get("label") and city is not None and not city.is_empty:
             pt = city.representative_point()
@@ -266,6 +553,31 @@ def main():
                 "metro": geom_d(metro_s, sx, sy, minx, maxy),
                 "city": geom_d(city_s, sx, sy, minx, maxy) if city_s is not None else "",
                 "geofence": geom_d(fence_s, sx, sy, minx, maxy),
+                "range": geom_d(range_line, sx, sy, minx, maxy) if range_line is not None else "",
+                "ctx_counties": ctx["counties"],
+                "ctx_cbsa": ctx["cbsa"],
+                "ctx_states": ctx["states"],
+                "ctx_coast": ctx["coast"],
+                "ctx_water": ctx["water"],
+            },
+            "fleets": fleets_out,
+            "fleets_na": fleets_na,
+            "range": {
+                "label": range_label,
+                "miles": RANGE_MI,
+                "est": True,
+                "method": "Euclidean outward buffer of the city boundary (metro boundary if there is no single city) in EPSG:5070. Not a drive-time isochrone: the public OSRM router has no cheap isochrone service.",
+                "units": "international miles (1 mi = 1,609.344 m)",
+                "label_x": None if not range_pt else range_pt["x"],
+                "label_y": None if not range_pt else range_pt["y"],
+            },
+            "context_source": {
+                "counties": "Census TIGER/Line cartographic boundary cb_2020_us_county_500k",
+                "cbsa": "Census TIGER/Line cartographic boundary cb_2025_us_cbsa_500k (neighboring metros)",
+                "states": "Census TIGER/Line cartographic boundary cb_2025_us_state_500k" if state_path and "2025" in state_path.name else (str(state_path.name) if state_path else None),
+                "coast": "CONUS outline already used on the US map (us-outline.geojson)",
+                "highways": None,
+                "note": "Surroundings are clipped to the card viewport and drawn at ~12% opacity behind the metro, city, and geofence.",
             },
             "coverage": {
                 "pct_city": None if pct_city is None else round(pct_city, 1),
@@ -301,13 +613,16 @@ def main():
                 "metro": nverts(metro_s),
                 "city": nverts(city_s) if city_s is not None else 0,
                 "geofence": nverts(fence_s),
+                "range": nverts(range_line) if range_line is not None else 0,
+                **ctx_verts,
+                "fleets": {f["name"]: f["verts"] for f in fleets_out},
             },
         }
         cities[slug] = rec
         print(
             f"{slug:12} city={rec['coverage']['pct_city']} metro={rec['coverage']['pct_metro']} "
             f"aland {rec['coverage']['pct_city_aland']}/{rec['coverage']['pct_metro_aland']} "
-            f"vb={rec['viewBox']} verts={rec['verts']}"
+            f"vb={rec['viewBox']} verts={rec['verts']} fleets={[f['name'] for f in fleets_out]} na={fleets_na}"
         )
 
     israel = timezone(timedelta(hours=2))
@@ -316,6 +631,8 @@ def main():
         "projection": CRS,
         "square_mile": "international, 1 sq mi = 2,589,988.110336 m²",
         "pad": PAD,
+        "range_miles": RANGE_MI,
+        "fleet_source": {"name": "Robotaxi Tracker", "url": TRACKER_URL, "license": "CC BY 4.0", "attribution": TRACKER_ATTR},
         "cities": cities,
     }
     OUT.write_text(json.dumps(payload, separators=(",", ":")))

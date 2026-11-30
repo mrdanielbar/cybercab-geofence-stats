@@ -25,7 +25,7 @@ html[data-theme="dark"] {
   --stage-laggards: #C5CDD6;
   --tick: #e8e8e8;
   --radius: 12px;
-  --max: min(1180px, calc(100vw - 48px));
+  --max: 66vw;
   --chart-grid: #686f7a;
   --chart-axis: #8b939e;
   --chart-fifty: #c5cad1;
@@ -97,7 +97,9 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 .wrap {
-  width: min(1180px, calc(100vw - 48px));
+  /* v1.023.3: restore a ~two-thirds desktop column (was 62vw in 469aa9f,
+     capped at min(1180px, 100vw - 48px) in 6562ce8). Mobile stays 100%. */
+  width: 66vw;
   max-width: var(--max);
   margin: 0 auto;
   padding: 14px 20px 48px;
@@ -3157,6 +3159,15 @@ html[data-theme="light"] .us-reg-na.hatch { stroke: #4a5058; }
   stroke-linejoin: round;
   pointer-events: none;
 }
+.minimap .us-drive-hours-name {
+  font-size: 7.5px;
+  font-weight: 700;
+}
+.minimap .us-drive-hours-stat {
+  font-size: 6.6px;
+  font-weight: 600;
+  opacity: 0.92;
+}
 .minimap .pin.in-range { opacity: 1; }
 .minimap .pin.in-range.selected { /* keep stage fill; selection is the white ring */ }
 html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
@@ -3554,6 +3565,125 @@ html[data-theme="light"] .metro-map-legend {
 .metro-map-legend .sw-metro { background: var(--metro-fill); border: 1.6px solid var(--metro-stroke); }
 .metro-map-legend .sw-city { background: var(--city-fill); border: 1.6px solid var(--city-stroke); }
 .metro-map-legend .sw-fence { background: var(--fence-fill); border: 1.8px solid var(--fence-stroke); }
+.metro-map-legend .sw-other {
+  background: color-mix(in srgb, var(--stage-other) 35%, transparent);
+  border: 1.8px solid var(--stage-other);
+}
+.metro-map-legend .sw-range {
+  background: transparent;
+  border: 0;
+  border-top: 1.8px dashed var(--muted);
+  height: 0;
+  border-radius: 0;
+  align-self: center;
+}
+.metro-map-legend .lg-na {
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 12px;
+}
+
+.card-metro-svg .ctx-water {
+  fill: #6a8aaa;
+  stroke: none;
+  opacity: 0.12;
+}
+.card-metro-svg .ctx-coast,
+.card-metro-svg .ctx-states,
+.card-metro-svg .ctx-counties,
+.card-metro-svg .ctx-cbsa {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.13;
+  vector-effect: non-scaling-stroke;
+}
+.card-metro-svg .ctx-coast { stroke-width: 1.2px; }
+.card-metro-svg .ctx-states { stroke-width: 1.15px; }
+.card-metro-svg .ctx-cbsa { stroke-width: 0.9px; stroke-dasharray: 3 3; }
+.card-metro-svg .ctx-counties { stroke-width: 0.7px; opacity: 0.11; }
+html[data-theme="light"] .card-metro-svg .ctx-water { fill: #6a8aaa; opacity: 0.10; }
+html[data-theme="light"] .card-metro-svg .ctx-coast,
+html[data-theme="light"] .card-metro-svg .ctx-states,
+html[data-theme="light"] .card-metro-svg .ctx-counties,
+html[data-theme="light"] .card-metro-svg .ctx-cbsa { stroke: #1c1f24; }
+
+.card-metro-svg .fleet-area {
+  fill: color-mix(in srgb, var(--stage-other) 32%, transparent);
+  stroke: var(--stage-other);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.card-metro-svg .range-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8px;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.9;
+}
+.card-metro-svg .range-label {
+  fill: var(--muted);
+  font: 600 13px Inter, "Segoe UI", system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: var(--bg-2);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.card-map { overflow: hidden; touch-action: none; }
+.card-map-inner {
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.card-map-zoom-btns {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: auto;
+}
+.card-map-zoom-btns button {
+  box-sizing: border-box;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-2);
+  color: var(--ink);
+  font: 650 14px/1 inherit;
+  cursor: pointer;
+}
+.card-map-zoom-btns button[data-zoom="reset"] {
+  width: auto;
+  min-width: 28px;
+  padding: 0 5px;
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+}
+.card-map-zoom-btns button:hover,
+.card-map-zoom-btns button:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (max-width: 430px) {
+  .card-map-zoom-btns button {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+  }
+}
 
 .metric-coverage-row {
   margin-top: 4px;
@@ -3666,4 +3796,154 @@ html[data-theme="light"] .metro-map-legend {
 }
 .other-fleets-value .fleet-sep {
   display: none;
+}
+
+
+/* v1.023.3 typography and card-frame caption */
+.sat-info-btn {
+  width: 0.69rem;
+  height: 0.69rem;
+  font-size: 0.60rem;
+}
+.sat-info-btn::before {
+  width: 24px;
+  height: 24px;
+}
+.us-map-frame .overview-map-info-btn {
+  width: 1.38rem;
+  height: 1.38rem;
+  font-size: 1.05rem;
+}
+.us-map-frame .overview-map-info-btn::before {
+  width: 32px;
+  height: 32px;
+}
+.card-map > .map-info-btn-inframe,
+.card-map-inner > .map-info-btn-inframe,
+.map-expand-frame .map-info-btn-inframe {
+  width: 1.44rem;
+  height: 1.44rem;
+  font-size: 1.1rem;
+}
+.card-map > .map-info-btn-inframe::before,
+.card-map-inner > .map-info-btn-inframe::before,
+.map-expand-frame .map-info-btn-inframe::before {
+  width: 32px;
+  height: 32px;
+}
+/* Keep the popover tucked under the smaller map (i). */
+.card-map > .sat-info-pop,
+.card-map-inner > .sat-info-pop {
+  top: calc(10px + 1.44rem + 8px);
+  max-height: calc(100% - 3.2rem);
+}
+.panel-title-row .sat-info-btn,
+.card-sec-title .sat-info-btn,
+.full-stage .panel-title-row .sat-info-btn {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  left: auto;
+  bottom: auto;
+  z-index: 6;
+}
+.panel-title-row,
+.card-sec-title,
+.full-stage .panel-title-row {
+  padding-right: 0;
+}
+.panel-title-row .rank-line,
+.full-stage .panel-title-row .rank-line {
+  width: 100%;
+  max-width: 100%;
+  flex: 1 1 100%;
+  margin: 0;
+  justify-content: center;
+  text-align: center;
+}
+.panel-title-row {
+  justify-content: center;
+  align-items: baseline;
+}
+.stage:not(.full-stage) .card-sec-adoption {
+  padding-top: 0;
+}
+.stage:not(.full-stage) .trio-stage-row,
+.trio-stage-row {
+  margin-top: 0;
+}
+.per100k-label,
+.count-date,
+.stage:not(.full-stage) .per100k-label,
+.stage:not(.full-stage) .metric-taxi-row .count-date,
+.stage:not(.full-stage) .card-sec-fleet .metric-taxi-row .count-date {
+  display: none !important;
+}
+.coverage-metro {
+  white-space: nowrap;
+}
+.fleet-name.tesla {
+  /* Never truncate; wrap only when the 66vw panel is too narrow for one line. */
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.stage:not(.full-stage) > .panel,
+.panel {
+  display: flex;
+  flex-direction: column;
+}
+.stage:not(.full-stage) .panel > .card-caption,
+.panel > .card-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: auto;
+  margin-bottom: 0;
+  flex: 0 0 auto;
+  width: 100%;
+  grid-row: auto;
+  grid-column: auto;
+  position: relative;
+  background: transparent;
+  border: 0;
+  padding: 8px 0 0;
+}
+@media (max-width: 800px) {
+  .stage:not(.full-stage) > .card-caption {
+    /* Expand lives inside the panel now; do not park a leftover caption between stats and map. */
+    display: none;
+  }
+  .stage:not(.full-stage) .panel > .card-caption {
+    display: flex;
+  }
+}
+@media (max-width: 430px) {
+  .card-map > .map-info-btn-inframe,
+  .card-map-inner > .map-info-btn-inframe,
+  .map-expand-frame .map-info-btn-inframe,
+  .us-map-frame .overview-map-info-btn {
+    width: 1.65rem;
+    height: 1.65rem;
+    font-size: 1.15rem;
+  }
+  .card-map > .map-info-btn-inframe::before,
+  .card-map-inner > .map-info-btn-inframe::before,
+  .map-expand-frame .map-info-btn-inframe::before,
+  .us-map-frame .overview-map-info-btn::before {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+
+/* v1.023.3: in Density view, ghosted metro squares are 1.5× their usual
+   opacity, still below full-emphasis markers (1). */
+.us-map-frame[data-us-map-mode="heatmap"] .pin.pin-metro.ghost:not(.in-range):not(.selected),
+.minimap[data-us-map-mode="heatmap"] .pin.pin-metro.ghost:not(.in-range):not(.selected) {
+  opacity: 0.51; /* was 0.34 × 1.5 */
+}
+.us-map-frame[data-us-map-mode="heatmap"] .pin.pin-metro.faint:not(.in-range):not(.selected),
+.minimap[data-us-map-mode="heatmap"] .pin.pin-metro.faint:not(.in-range):not(.selected) {
+  opacity: 0.18; /* was 0.12 × 1.5 */
 }
