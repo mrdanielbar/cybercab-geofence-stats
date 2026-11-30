@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.021.1";
+const APP_VERSION = "v1.021.2";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -477,19 +477,22 @@ function usRegAllowed(city) {
 }
 
 function densityFill(d) {
-  const light = document.documentElement.getAttribute("data-theme") === "light";
+  /* Mid and darker tones only: deep navy → muted teal → mid green.
+     No yellow and no near-white, so the ramp never competes with pins or labels. */
   if (d == null || Number.isNaN(Number(d))) return "var(--map-land)";
   const t = Math.max(0, Math.min(1, Math.log10(Number(d) + 1) / 4));
-  if (light) {
-    const h = 30 + t * 10;
-    const s = 20 + t * 55;
-    const l = 94 - t * 48;
-    return "hsl(" + h + " " + s + "% " + l + "%)";
-  }
-  const h = 222 - t * 175;
-  const s = 28 + t * 52;
-  const l = 11 + t * 40;
-  return "hsl(" + h + " " + s + "% " + l + "%)";
+  const light = document.documentElement.getAttribute("data-theme") === "light";
+  const stops = light
+    ? [[222, 34, 30], [192, 32, 34], [152, 34, 36]]
+    : [[222, 42, 13], [192, 36, 20], [152, 38, 26]];
+  const mid = t < 0.5;
+  const u = mid ? t / 0.5 : (t - 0.5) / 0.5;
+  const a = mid ? stops[0] : stops[1];
+  const b = mid ? stops[1] : stops[2];
+  const h = a[0] + (b[0] - a[0]) * u;
+  const sat = a[1] + (b[1] - a[1]) * u;
+  const l = a[2] + (b[2] - a[2]) * u;
+  return "hsl(" + h.toFixed(1) + " " + sat.toFixed(1) + "% " + l.toFixed(1) + "%)";
 }
 
 function ringsToPath(rings, project) {
@@ -1215,10 +1218,7 @@ function buildMiniMap(host, opts) {
         }
       }
       const placedHours = [];
-      const hourText = (rt) => {
-        const hrNum = rt.hr != null ? Number(rt.hr) : (rt.sec / 3600);
-        return Number.isFinite(hrNum) ? hrNum.toFixed(1) + " hr" : "";
-      };
+
       const pillBox = (cx, cy, text) => {
         const w = text.length * 4.8 + 8;
         const h = 12;
@@ -1240,6 +1240,17 @@ function buildMiniMap(host, opts) {
         const name = (pin.city && (pin.city.short_name || pin.city.name) || "").toLowerCase();
         return !!(name && name === String(rt.name || "").toLowerCase());
       });
+      const destName = (rt, dest) => {
+        if (rt && rt.name) return String(rt.name);
+        if (dest && dest.city) return dest.city.short_name || dest.city.name || "";
+        return "";
+      };
+      const hourText = (rt, dest) => {
+        const hrNum = rt.hr != null ? Number(rt.hr) : (rt.sec / 3600);
+        if (!Number.isFinite(hrNum)) return "";
+        const name = destName(rt, dest);
+        return (name ? name + " " : "") + hrNum.toFixed(1) + " hr";
+      };
       const routesOrdered = [...labelRoutes].sort((a, b) => {
         const pa = pinForRoute(a), pb = pinForRoute(b);
         const sa = pa && pa.labelBox ? 0 : 1;
@@ -1247,9 +1258,9 @@ function buildMiniMap(host, opts) {
         return sa - sb;
       });
       for (const rt of routesOrdered) {
-        const text = hourText(rt);
-        if (!text) continue;
         const dest = pinForRoute(rt);
+        const text = hourText(rt, dest);
+        if (!text) continue;
         const cands = [];
         const add = (cx, cy, pref) => {
           const box = pillBox(cx, cy, text);
