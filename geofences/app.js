@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.021";
+const APP_VERSION = "v1.021.1";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -569,38 +569,11 @@ function buildMiniMap(host, opts) {
     }
   };
   walkConus(state.usOutline.geometry);
-  const cxs = conusSvg.map((p) => p[0]), cys = conusSvg.map((p) => p[1]);
-  const cMinX = Math.min(...cxs), cMaxY = Math.max(...cys);
-  const akBox = { x: cMinX, y: cMaxY + 18, w: expanded ? 150 : 110, h: expanded ? 100 : 72 };
-  const hiBox = { x: cMinX + (expanded ? 166 : 126), y: cMaxY + 30, w: expanded ? 100 : 74, h: expanded ? 56 : 40 };
-  function fitRegion(lonlats, box) {
-    if (!lonlats.length) return () => [box.x + box.w / 2, box.y + box.h / 2];
-    const xa = [], ya = [];
-    for (const [lon, lat] of lonlats) {
-      const [x, y] = albers(lon, lat);
-      xa.push(x); ya.push(y);
-    }
-    const minx = Math.min(...xa), maxx = Math.max(...xa);
-    const miny = Math.min(...ya), maxy = Math.max(...ya);
-    const sc = Math.min(box.w / (maxx - minx || 1), box.h / (maxy - miny || 1)) * 0.82;
-    const cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
-    return (lon, lat) => {
-      const [x, y] = albers(lon, lat);
-      return [box.x + box.w / 2 + (x - cx) * sc, box.y + box.h / 2 - (y - cy) * sc];
-    };
-  }
   const censusPts = (state.censusPoints || []);
-  const akLons = censusPts.filter((p) => usMapRegion(p.lon, p.lat) === "ak").map((p) => [p.lon, p.lat]);
-  const hiLons = censusPts.filter((p) => usMapRegion(p.lon, p.lat) === "hi").map((p) => [p.lon, p.lat]);
-  if (!akLons.length) akLons.push([-149.284, 61.174]);
-  if (!hiLons.length) hiLons.push([-157.848, 21.324]);
-  const projectAk = fitRegion(akLons, akBox);
-  const projectHi = fitRegion(hiLons, hiBox);
-  const project = (lon, lat) => {
-    const r = usMapRegion(lon, lat);
-    if (r === "ak") return projectAk(lon, lat);
-    if (r === "hi") return projectHi(lon, lat);
-    return projectConus(lon, lat);
+  const project = (lon, lat) => projectConus(lon, lat);
+  const mainlandRings = (rings) => {
+    const pt = rings && rings[0] && rings[0][0];
+    return !!(pt && usMapRegion(pt[0], pt[1]) === "conus");
   };
 
   const svgNS = "http://www.w3.org/2000/svg";
@@ -619,6 +592,7 @@ function buildMiniMap(host, opts) {
     const heat = document.createElementNS(svgNS, "g");
     heat.setAttribute("class", "us-heatmap");
     for (const cty of state.countyDensity.counties) {
+      if (!mainlandRings(cty.r)) continue;
       const p = document.createElementNS(svgNS, "path");
       p.setAttribute("class", "us-county");
       p.setAttribute("d", ringsToPath(cty.r, project));
@@ -636,6 +610,7 @@ function buildMiniMap(host, opts) {
     const layer = document.createElementNS(svgNS, "g");
     layer.setAttribute("class", "us-reg-layer");
     for (const st of state.countyDensity.states || []) {
+      if (st.usps === "AK" || st.usps === "HI" || !mainlandRings(st.r)) continue;
       const p = document.createElementNS(svgNS, "path");
       p.setAttribute("class", allow.has(st.usps) ? "us-reg-allow" : "us-reg-na");
       p.setAttribute("d", ringsToPath(st.r, project));
@@ -643,28 +618,6 @@ function buildMiniMap(host, opts) {
     }
     svg.appendChild(layer);
   }
-  const drawInset = (box, title) => {
-    const g = document.createElementNS(svgNS, "g");
-    g.setAttribute("class", "us-inset");
-    const rec = document.createElementNS(svgNS, "rect");
-    rec.setAttribute("class", "us-inset-frame");
-    rec.setAttribute("x", box.x.toFixed(1));
-    rec.setAttribute("y", box.y.toFixed(1));
-    rec.setAttribute("width", box.w.toFixed(1));
-    rec.setAttribute("height", box.h.toFixed(1));
-    rec.setAttribute("rx", "3");
-    const t = document.createElementNS(svgNS, "text");
-    t.setAttribute("class", "us-inset-label");
-    t.setAttribute("x", (box.x + 4).toFixed(1));
-    t.setAttribute("y", (box.y - 3).toFixed(1));
-    t.textContent = title;
-    g.appendChild(rec);
-    g.appendChild(t);
-    svg.appendChild(g);
-  };
-  if (akLons.length) drawInset(akBox, "Alaska");
-  if (hiLons.length) drawInset(hiBox, "Hawaii");
-
   const pins = state.cities.map((city) => {
     const [x, y] = project(city.lon, city.lat);
     const sel = city.slug === state.selected;
@@ -699,6 +652,7 @@ function buildMiniMap(host, opts) {
   const takenName = new Set(pins.map((p) => (p.city.short_name || p.city.name || "").toLowerCase()));
   for (const pt of censusPts) {
     if (pt.lon == null || pt.lat == null) continue;
+    if (usMapRegion(pt.lon, pt.lat) !== "conus") continue;
     const opens = pt.opens || null;
     const key = (pt.name || "").toLowerCase();
     if (MERGED_MAP_NAMES.has(key)) continue;
@@ -785,17 +739,21 @@ function buildMiniMap(host, opts) {
       addBox("left", pin.x - r - gap - w, pin.y - h / 2, 0);
       addBox("above", pin.x - w / 2, pin.y - r - gap - h, 1);
       addBox("below", pin.x - w / 2, pin.y + r + gap, 1);
-      for (const t of [-0.3, 0.3, -0.5, 0.5]) {
+      for (const t of [-0.3, 0.3, -0.5, 0.5, -0.7, 0.7, -1, 1]) {
         addBox("right", pin.x + r + gap, pin.y - h / 2 + t * h, 2);
         addBox("left", pin.x - r - gap - w, pin.y - h / 2 + t * h, 2);
         addBox("above", pin.x - w / 2 + t * w, pin.y - r - gap - h, 3);
         addBox("below", pin.x - w / 2 + t * w, pin.y + r + gap, 3);
       }
-      for (const extra of [8, 16, 24]) {
+      for (const extra of [8, 16, 24, 32, 40, 52]) {
         addBox("right", pin.x + r + gap + extra, pin.y - h / 2, 4);
         addBox("left", pin.x - r - gap - extra - w, pin.y - h / 2, 4);
         addBox("above", pin.x - w / 2, pin.y - r - gap - extra - h, 4);
         addBox("below", pin.x - w / 2, pin.y + r + gap + extra, 4);
+        addBox("left", pin.x - r - gap - w, pin.y - r - gap - extra - h, 5);
+        addBox("right", pin.x + r + gap, pin.y - r - gap - extra - h, 5);
+        addBox("left", pin.x - r - gap - w, pin.y + r + gap + extra, 5);
+        addBox("right", pin.x + r + gap, pin.y + r + gap + extra, 5);
       }
       addBox("right", pin.x + r + gap, pin.y - h - 2, 5);
       addBox("right", pin.x + r + gap, pin.y + 2, 5);
@@ -823,11 +781,14 @@ function buildMiniMap(host, opts) {
           }
         }
         const tooFar = Math.max(0, edge - (r + maxEdge));
-        const score = coverService * 20000 + tooFar * 900 + labHit * 8 + coverOther * 8 + box.pref * 6 + edge * 5;
-        return { ...box, edge, coverService, labHit, score };
+        const score = coverService * 20000 + coverOther * 8000 + tooFar * 200 + labHit * 8 + box.pref * 6 + edge * 5;
+        return { ...box, edge, coverService, coverOther, labHit, score };
       });
       scored.sort((a, b) => a.score - b.score);
-      const ok = scored.find((c) => c.coverService === 0 && c.edge <= r + maxEdge) || scored[0];
+      const ok = scored.find((c) => c.coverService === 0 && c.coverOther === 0 && c.edge <= r + maxEdge)
+        || scored.find((c) => c.coverService === 0 && c.coverOther === 0)
+        || scored.find((c) => c.coverService === 0)
+        || scored[0];
       pin.labelBox = ok;
       placed.push(ok);
     }
@@ -861,12 +822,11 @@ function buildMiniMap(host, opts) {
       bumpV(b.x1, b.y1);
     }
   }
-  for (const box of [akBox, hiBox]) {
-    bumpV(box.x, box.y - 14);
-    bumpV(box.x + box.w, box.y + box.h);
-  }
-  const vbPad = 18;
-  svg.setAttribute("viewBox", `${vx0 - vbPad} ${vy0 - vbPad} ${vx1 - vx0 + vbPad * 2} ${vy1 - vy0 + vbPad * 2}`);
+  const vbPad = 16;
+  const applyViewBox = () => {
+    svg.setAttribute("viewBox", `${vx0 - vbPad} ${vy0 - vbPad} ${vx1 - vx0 + vbPad * 2} ${vy1 - vy0 + vbPad * 2}`);
+  };
+  applyViewBox();
 
 
   function setPinEmphasis(pin, on) {
@@ -1255,60 +1215,122 @@ function buildMiniMap(host, opts) {
         }
       }
       const placedHours = [];
-      const along = (pts, t) => {
-        let total = 0;
-        const seg = [];
-        for (let i = 1; i < pts.length; i++) {
-          const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-          seg.push(L);
-          total += L;
-        }
-        if (!total) return pts[pts.length - 1];
-        let d = total * t;
-        for (let i = 1; i < pts.length; i++) {
-          const L = seg[i - 1] || 0;
-          if (d <= L || i === pts.length - 1) {
-            const f = L ? Math.max(0, Math.min(1, d / L)) : 1;
-            return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
-          }
-          d -= L;
-        }
-        return pts[pts.length - 1];
+      const hourText = (rt) => {
+        const hrNum = rt.hr != null ? Number(rt.hr) : (rt.sec / 3600);
+        return Number.isFinite(hrNum) ? hrNum.toFixed(1) + " hr" : "";
       };
-      for (const rt of labelRoutes) {
-        if (!rt.geometry) continue;
-        const coords = decodePolyline(rt.geometry);
-        const pts = [];
-        for (let i = 0; i < coords.length; i++) {
-          if (usMapRegion(coords[i][0], coords[i][1]) !== "conus") continue;
-          pts.push(project(coords[i][0], coords[i][1]));
+      const pillBox = (cx, cy, text) => {
+        const w = text.length * 4.8 + 8;
+        const h = 12;
+        return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2, w, h, cx, cy, text };
+      };
+      const pillBlocked = (box) => {
+        for (const other of placedHours) {
+          if (rectsOverlap(box, other, 3)) return true;
         }
-        if (pts.length < 2) continue;
-        const origin = pts[0];
-        let mid = along(pts, 0.86);
-        const a = along(pts, 0.78);
-        const b = along(pts, 0.92);
-        const tx = b[0] - a[0], ty = b[1] - a[1];
-        const tlen = Math.hypot(tx, ty) || 1;
-        const nx = -ty / tlen, ny = tx / tlen;
-        let guard = 0;
-        const hits = (pt) => placedHours.some((o) => Math.hypot(pt[0] - o[0], pt[1] - o[1]) < 13)
-          || Math.hypot(pt[0] - origin[0], pt[1] - origin[1]) < 22
-          || Math.hypot(pt[0] - pts[pts.length - 1][0], pt[1] - pts[pts.length - 1][1]) < 10;
-        while (guard < 8 && hits(mid)) {
-          guard += 1;
-          const sign = (guard % 2) ? 1 : -1;
-          const mag = 7 * Math.ceil(guard / 2);
-          mid = [mid[0] + nx * sign * mag, mid[1] + ny * sign * mag];
+        for (const pin of pins) {
+          if (circleHitsRect(pin.x, pin.y, pin.r + 2.4, box.x0, box.y0, box.x1, box.y1)) return true;
+          if (pin.labelBox && rectsOverlap(box, pin.labelBox, 3)) return true;
         }
-        placedHours.push(mid);
+        return false;
+      };
+      const pinForRoute = (rt) => pins.find((pin) => {
+        if (rt.slug && (pin.slug === rt.slug || pin.opens === rt.slug)) return true;
+        if (rt.id && pin.slug === "census-" + rt.id) return true;
+        const name = (pin.city && (pin.city.short_name || pin.city.name) || "").toLowerCase();
+        return !!(name && name === String(rt.name || "").toLowerCase());
+      });
+      const routesOrdered = [...labelRoutes].sort((a, b) => {
+        const pa = pinForRoute(a), pb = pinForRoute(b);
+        const sa = pa && pa.labelBox ? 0 : 1;
+        const sb = pb && pb.labelBox ? 0 : 1;
+        return sa - sb;
+      });
+      for (const rt of routesOrdered) {
+        const text = hourText(rt);
+        if (!text) continue;
+        const dest = pinForRoute(rt);
+        const cands = [];
+        const add = (cx, cy, pref) => {
+          const box = pillBox(cx, cy, text);
+          box.pref = pref;
+          cands.push(box);
+        };
+        if (dest && dest.labelBox) {
+          const b = dest.labelBox;
+          const pw = text.length * 4.8 + 8, ph = 12;
+          add(b.cx, b.y1 + 3 + ph / 2, 0);
+          add(b.cx, b.y0 - 3 - ph / 2, 1);
+          add(b.x1 + 3 + pw / 2, b.cy, 1);
+          add(b.x0 - 3 - pw / 2, b.cy, 1);
+          add(b.x1 + 3 + pw / 2, b.y1 + 3 + ph / 2, 2);
+          add(b.x0 - 3 - pw / 2, b.y1 + 3 + ph / 2, 2);
+          add(b.cx + b.w / 3, b.y1 + 3 + ph / 2, 2);
+          add(b.cx - b.w / 3, b.y1 + 3 + ph / 2, 2);
+          add(b.x1 + 3 + pw / 2, b.y0 - 3 - ph / 2, 3);
+          add(b.x0 - 3 - pw / 2, b.y0 - 3 - ph / 2, 3);
+        }
+        const ox = dest ? dest.x : 0;
+        const oy = dest ? dest.y : 0;
+        if (dest) {
+          const gap = dest.r + 5;
+          const pw = text.length * 4.8 + 8, ph = 12;
+          const base = dest.labelBox ? 4 : 0;
+          add(dest.x + gap + pw / 2, dest.y, base);
+          add(dest.x - gap - pw / 2, dest.y, base);
+          add(dest.x, dest.y - gap - ph / 2, base + 1);
+          add(dest.x, dest.y + gap + ph / 2, base + 1);
+          for (let rad = 10; rad <= 140; rad += 6) {
+            const step = rad < 36 ? 30 : 20;
+            for (let ang = 0; ang < 360; ang += step) {
+              const a = ang * Math.PI / 180;
+              add(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 8 + rad * 0.04);
+            }
+          }
+        }
+        const scored = cands.map((box) => {
+          const blocked = pillBlocked(box);
+          const dx = dest ? box.cx - dest.x : 0;
+          const dy = dest ? box.cy - dest.y : 0;
+          return { ...box, blocked, score: (blocked ? 1e6 : 0) + box.pref * 20 + Math.hypot(dx, dy) };
+        });
+        scored.sort((a, b) => a.score - b.score);
+        const pick = scored.find((c) => !c.blocked);
+        if (!pick) continue;
+        placedHours.push(pick);
+        bumpV(pick.x0, pick.y0);
+        bumpV(pick.x1, pick.y1);
+        if (dest) {
+          const qx = Math.max(pick.x0, Math.min(dest.x, pick.x1));
+          const qy = Math.max(pick.y0, Math.min(dest.y, pick.y1));
+          const dx = qx - dest.x, dy = qy - dest.y;
+          const len = Math.hypot(dx, dy);
+          if (len > dest.r + 8) {
+            const s0 = (dest.r + 1) / len;
+            const line = document.createElementNS(svgNS, "line");
+            line.setAttribute("class", "us-drive-hours-leader");
+            line.setAttribute("x1", (dest.x + dx * s0).toFixed(1));
+            line.setAttribute("y1", (dest.y + dy * s0).toFixed(1));
+            line.setAttribute("x2", qx.toFixed(1));
+            line.setAttribute("y2", qy.toFixed(1));
+            hoursG.appendChild(line);
+          }
+        }
+        const bg = document.createElementNS(svgNS, "rect");
+        bg.setAttribute("class", "us-drive-hours-bg");
+        bg.setAttribute("x", pick.x0.toFixed(1));
+        bg.setAttribute("y", pick.y0.toFixed(1));
+        bg.setAttribute("width", pick.w.toFixed(1));
+        bg.setAttribute("height", pick.h.toFixed(1));
+        bg.setAttribute("rx", "3");
         const t = document.createElementNS(svgNS, "text");
         t.setAttribute("class", "us-drive-hours");
-        t.setAttribute("x", mid[0].toFixed(1));
-        t.setAttribute("y", mid[1].toFixed(1));
+        t.setAttribute("x", pick.cx.toFixed(1));
+        t.setAttribute("y", (pick.cy + 3.2).toFixed(1));
         t.setAttribute("text-anchor", "middle");
-        const hrNum = rt.hr != null ? Number(rt.hr) : (rt.sec / 3600);
-        t.textContent = (Number.isFinite(hrNum) ? hrNum.toFixed(1) : "") + " hr";
+        t.setAttribute("data-dest", rt.slug || rt.id || rt.name || "");
+        t.textContent = text;
+        hoursG.appendChild(bg);
         hoursG.appendChild(t);
       }
     }
@@ -1318,6 +1340,7 @@ function buildMiniMap(host, opts) {
     const labelsLayer = svg.querySelector(".pin-labels-layer");
     if (labelsLayer && labelsLayer.nextSibling) svg.insertBefore(hoursG, labelsLayer.nextSibling);
     else svg.appendChild(hoursG);
+    applyViewBox();
     for (const pin of pins) {
       const circ = pin.group && pin.group.querySelector(".pin");
       if (circ) circ.classList.toggle("in-range", pinInDriveSet(pin, highlight));

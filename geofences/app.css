@@ -2968,6 +2968,19 @@ html[data-theme="light"] .minimap .pin.reg-na {
   stroke-width: 1.15;
   opacity: 0.28;
 }
+.minimap .us-drive-hours-leader {
+  stroke: var(--map-label);
+  stroke-width: 0.8;
+  fill: none;
+  opacity: 0.45;
+  pointer-events: none;
+}
+.minimap .us-drive-hours-bg {
+  fill: var(--bg);
+  fill-opacity: 0.92;
+  stroke: none;
+  pointer-events: none;
+}
 .minimap .us-drive-hours {
   font-size: 7.5px;
   font-weight: 650;
