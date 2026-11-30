@@ -1,0 +1,406 @@
+{
+  "source": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+  "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+  "as_of": "November 2026",
+  "rule": "A state is listed as allowing only when the November 2026 IIHS table lists type of operation as deployment and explicitly says Level 4 and Level 5 vehicles (or a vehicle with an automated driving system) do not require a licensed driver or operator in the vehicle. Testing-only, no law, a required in-vehicle driver, 'not addressed,' or hedged wording (for example 'appears') are n/a.",
+  "allows": [
+    "AL",
+    "AZ",
+    "CA",
+    "FL",
+    "GA",
+    "IA",
+    "KY",
+    "LA",
+    "MS",
+    "NC",
+    "ND",
+    "NE",
+    "NH",
+    "NV",
+    "OK",
+    "PA",
+    "SD",
+    "TN",
+    "TX",
+    "UT",
+    "WV"
+  ],
+  "na": [
+    "AK",
+    "AR",
+    "CO",
+    "CT",
+    "DC",
+    "DE",
+    "HI",
+    "ID",
+    "IL",
+    "IN",
+    "KS",
+    "MA",
+    "MD",
+    "ME",
+    "MI",
+    "MN",
+    "MO",
+    "MT",
+    "NJ",
+    "NM",
+    "NY",
+    "OH",
+    "OR",
+    "RI",
+    "SC",
+    "VA",
+    "VT",
+    "WA",
+    "WI",
+    "WY"
+  ],
+  "states": {
+    "AL": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver in vehicle"
+    },
+    "AK": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "AZ": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "AR": {
+      "status": "na",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "licensed driver required in vehicle for first 6 months of ADS program operation"
+    },
+    "CA": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver in vehicle"
+    },
+    "CO": {
+      "status": "na",
+      "operation": "deployment; Level 4 and Level 5 vehicles",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "not addressed"
+    },
+    "CT": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "DE": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "DC": {
+      "status": "na",
+      "operation": "testing only",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "licensing not addressed; vehicle with ADS initially requires a \"test operator\" in vehicle"
+    },
+    "FL": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "GA": {
+      "status": "allow",
+      "operation": "deployment; Level 4 and Level 5 vehicles",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "HI": {
+      "status": "na",
+      "operation": "testing only; Level 4 and Level 5 vehicles",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "none; Level 4 and Level 5 vehicles require licensed driver in vehicle"
+    },
+    "ID": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "IL": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "IN": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "IA": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "vehicle with ADS does not require licensed driver in vehicle"
+    },
+    "KS": {
+      "status": "na",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles require licensed driver in vehicle for first 12 months unless vehicle is not intended to carry human occupants or if vehicle lacks manual controls for driver operation"
+    },
+    "KY": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver in vehicle. A licensed-driver rule for heavy trucks expired 31 July 2026."
+    },
+    "LA": {
+      "status": "allow",
+      "operation": "deployment; commercial motor vehicles only",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 commercial motor vehicles do not require operator to be present in vehicle"
+    },
+    "ME": {
+      "status": "na",
+      "operation": "testing only",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "vehicle with ADS does not require licensed driver in vehicle"
+    },
+    "MD": {
+      "status": "na",
+      "operation": "testing",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "none; vehicle with ADS requires licensed driver in vehicle"
+    },
+    "MA": {
+      "status": "na",
+      "operation": "testing only",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "none; vehicle with ADS requires licensed driver in vehicle"
+    },
+    "MI": {
+      "status": "na",
+      "operation": "testing of any \"automated motor vehicle\" and deployment of \"on-demand networks\"",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "vehicle with ADS appears not to require licensed driver in vehicle"
+    },
+    "MN": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "MS": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "MO": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "MT": {
+      "status": "na",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "not addressed"
+    },
+    "NE": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require operator to be present in vehicle"
+    },
+    "NV": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver in vehicle"
+    },
+    "NH": {
+      "status": "allow",
+      "operation": "deployment; Level 4 and Level 5 vehicles",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver in vehicle"
+    },
+    "NJ": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "NM": {
+      "status": "na",
+      "operation": "deployment (IIHS footnote: regulations appear to authorize deployment)",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver in vehicle; IIHS footnote hedges this as appearing to authorize"
+    },
+    "NY": {
+      "status": "na",
+      "operation": "testing only",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "none; vehicle with ADS requires licensed driver in vehicle"
+    },
+    "NC": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "ND": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "OH": {
+      "status": "na",
+      "operation": "testing only",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "vehicle with ADS does not require licensed driver in vehicle"
+    },
+    "OK": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "OR": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "PA": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "vehicle with ADS does not require a licensed driver"
+    },
+    "RI": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "SC": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "SD": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "TN": {
+      "status": "allow",
+      "operation": "deployment; Level 4 and Level 5 vehicles",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "TX": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "UT": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "VT": {
+      "status": "na",
+      "operation": "testing only",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "none; vehicle with ADS requires licensed driver in vehicle"
+    },
+    "VA": {
+      "status": "na",
+      "operation": "deployment; autonomous truck-mounted attenuators pilot program only",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "ATMAs do not require licensed driver in vehicle unless outside active work zone"
+    },
+    "WA": {
+      "status": "na",
+      "operation": "testing only; Level 4 and Level 5 vehicles",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require a licensed driver if testing or operating without \"human operator\" present"
+    },
+    "WV": {
+      "status": "allow",
+      "operation": "deployment",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws",
+      "driver": "Level 4 and Level 5 vehicles do not require licensed driver"
+    },
+    "WI": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    },
+    "WY": {
+      "status": "na",
+      "operation": "none",
+      "citation": "Insurance Institute for Highway Safety, Highly automated vehicles: laws and regulations, November 2026.",
+      "source_url": "https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws"
+    }
+  }
+}

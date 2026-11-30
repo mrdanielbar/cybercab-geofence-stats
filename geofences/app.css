@@ -133,6 +133,7 @@ header.top .header-tools {
 header.top .links { color: var(--muted); font-size: 0.92rem; display: flex; gap: 16px; }
 header.top .links a { color: var(--ink); border-bottom: 1px solid var(--accent); text-decoration: none; }
 header.top .links a:hover { color: var(--accent); }
+.theme-picker[hidden] { display: none !important; }
 .theme-picker {
   display: flex;
   align-items: baseline;
@@ -333,12 +334,11 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 .minimap .pin-label-group { cursor: pointer; pointer-events: auto; }
 .minimap .pin-label-group.no-card { cursor: default; }
-/* Selected city's name + sat stay visible. Other names appear on hover
-   or keyboard focus only. Selected and hover use the earlier no-frame
-   style: plain name + sat line, no box or border (15:49). */
+/* Geofence-city labels stay visible: name, then City #N · Metro #M, then sat.
+   Selected and hover are heavier, still with no frame. */
 .minimap .pin-label-group:not(.selected):not(.is-hover) {
-  visibility: hidden;
-  pointer-events: none;
+  visibility: visible;
+  pointer-events: auto;
 }
 .minimap .pin-label-bg {
   /* Keep a transparent hit area; do not draw a frame. */
@@ -435,6 +435,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 #compact-card[hidden],
 #full-card-view[hidden],
 #map-expand-view[hidden],
+#us-map-expand-view[hidden],
 #map-only-note[hidden] {
   display: none !important;
 }
@@ -2808,3 +2809,135 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
   }
 }
 .trio-rate-flag-word { display: none; }
+
+.us-map-frame { overflow: visible; }
+.us-map-frame-full {
+  padding: 12px;
+}
+.minimap { position: relative; }
+.minimap-full svg { min-height: 62vh; }
+.minimap .pin.ghost { opacity: 0.34; }
+.minimap .pin.faint { opacity: 0.12; }
+.minimap .pin-rank {
+  font-size: 8.2px;
+  font-weight: 600;
+  fill: var(--map-sat);
+}
+.minimap .pin-label-group.selected .pin-rank,
+.minimap .pin-label-group.is-hover .pin-rank { fill: var(--map-sat-sel); }
+.minimap .pin-pop { font-size: 8px; font-weight: 500; fill: var(--map-sat); }
+.us-inset-frame {
+  fill: none;
+  stroke: var(--map-stroke);
+  stroke-width: 0.7;
+  opacity: 0.8;
+}
+.us-inset-label {
+  fill: var(--map-label);
+  font-size: 8px;
+  font-weight: 600;
+}
+.us-map-hover {
+  position: absolute;
+  z-index: 30;
+  min-width: 9rem;
+  max-width: min(18rem, 90%);
+  padding: 8px 10px;
+  background: rgba(12, 14, 17, 0.94);
+  color: #f3f4f6;
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  pointer-events: none;
+  text-align: left;
+  line-height: 1.25;
+}
+html[data-theme="light"] .us-map-hover {
+  background: rgba(255,255,255,0.96);
+  color: #14161a;
+  border-color: rgba(20,22,26,0.2);
+}
+.us-map-hover-name { font-weight: 700; font-size: 0.95rem; }
+.us-map-hover-rank { font-size: 0.82rem; margin-top: 2px; }
+.us-map-hover-pop, .us-map-hover-sat { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+.us-map-legend-swatch.ghost,
+.us-map-legend-swatch.faint {
+  background: var(--muted);
+  border: 1px solid var(--line);
+}
+.us-map-legend-swatch.ghost { opacity: 0.45; }
+.us-map-legend-swatch.faint { opacity: 0.2; }
+body.us-map-expand-open .wrap > :not(header.top):not(#us-map-expand-view):not(footer) {
+  display: none;
+}
+#us-map-expand-view { margin: 4px 0 24px; }
+
+
+.us-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 8px;
+  overflow: visible;
+  max-width: 100%;
+}
+.us-map-toolbar .theme-picker {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.us-map-toolbar .theme-picker select {
+  max-width: 100%;
+}
+.us-map-expand-btn {
+  position: static;
+  top: auto;
+  left: auto;
+  flex: 0 0 auto;
+}
+.minimap .land.land-outline {
+  fill: none;
+  stroke: var(--map-stroke);
+  stroke-width: 0.7;
+  pointer-events: none;
+}
+.us-heatmap, .us-county {
+  pointer-events: none;
+}
+.us-county { stroke: none; }
+.us-reg-layer { pointer-events: none; }
+.us-reg-allow {
+  fill: rgba(64, 196, 132, 0.22);
+  stroke: #5ee0a0;
+  stroke-width: 1.1;
+}
+.us-reg-na { fill: none; stroke: none; }
+html[data-theme="light"] .us-reg-allow {
+  fill: rgba(16, 130, 80, 0.16);
+  stroke: #0f7a4a;
+}
+.us-map-hover-status, .us-map-hover-reg {
+  font-size: 0.78rem;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.minimap .pin.reg-allow {
+  opacity: 1;
+  fill: #3ddc8a;
+  stroke: #f3f4f6;
+}
+.minimap .pin.reg-na {
+  opacity: 0.32;
+  fill: #8b919a;
+  stroke: rgba(255,255,255,0.25);
+}
+html[data-theme="light"] .minimap .pin.reg-allow {
+  fill: #0f9f5c;
+  stroke: #14161a;
+}
+html[data-theme="light"] .minimap .pin.reg-na {
+  fill: #8a8f96;
+  stroke: rgba(20,22,26,0.25);
+}

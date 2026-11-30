@@ -12,8 +12,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.019">
-  <link rel="stylesheet" href="growth.css?v=1.019">
+  <link rel="stylesheet" href="app.css?v=1.020">
+  <link rel="stylesheet" href="growth.css?v=1.020">
   <script>
     (function () {
       var pref = "dark";
@@ -54,12 +54,33 @@
       <div id="chips" class="chips" role="list" aria-label="Geofence picker"></div>
     </div>
     <div class="us-map-block">
+      <div class="us-map-toolbar">
+        <button type="button" class="map-expand-btn us-map-expand-btn" id="btn-us-map-expand" aria-label="Expand US map"><span aria-hidden="true">⤢</span></button>
+        <label class="theme-picker">
+          <span class="theme-label">Map</span>
+          <select id="us-map-mode" aria-label="Map mode">
+            <option value="blank">Blank</option>
+            <option value="regulation">Regulation</option>
+            <option value="heatmap">Population density</option>
+          </select>
+        </label>
+        <label class="theme-picker" id="us-map-grain-wrap" hidden>
+          <span class="theme-label">Show</span>
+          <select id="us-map-grain" aria-label="Regulation view">
+            <option value="state">State</option>
+            <option value="city">City</option>
+          </select>
+        </label>
+      </div>
       <div class="us-map-frame">
         <div id="minimap" class="minimap"></div>
         <button type="button" class="sat-info-btn overview-map-info-btn" id="btn-overview-info" aria-expanded="false" aria-controls="overview-info-pop" aria-label="How to use this page">i</button>
         <div class="sat-info-pop" id="overview-info-pop" hidden>
           <p>Adoption modeling (est.). Pick cities to compare how each robotaxi fleet is growing toward a rough saturation goal (est.).</p>
-          <p>Figures are estimates. The US map shows city pins. The card maps show road traffic, all vehicles, not Tesla miles.</p>
+          <p>Figures are estimates. The US map shows every city in the top 50 U.S. incorporated places or the top 50 metros, at low opacity when there is no robotaxi service, and ranks 51–100 of either list at a lighter opacity. Hover a point for its name, city and metro ranks, population, and whether it is a robotaxi geofence. City ranks are incorporated places; metro ranks are metropolitan area population (Census Vintage 2025, 1 July 2025).</p>
+          <p>The Map control has three modes: a blank base; a regulation map; and a county population-density layer (people per square mile of land area; Census Vintage 2025 population, 1 July 2025, and Census 2024 1:20,000,000 cartographic boundaries). In Regulation mode, the Show control switches state shading and city-point colors.</p>
+          <p>Regulation colors follow the Insurance Institute for Highway Safety table of November 2026: a state (or a city in that state) is marked as allowing only when the table lists deployment and explicitly says Level 4 and Level 5 vehicles (or a vehicle with an automated driving system) do not require a licensed driver or operator in the vehicle. Other states and cities are n/a — including testing-only laws, no law, a required in-vehicle driver, or wording the table leaves unaddressed or hedges. The table is state-level, so city colors use the state's rule. Hover a point for that state's citation from the same table. Source: https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws</p>
+          <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
           <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
         </div>
       </div>
@@ -489,6 +510,29 @@
             </details>
     </section>
 
+        <section id="us-map-expand-view" class="map-expand-view us-map-expand-view" hidden>
+      <button type="button" class="full-back" id="us-map-expand-back">← Back</button>
+      <div class="us-map-toolbar">
+        <label class="theme-picker">
+          <span class="theme-label">Map</span>
+          <select id="us-map-mode-full" aria-label="Map mode">
+            <option value="blank">Blank</option>
+            <option value="regulation">Regulation</option>
+            <option value="heatmap">Population density</option>
+          </select>
+        </label>
+        <label class="theme-picker" id="us-map-grain-wrap-full" hidden>
+          <span class="theme-label">Show</span>
+          <select id="us-map-grain-full" aria-label="Regulation view">
+            <option value="state">State</option>
+            <option value="city">City</option>
+          </select>
+        </label>
+      </div>
+      <div class="us-map-frame us-map-frame-full">
+        <div id="us-map-expand" class="minimap minimap-full"></div>
+      </div>
+    </section>
         <section id="map-expand-view" class="map-expand-view" hidden>
       <button type="button" class="full-back" id="map-expand-back">← Back</button>
       <div class="map-expand-frame">
@@ -621,8 +665,8 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.019"></script>
-  <script src="growth.js?v=1.019"></script>
+  <script src="app.js?v=1.020"></script>
+  <script src="growth.js?v=1.020"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

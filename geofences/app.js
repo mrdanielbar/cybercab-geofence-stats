@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.019";
+const APP_VERSION = "v1.020";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -309,16 +309,45 @@ function pathFromGeom(geom, project) {
 }
 
 
-function hoverLabelSize(city) {
-  const nameW = String((city && (city.short_name || city.name)) || "").length * 8.4;
-  /* Map-only secondary cities have no saturation figure. */
-  if (city && city.secondaryOnly) {
-    return { w: nameW + 18, h: 20, sat: "" };
+function pinRankText(city) {
+  if (!city) return "";
+  if (city.rankLine) return city.rankLine;
+  if (typeof cityMetroParts === "function" && city.rank_label) {
+    return cityMetroParts(city).visible;
   }
-  const satPct = fmtPctWhole(city && city.pct_of_goal);
-  const sat = satPct ? `sat ${satPct}` : "sat n/a";
-  const satW = sat.length * 5.4;
-  return { w: Math.max(nameW, satW) + 18, h: 34, sat };
+  if (city.city_rank != null || city.metro_rank != null) {
+    const c = city.city_rank != null ? `City #${city.city_rank}` : "City n/a";
+    const m = city.metro_rank != null ? `Metro #${city.metro_rank}` : "Metro n/a";
+    return `${c} · ${m}`;
+  }
+  return "";
+}
+
+function pinPopulationText(city) {
+  if (!city) return "";
+  const fmt = (n) => `${Number(n).toLocaleString("en-US")} people`;
+  if (city.city_pop != null && !Number.isNaN(Number(city.city_pop))) return fmt(city.city_pop);
+  if (city.metro_pop != null && !Number.isNaN(Number(city.metro_pop))) return fmt(city.metro_pop);
+  return "";
+}
+
+function hoverLabelSize(city) {
+  const name = String((city && (city.short_name || city.name)) || "");
+  const rank = pinRankText(city);
+  const nameW = name.length * 8.4;
+  const rankW = rank ? rank.length * 6.15 : 0;
+  const hasSat = !!(city && !city.censusOnly && !city.secondaryOnly);
+  let sat = "";
+  if (hasSat) {
+    const satPct = fmtPctWhole(city && city.pct_of_goal);
+    sat = satPct ? `sat ${satPct}` : "sat n/a";
+  }
+  const pop = !hasSat ? pinPopulationText(city) : "";
+  const third = sat || pop;
+  const thirdW = third ? third.length * 5.4 : 0;
+  const lines = 1 + (rank ? 1 : 0) + (third ? 1 : 0);
+  const h = lines === 3 ? 50 : lines === 2 ? 36 : 20;
+  return { w: Math.max(nameW, rankW, thirdW) + 18, h, sat, rank, pop, third };
 }
 
 function circleHitsRect(cx, cy, r, x0, y0, x1, y1) {
@@ -372,10 +401,10 @@ const SECONDARY_DOTS = [
   { slug: "phoenix", short_name: "Phoenix", name: "Phoenix", lon: -112.0740, lat: 33.4484 },
 ];
 const SECONDARY_SLUGS = new Set(SECONDARY_DOTS.map((d) => d.slug));
-/* Extra US-map pin: San Francisco opens the existing Bay Area card. */
-const ALIAS_DOTS = [
-  { slug: "san-francisco", short_name: "San Francisco", name: "San Francisco", lon: -122.4194, lat: 37.7749, opens: "bay-area" },
-];
+/* Bay Area and San Francisco are one entry (Tracker Bay Area series).
+   Do not add a second SF pin or a second data series. */
+const ALIAS_DOTS = [];
+const MERGED_MAP_NAMES = new Set(["san francisco"]);
 
 function isMapOnlySlug(s) {
   /* LA and Phoenix are secondary dots with no geofence card. */
@@ -386,13 +415,89 @@ function isViewSlug(s) {
   return isCitySlug(s) || isMapOnlySlug(s);
 }
 
-function buildMiniMap() {
-  const host = $("#minimap");
+function canonicalSlug(s) {
+  if (s === "san-francisco" || s === "sf") return "bay-area";
+  return s;
+}
+
+const GEOFENCE_STATE_USPS = {
+  austin: "TX", dallas: "TX", "fort-worth": "TX", houston: "TX", "san-antonio": "TX",
+  miami: "FL", tampa: "FL", orlando: "FL", "bay-area": "CA",
+};
+
+function usStateUsps(city) {
+  if (!city) return null;
+  if (city.usps) return city.usps;
+  if (city.slug && GEOFENCE_STATE_USPS[city.slug]) return GEOFENCE_STATE_USPS[city.slug];
+  const pack = state.countyDensity;
+  const name = city.state || city.stname || "";
+  if (pack && pack.states) {
+    const hit = pack.states.find((st) => st.name === name || st.usps === name);
+    if (hit) return hit.usps;
+  }
+  return null;
+}
+
+function usRegAllowed(city) {
+  const usps = usStateUsps(city);
+  if (!usps || !state.avLaws) return null;
+  return (state.avLaws.allows || []).indexOf(usps) >= 0;
+}
+
+function densityFill(d) {
+  const light = document.documentElement.getAttribute("data-theme") === "light";
+  if (d == null || Number.isNaN(Number(d))) return "var(--map-land)";
+  const t = Math.max(0, Math.min(1, Math.log10(Number(d) + 1) / 4));
+  if (light) {
+    const h = 30 + t * 10;
+    const s = 20 + t * 55;
+    const l = 94 - t * 48;
+    return "hsl(" + h + " " + s + "% " + l + "%)";
+  }
+  const h = 222 - t * 175;
+  const s = 28 + t * 52;
+  const l = 11 + t * 40;
+  return "hsl(" + h + " " + s + "% " + l + "%)";
+}
+
+function ringsToPath(rings, project) {
+  let d = "";
+  for (const ring of rings || []) {
+    ring.forEach((c, i) => {
+      const [x, y] = project(c[0], c[1]);
+      d += (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+    });
+    d += "Z";
+  }
+  return d;
+}
+
+function usMapRegion(lon, lat) {
+  if (lon == null || lat == null) return "conus";
+  if (lat > 50 || (lon < -129 && lat > 45)) return "ak";
+  if (lon < -154 && lat < 24) return "hi";
+  return "conus";
+}
+
+function buildAllUsMaps() {
+  buildMiniMap(document.getElementById("minimap"), { expanded: false });
+  const exp = document.getElementById("us-map-expand");
+  if (exp && document.body.classList.contains("us-map-expand-open")) {
+    buildMiniMap(exp, { expanded: true });
+  }
+}
+
+function buildMiniMap(host, opts) {
+  host = host || $("#minimap");
+  if (!host) return;
+  opts = opts || {};
+  const expanded = !!opts.expanded;
+  if (host._hitRO) { host._hitRO.disconnect(); host._hitRO = null; }
   host.innerHTML = "";
   if (!state.usOutline) return;
 
   const pad = 8;
-  const W = 640, H = 400;
+  const W = expanded ? 960 : 640, H = expanded ? 620 : 400;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const bump = (x, y) => {
     if (x < minX) minX = x; if (y < minY) minY = y;
@@ -420,9 +525,50 @@ function buildMiniMap() {
   }
   const dx = maxX - minX || 1, dy = maxY - minY || 1;
   const scale = Math.min((W - pad * 2) / dx, (H - pad * 2) / dy);
-  const project = (lon, lat) => {
+  const projectConus = (lon, lat) => {
     const [x, y] = albers(lon, lat);
     return [pad + (x - minX) * scale, pad + (maxY - y) * scale];
+  };
+  const conusSvg = [];
+  const walkConus = (geom) => {
+    const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
+    for (const rings of polys) for (const ring of rings) for (const c of ring) {
+      conusSvg.push(projectConus(c[0], c[1]));
+    }
+  };
+  walkConus(state.usOutline.geometry);
+  const cxs = conusSvg.map((p) => p[0]), cys = conusSvg.map((p) => p[1]);
+  const cMinX = Math.min(...cxs), cMaxY = Math.max(...cys);
+  const akBox = { x: cMinX, y: cMaxY + 18, w: expanded ? 150 : 110, h: expanded ? 100 : 72 };
+  const hiBox = { x: cMinX + (expanded ? 166 : 126), y: cMaxY + 30, w: expanded ? 100 : 74, h: expanded ? 56 : 40 };
+  function fitRegion(lonlats, box) {
+    if (!lonlats.length) return () => [box.x + box.w / 2, box.y + box.h / 2];
+    const xa = [], ya = [];
+    for (const [lon, lat] of lonlats) {
+      const [x, y] = albers(lon, lat);
+      xa.push(x); ya.push(y);
+    }
+    const minx = Math.min(...xa), maxx = Math.max(...xa);
+    const miny = Math.min(...ya), maxy = Math.max(...ya);
+    const sc = Math.min(box.w / (maxx - minx || 1), box.h / (maxy - miny || 1)) * 0.82;
+    const cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
+    return (lon, lat) => {
+      const [x, y] = albers(lon, lat);
+      return [box.x + box.w / 2 + (x - cx) * sc, box.y + box.h / 2 - (y - cy) * sc];
+    };
+  }
+  const censusPts = (state.censusPoints || []);
+  const akLons = censusPts.filter((p) => usMapRegion(p.lon, p.lat) === "ak").map((p) => [p.lon, p.lat]);
+  const hiLons = censusPts.filter((p) => usMapRegion(p.lon, p.lat) === "hi").map((p) => [p.lon, p.lat]);
+  if (!akLons.length) akLons.push([-149.284, 61.174]);
+  if (!hiLons.length) hiLons.push([-157.848, 21.324]);
+  const projectAk = fitRegion(akLons, akBox);
+  const projectHi = fitRegion(hiLons, hiBox);
+  const project = (lon, lat) => {
+    const r = usMapRegion(lon, lat);
+    if (r === "ak") return projectAk(lon, lat);
+    if (r === "hi") return projectHi(lon, lat);
+    return projectConus(lon, lat);
   };
 
   const svgNS = "http://www.w3.org/2000/svg";
@@ -433,8 +579,59 @@ function buildMiniMap() {
 
   const land = document.createElementNS(svgNS, "path");
   land.setAttribute("class", "land");
-  land.setAttribute("d", pathFromGeom(state.usOutline.geometry, project));
-  svg.appendChild(land);
+  const mode = state.usMapMode || "blank";
+  const grain = state.usMapGrain || "state";
+  if (mode === "heatmap" && state.countyDensity && state.countyDensity.counties) {
+    land.setAttribute("d", pathFromGeom(state.usOutline.geometry, projectConus));
+    land.setAttribute("class", "land land-outline");
+    const heat = document.createElementNS(svgNS, "g");
+    heat.setAttribute("class", "us-heatmap");
+    for (const cty of state.countyDensity.counties) {
+      const p = document.createElementNS(svgNS, "path");
+      p.setAttribute("class", "us-county");
+      p.setAttribute("d", ringsToPath(cty.r, project));
+      p.setAttribute("fill", densityFill(cty.d));
+      heat.appendChild(p);
+    }
+    svg.appendChild(heat);
+    svg.appendChild(land);
+  } else {
+    land.setAttribute("d", pathFromGeom(state.usOutline.geometry, projectConus));
+    svg.appendChild(land);
+  }
+  if (mode === "regulation" && grain === "state" && state.countyDensity && state.avLaws) {
+    const allow = new Set(state.avLaws.allows || []);
+    const layer = document.createElementNS(svgNS, "g");
+    layer.setAttribute("class", "us-reg-layer");
+    for (const st of state.countyDensity.states || []) {
+      const p = document.createElementNS(svgNS, "path");
+      p.setAttribute("class", allow.has(st.usps) ? "us-reg-allow" : "us-reg-na");
+      p.setAttribute("d", ringsToPath(st.r, project));
+      layer.appendChild(p);
+    }
+    svg.appendChild(layer);
+  }
+  const drawInset = (box, title) => {
+    const g = document.createElementNS(svgNS, "g");
+    g.setAttribute("class", "us-inset");
+    const rec = document.createElementNS(svgNS, "rect");
+    rec.setAttribute("class", "us-inset-frame");
+    rec.setAttribute("x", box.x.toFixed(1));
+    rec.setAttribute("y", box.y.toFixed(1));
+    rec.setAttribute("width", box.w.toFixed(1));
+    rec.setAttribute("height", box.h.toFixed(1));
+    rec.setAttribute("rx", "3");
+    const t = document.createElementNS(svgNS, "text");
+    t.setAttribute("class", "us-inset-label");
+    t.setAttribute("x", (box.x + 4).toFixed(1));
+    t.setAttribute("y", (box.y - 3).toFixed(1));
+    t.textContent = title;
+    g.appendChild(rec);
+    g.appendChild(t);
+    svg.appendChild(g);
+  };
+  if (akLons.length) drawInset(akBox, "Alaska");
+  if (hiLons.length) drawInset(hiBox, "Hawaii");
 
   const pins = state.cities.map((city) => {
     const [x, y] = project(city.lon, city.lat);
@@ -466,7 +663,61 @@ function buildMiniMap() {
     });
   }
 
-  // Every city uses the same boxed label: name and "sat X%" share a center
+  const taken = new Set(pins.map((p) => p.slug));
+  const takenName = new Set(pins.map((p) => (p.city.short_name || p.city.name || "").toLowerCase()));
+  for (const pt of censusPts) {
+    if (pt.lon == null || pt.lat == null) continue;
+    const opens = pt.opens || null;
+    const key = (pt.name || "").toLowerCase();
+    if (MERGED_MAP_NAMES.has(key)) continue;
+    if (opens && taken.has(opens) && key && takenName.has(key)) continue;
+    if (!opens && key && takenName.has(key)) continue;
+    const [x, y] = project(pt.lon, pt.lat);
+    const service = false;
+    const cardCity = null;
+    const sel = false;
+    const slug = "census-" + pt.id;
+    const city = {
+      slug,
+      short_name: pt.name,
+      name: pt.name,
+      state: pt.state,
+      city_rank: pt.city_rank,
+      metro_rank: pt.metro_rank,
+      city_pop: pt.city_pop,
+      metro_pop: pt.metro_pop,
+      metro_name: pt.metro_name,
+      pct_of_goal: cardCity ? cardCity.pct_of_goal : null,
+      censusOnly: !service,
+      secondaryOnly: !service,
+    };
+    const band = pt.band === "top50" ? "top50" : "next50";
+    pins.push({
+      city, slug, x, y, sel,
+      secondary: !service,
+      hasCard: service,
+      opens: opens || null,
+      band: service ? "service" : band,
+      r: service ? (sel ? 7 : 5) : (band === "top50" ? 3 : 2.2),
+    });
+    taken.add(slug);
+    if (key) takenName.add(key);
+  }
+  for (const pin of pins) {
+    if (!pin.band) pin.band = pin.hasCard ? "service" : "top50";
+    const cname = (pin.city.short_name || pin.city.name || "").toLowerCase();
+    const hit = censusPts.find((pt) => (pt.name || "").toLowerCase() === cname);
+    if (hit) {
+      if (pin.city.city_rank == null) pin.city.city_rank = hit.city_rank;
+      if (pin.city.metro_rank == null) pin.city.metro_rank = hit.metro_rank;
+      if (pin.city.city_pop == null) pin.city.city_pop = hit.city_pop;
+      if (pin.city.metro_pop == null) pin.city.metro_pop = hit.metro_pop;
+      if (!pin.city.metro_name) pin.city.metro_name = hit.metro_name;
+      if (!pin.city.state && hit.state) pin.city.state = hit.state;
+    }
+  }
+
+  // Every city uses the same boxed label: name, rank, and sat share a center
   // x (text-anchor middle). Selected / hover is emphasis only (weight +
   // stroke), not a different alignment or a second overlay box.
   function rectsOverlap(a, b, pad) {
@@ -483,26 +734,28 @@ function buildMiniMap() {
       return (b.sel - a.sel) || (near(b) - near(a));
     });
     for (const pin of ordered) {
-      const { w, h, sat } = hoverLabelSize(pin.city);
+      const { w, h, sat, rank, pop, third } = hoverLabelSize(pin.city);
       const r = pin.r;
       const candidates = [];
       const add = (side, cx, cy, pref) => candidates.push({ side, cx, cy, pref });
-      add("right", pin.x + r + gap + w / 2, pin.y, 0);
-      add("left", pin.x - r - gap - w / 2, pin.y, 0);
-      add("above", pin.x, pin.y - r - gap - h / 2, 1);
-      add("below", pin.x, pin.y + r + gap + h / 2, 1);
-      for (const dy of [-24, 24, -38, 38, -12, 12, -52, 52]) {
-        add("right", pin.x + r + gap + w / 2, pin.y + dy, 2);
-        add("left", pin.x - r - gap - w / 2, pin.y + dy, 2);
+      const pinGap = pin.sel ? 4 : gap;
+      add("right", pin.x + r + pinGap + w / 2, pin.y, 0);
+      add("left", pin.x - r - pinGap - w / 2, pin.y, 0);
+      add("above", pin.x, pin.y - r - pinGap - h / 2, 1);
+      add("below", pin.x, pin.y + r + pinGap + h / 2, 1);
+      const dys = pin.sel ? [-8, 8, -16, 16] : [-10, 10, -18, 18, -28, 28];
+      for (const dy of dys) {
+        add("right", pin.x + r + pinGap + w / 2, pin.y + dy, 2);
+        add("left", pin.x - r - pinGap - w / 2, pin.y + dy, 2);
       }
-      for (const dx of [-w / 3, w / 3, -w / 2, w / 2]) {
-        add("above", pin.x + dx, pin.y - r - gap - h / 2, 3);
-        add("below", pin.x + dx, pin.y + r + gap + h / 2, 3);
+      for (const dx of [-w / 4, w / 4]) {
+        add("above", pin.x + dx, pin.y - r - pinGap - h / 2, 3);
+        add("below", pin.x + dx, pin.y + r + pinGap + h / 2, 3);
       }
       const scored = candidates.map((c) => {
         const box = {
           x0: c.cx - w / 2, y0: c.cy - h / 2, x1: c.cx + w / 2, y1: c.cy + h / 2,
-          w, h, sat, cx: c.cx, cy: c.cy, side: c.side,
+          w, h, sat, rank, pop, third, cx: c.cx, cy: c.cy, side: c.side,
         };
         let overflow = 0;
         overflow += Math.max(0, margin - box.x0) + Math.max(0, margin - box.y0)
@@ -521,7 +774,9 @@ function buildMiniMap() {
                     * (Math.min(box.y1, other.y1) - Math.max(box.y0, other.y0) + 4);
           }
         }
-        return { ...box, overflow, pinHit, labHit, score: overflow * 120 + pinHit + labHit * 6 + c.pref };
+        const dist = Math.hypot(c.cx - pin.x, c.cy - pin.y);
+        const near = dist * (pin.sel ? 22 : 16);
+        return { ...box, overflow, pinHit, labHit, score: overflow * 240 + pinHit * 0.35 + labHit * 3.2 + c.pref + near };
       });
       scored.sort((a, b) => a.score - b.score);
       pin.labelBox = scored[0];
@@ -529,7 +784,9 @@ function buildMiniMap() {
     }
   }
 
-  placeAllPinLabels(pins);
+  const serviceSlugs = new Set((state.cities || []).map((c) => c.slug));
+  const labeledPins = pins.filter((p) => p.hasCard && serviceSlugs.has(p.slug) && !p.city.censusOnly);
+  placeAllPinLabels(labeledPins);
 
   /* Tight viewBox around land, pins, and labels so the projection fills
      the frame with thin uniform margins. Never crop labels. */
@@ -587,10 +844,17 @@ function buildMiniMap() {
     g.setAttribute("class", "pin-group" + (sel ? " selected" : "") + (pin.hasCard ? "" : " no-card"));
     pin.group = g;
     const circ = document.createElementNS(svgNS, "circle");
+    const regCity = mode === "regulation" && grain === "city";
+    const allowed = usRegAllowed(pin.city);
+    if (regCity) pin.reg = allowed === true ? "allow" : "na";
     const pinClass = [
       "pin",
       sel ? "selected" : "",
       pin.secondary ? "secondary" : "",
+      !regCity && pin.band === "top50" && !pin.hasCard ? "ghost" : "",
+      !regCity && pin.band === "next50" && !pin.hasCard ? "faint" : "",
+      regCity && pin.reg === "allow" ? "reg-allow" : "",
+      regCity && pin.reg === "na" ? "reg-na" : "",
     ].filter(Boolean).join(" ");
     circ.setAttribute("class", pinClass);
     circ.setAttribute("cx", x.toFixed(1));
@@ -627,9 +891,9 @@ function buildMiniMap() {
     } else {
       g.setAttribute("role", "img");
     }
-    g.setAttribute("aria-label", pin.secondary
-      ? (pin.hasCard ? `${city.name}, secondary city` : `${city.name}, secondary city, no geofence card`)
-      : city.name);
+    const rankTxt = pinRankText(city);
+    const popTxt = pinPopulationText(city);
+    g.setAttribute("aria-label", [city.name || city.short_name, rankTxt, popTxt].filter(Boolean).join(", "));
     g.appendChild(hit);
     g.appendChild(circ);
     svg.appendChild(g);
@@ -642,8 +906,9 @@ function buildMiniMap() {
   /* Labels in one layer above pins: plain name + sat, no frame (15:49). */
   const labelsG = document.createElementNS(svgNS, "g");
   labelsG.setAttribute("class", "pin-labels-layer");
-  for (const pin of pins) {
+  for (const pin of labeledPins) {
     const box = pin.labelBox;
+    if (!box) continue;
     const lg = document.createElementNS(svgNS, "g");
     lg.setAttribute("class", "pin-label-group" + (pin.sel ? " selected" : "") + (pin.hasCard ? "" : " no-card"));
     lg.style.cursor = pin.hasCard ? "pointer" : "default";
@@ -657,21 +922,36 @@ function buildMiniMap() {
     bg.setAttribute("ry", "5");
     const label = document.createElementNS(svgNS, "text");
     label.setAttribute("class", pin.sel ? "pin-label selected" : "pin-label");
-    label.setAttribute("text-anchor", "middle");
+    const side = box.side || "right";
+    const anchor = side === "right" ? "start" : side === "left" ? "end" : "middle";
+    const tx = side === "right" ? box.x0 + 2 : side === "left" ? box.x1 - 2 : box.cx;
+    label.setAttribute("text-anchor", anchor);
+    const lines = 1 + (box.rank ? 1 : 0) + ((box.sat || box.third) ? 1 : 0);
+    const nameY = box.cy - (lines === 3 ? 12 : lines === 2 ? 6 : -4);
     const nameEl = document.createElementNS(svgNS, "tspan");
     nameEl.setAttribute("class", "pin-name");
-    nameEl.setAttribute("x", box.cx.toFixed(1));
-    nameEl.setAttribute("y", (box.sat ? box.cy - 5 : box.cy + 4).toFixed(1));
-    nameEl.setAttribute("text-anchor", "middle");
+    nameEl.setAttribute("x", tx.toFixed(1));
+    nameEl.setAttribute("y", nameY.toFixed(1));
+    nameEl.setAttribute("text-anchor", anchor);
     nameEl.textContent = pin.city.short_name;
     label.appendChild(nameEl);
-    if (box.sat) {
+    if (box.rank) {
+      const rankEl = document.createElementNS(svgNS, "tspan");
+      rankEl.setAttribute("class", "pin-rank");
+      rankEl.setAttribute("x", tx.toFixed(1));
+      rankEl.setAttribute("dy", "1.2em");
+      rankEl.setAttribute("text-anchor", anchor);
+      rankEl.textContent = box.rank;
+      label.appendChild(rankEl);
+    }
+    const third = box.sat || box.third || "";
+    if (third) {
       const satEl = document.createElementNS(svgNS, "tspan");
-      satEl.setAttribute("class", "pin-sat");
-      satEl.setAttribute("x", box.cx.toFixed(1));
-      satEl.setAttribute("dy", "1.25em");
-      satEl.setAttribute("text-anchor", "middle");
-      satEl.textContent = box.sat;
+      satEl.setAttribute("class", box.sat ? "pin-sat" : "pin-pop");
+      satEl.setAttribute("x", tx.toFixed(1));
+      satEl.setAttribute("dy", "1.2em");
+      satEl.setAttribute("text-anchor", anchor);
+      satEl.textContent = third;
       label.appendChild(satEl);
     }
     lg.appendChild(bg);
@@ -717,7 +997,9 @@ function buildMiniMap() {
   function clientToSvg(cx, cy) {
     const r = svg.getBoundingClientRect();
     if (!r.width || !r.height) return null;
-    return [(cx - r.left) * (W / r.width), (cy - r.top) * (H / r.height)];
+    const vb = (svg.getAttribute("viewBox") || ("0 0 " + W + " " + H)).trim().split(/[\s,]+/).map(Number);
+    const [vx, vy, vw, vh] = vb;
+    return [vx + (cx - r.left) * (vw / r.width), vy + (cy - r.top) * (vh / r.height)];
   }
   function hitRadiusSvg() {
     const w = svg.getBoundingClientRect().width || W;
@@ -781,11 +1063,79 @@ function buildMiniMap() {
   });
 
   host.appendChild(svg);
-  const legend = document.createElement("div");
-  legend.className = "us-map-legend";
-  legend.innerHTML = '<span class="us-map-legend-item"><span class="us-map-legend-swatch main" aria-hidden="true"></span>Robotaxi geofence</span>'
-    + '<span class="us-map-legend-item"><span class="us-map-legend-swatch secondary" aria-hidden="true"></span>Secondary city</span>';
-  host.appendChild(legend);
+  const hover = document.createElement("div");
+  hover.className = "us-map-hover";
+  hover.hidden = true;
+  host.appendChild(hover);
+  const placeHover = (pin) => {
+    if (!pin) { hover.hidden = true; hover.innerHTML = ""; return; }
+    const name = pin.city.short_name || pin.city.name || "";
+    const rank = pinRankText(pin.city);
+    const pop = pinPopulationText(pin.city);
+    const satPct = !pin.city.censusOnly ? fmtPctWhole(pin.city.pct_of_goal) : "";
+    hover.innerHTML = "";
+    const n = document.createElement("div");
+    n.className = "us-map-hover-name";
+    n.textContent = name;
+    hover.appendChild(n);
+    if (rank) {
+      const rln = document.createElement("div");
+      rln.className = "us-map-hover-rank";
+      rln.textContent = rank;
+      hover.appendChild(rln);
+    }
+    if (pop) {
+      const p = document.createElement("div");
+      p.className = "us-map-hover-pop";
+      p.textContent = pop;
+      hover.appendChild(p);
+    }
+    if (satPct) {
+      const sEl = document.createElement("div");
+      sEl.className = "us-map-hover-sat";
+      sEl.textContent = "sat " + satPct;
+      hover.appendChild(sEl);
+    }
+    const status = document.createElement("div");
+    status.className = "us-map-hover-status";
+    if (pin.hasCard && !pin.city.censusOnly) status.textContent = "Robotaxi geofence";
+    else if (pin.band === "next50") status.textContent = "Ranks 51–100, no robotaxi service";
+    else status.textContent = "No robotaxi service";
+    hover.appendChild(status);
+    const usps = usStateUsps(pin.city);
+    if (usps && state.avLaws) {
+      const rec = (state.avLaws.states || {})[usps] || {};
+      const allow = rec.status ? rec.status === "allow" : (state.avLaws.allows || []).indexOf(usps) >= 0;
+      const parts = [];
+      parts.push(allow ? "State law allows driverless commercial service" : "Regulation: n/a");
+      const detail = [usps, rec.operation, rec.driver].filter(Boolean).join(" — ");
+      if (detail) parts.push(detail);
+      parts.push((rec.citation || state.avLaws.source || "IIHS") + ".");
+      const reg = document.createElement("div");
+      reg.className = "us-map-hover-reg";
+      reg.textContent = parts.join(". ");
+      hover.appendChild(reg);
+    }
+    hover.hidden = false;
+    const hr = host.getBoundingClientRect();
+    const pinEl = pin.group || svg;
+    const pr = pinEl.getBoundingClientRect();
+    const left = pr.left - hr.left + pr.width / 2;
+    const top = pr.top - hr.top - 8;
+    hover.style.left = left + "px";
+    hover.style.top = top + "px";
+    hover.style.transform = "translate(-50%, -100%)";
+    const br = hover.getBoundingClientRect();
+    if (br.left < hr.left + 6) hover.style.transform = "translate(0, -100%)";
+    if (br.right > hr.right - 6) hover.style.transform = "translate(-100%, -100%)";
+    if (br.top < hr.top + 6) hover.style.transform = "translate(-50%, 10px)";
+  };
+  const _showHover = showHover;
+  showHover = (pin) => { _showHover(pin); placeHover(pin); };
+  const _hideHover = hideHover;
+  hideHover = (pin, force) => { _hideHover(pin, force); if (force || !pinnedHover) placeHover(null); };
+
+  /* Color meaning lives in the hover card and the (i) note, not a map legend. */
   const sizeHits = () => {
     const w = svg.getBoundingClientRect().width || W;
     const r = Math.max(10, (14 * W) / w);
@@ -3154,6 +3504,61 @@ function openMapExpand(opts) {
   window.scrollTo(0, 0);
 }
 
+function syncUsMapGrainVisibility() {
+  const on = (state.usMapMode || "blank") === "regulation";
+  for (const id of ["us-map-grain-wrap", "us-map-grain-wrap-full"]) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = !on;
+  }
+}
+
+function setupUsMapToggles() {
+  if (setupUsMapToggles.bound) return;
+  setupUsMapToggles.bound = true;
+  if (!state.usMapMode) state.usMapMode = "blank";
+  if (!state.usMapGrain) state.usMapGrain = "state";
+  const pair = { "us-map-mode": "us-map-mode-full", "us-map-mode-full": "us-map-mode",
+    "us-map-grain": "us-map-grain-full", "us-map-grain-full": "us-map-grain" };
+  const bind = (id, key) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = state[key] || el.value;
+    el.addEventListener("change", () => {
+      state[key] = el.value;
+      const other = document.getElementById(pair[id]);
+      if (other) other.value = el.value;
+      syncUsMapGrainVisibility();
+      buildAllUsMaps();
+    });
+  };
+  bind("us-map-mode", "usMapMode");
+  bind("us-map-mode-full", "usMapMode");
+  bind("us-map-grain", "usMapGrain");
+  bind("us-map-grain-full", "usMapGrain");
+  syncUsMapGrainVisibility();
+}
+
+function openUsMapExpand(opts) {
+  opts = opts || {};
+  if (typeof closeAllInfoPops === "function") closeAllInfoPops();
+  closeMapExpand({ skipRestore: true });
+  const view = document.getElementById("us-map-expand-view");
+  if (view) view.hidden = false;
+  document.body.classList.add("us-map-expand-open");
+  buildAllUsMaps();
+  const back = document.getElementById("us-map-expand-back");
+  if (back && !opts.skipFocus) back.focus();
+  window.scrollTo(0, 0);
+}
+
+function closeUsMapExpand() {
+  if (typeof closeAllInfoPops === "function") closeAllInfoPops();
+  const view = document.getElementById("us-map-expand-view");
+  if (view) view.hidden = true;
+  document.body.classList.remove("us-map-expand-open");
+  buildAllUsMaps();
+}
+
 function closeMapExpand(opts) {
   opts = opts || {};
   if (typeof closeAllInfoPops === "function") closeAllInfoPops();
@@ -3183,6 +3588,11 @@ function setupFullCard() {
   }
   const mapBack = document.getElementById("map-expand-back");
   if (mapBack) mapBack.addEventListener("click", () => closeMapExpand());
+  const usExp = document.getElementById("btn-us-map-expand");
+  if (usExp) usExp.addEventListener("click", () => openUsMapExpand());
+  const usBack = document.getElementById("us-map-expand-back");
+  if (usBack) usBack.addEventListener("click", () => closeUsMapExpand());
+  setupUsMapToggles();
   const wireMoore = (id) => {
     const moore = document.getElementById(id);
     if (!moore || moore.dataset.bound) return;
@@ -3242,7 +3652,7 @@ function selectCity(slug, opts = {}) {
       closeFullCard({ skipHash: true, skipScroll: true });
     }
     buildChips();
-    buildMiniMap();
+    buildAllUsMaps();
     renderPanel();
     renderCityTiles();
     return;
@@ -3258,7 +3668,7 @@ function selectCity(slug, opts = {}) {
     window.growthModel.notePicked(slug);
   }
   buildChips();
-  buildMiniMap();
+  buildAllUsMaps();
   renderPanel();
   renderCityTiles();
   if (opts.scrollToCard) {
@@ -3313,7 +3723,7 @@ function applyPoint(lon, lat, label) {
     `Not inside a current Tesla Robotaxi geofence. Nearest: ${link}${dist ? ` (${dist})` : ""}.`,
     "out"
   );
-  buildMiniMap();
+  buildAllUsMaps();
   return null;
 }
 
@@ -3395,15 +3805,22 @@ async function init() {
     if (bv == null) return -1;
     return bv - av;
   });
-  const [outline, extras, mapView, placeLabels, congestion, ...feats] = await Promise.all([
+  const [outline, extras, mapView, placeLabels, congestion, censusPack, densityPack, avLaws, ...feats] = await Promise.all([
     loadJSON("data/us-outline.geojson"),
     loadJSON("data/fence_extras.json").catch(() => ({ cities: {} })),
     loadJSON("data/map_view.json").catch(() => ({})),
     loadJSON("data/place_label_points.json").catch(() => ({})),
     loadJSON("data/congestion_tti_2025.json").catch(() => ({ cities: {} })),
+    loadJSON("data/us_census_points.json").catch(() => ({ points: [] })),
+    loadJSON("data/us_county_density.json").catch(() => ({ counties: [], states: [] })),
+    loadJSON("data/av_state_laws.json").catch(() => ({ allows: [], na: [] })),
     ...state.cities.map((c) => loadJSON(c.geojson)),
   ]);
   state.usOutline = outline;
+  state.censusPoints = (censusPack && censusPack.points) || [];
+  state.censusMeta = censusPack || {};
+  state.countyDensity = densityPack || { counties: [], states: [] };
+  state.avLaws = avLaws || { allows: [], na: [] };
   state.extras = (extras && extras.cities) || extras || {};
   state.mapView = mapView || {};
   state.placeLabels = placeLabels || {};
@@ -3411,7 +3828,7 @@ async function init() {
   state.cities.forEach((c, i) => state.fences.set(c.slug, feats[i]));
 
   const boot = parseViewHash();
-  if (boot.slug && isViewSlug(boot.slug)) state.selected = boot.slug;
+  if (boot.slug && isViewSlug(canonicalSlug(boot.slug))) state.selected = canonicalSlug(boot.slug);
 
   setupSatDetail();
   setupSatInfo();
@@ -3444,15 +3861,16 @@ async function init() {
   });
   window.addEventListener("hashchange", () => {
     const view = parseViewHash();
-    if (view.slug && view.slug !== state.selected) {
-      selectCity(view.slug, { fromPicker: true, skipHash: true });
+    const slug = canonicalSlug(view.slug);
+    if (slug && slug !== state.selected) {
+      selectCity(slug, { fromPicker: true, skipHash: true });
     }
-    if (view.full && !isMapOnlySlug(view.slug || state.selected)) openFullCard({ skipHash: true });
+    if (view.full && !isMapOnlySlug(slug || state.selected)) openFullCard({ skipHash: true });
     else if (document.body.classList.contains("full-card-open")) closeFullCard({ skipHash: true, skipScroll: true });
   });
 
   buildChips();
-  buildMiniMap();
+  buildAllUsMaps();
   renderPanel();
   renderCityTiles();
   bootScrollToTop();
