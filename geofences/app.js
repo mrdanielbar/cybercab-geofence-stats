@@ -17,8 +17,9 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.3";
+const APP_VERSION = "v1.023.3.1";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
+const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -873,7 +874,7 @@ function buildMiniMap(host, opts) {
   host.setAttribute("data-us-map-mode", mode);
   const modeFrame = host.closest(".us-map-frame");
   if (modeFrame) modeFrame.setAttribute("data-us-map-mode", mode);
-  const grain = state.usMapGrain || "state";
+  const grain = state.usMapGrain || "city";
   const showDensity = (mode === "heatmap" || mode === "layered") && state.urbanDensity && state.urbanDensity.points;
   land.setAttribute("d", pathFromGeom(state.usOutline.geometry, projectConus));
   geoG.appendChild(land);
@@ -951,7 +952,8 @@ function buildMiniMap(host, opts) {
     }
     geoG.appendChild(borders);
   }
-  if ((mode === "regulation" || mode === "layered") && state.countyDensity && state.avLaws) {
+  const useStateRegFills = (mode === "layered") || (mode === "regulation" && grain === "state" && SHOW_REGULATION_STATE_VIEW);
+  if (useStateRegFills && state.countyDensity && state.avLaws) {
     const layer = document.createElementNS(svgNS, "g");
     layer.setAttribute("class", "us-reg-layer" + (mode === "layered" ? " hatched" : ""));
     for (const st of state.countyDensity.states || []) {
@@ -5253,7 +5255,7 @@ function openMapExpand(opts) {
 }
 
 function syncUsMapGrainVisibility() {
-  const on = (state.usMapMode || "blank") === "regulation";
+  const on = (state.usMapMode || "blank") === "regulation" && SHOW_REGULATION_STATE_VIEW;
   for (const id of ["us-map-grain-wrap", "us-map-grain-wrap-full"]) {
     const el = document.getElementById(id);
     if (el) el.hidden = !on;
@@ -5272,7 +5274,15 @@ function setupUsMapToggles() {
     }
     if (state.usMapMode === "heatmap") state.usMapMode = "blank";
   }
-  if (!state.usMapGrain) state.usMapGrain = "state";
+  if (!state.usMapGrain) state.usMapGrain = "city";
+  if (!SHOW_REGULATION_STATE_VIEW) {
+    for (const id of ["us-map-grain", "us-map-grain-full"]) {
+      const el = document.getElementById(id);
+      const opt = el && el.querySelector('option[value="state"]');
+      if (opt) { opt.hidden = true; opt.disabled = true; }
+    }
+    if (state.usMapGrain === "state") state.usMapGrain = "city";
+  }
   if (!state.usMapLinks) state.usMapLinks = "auto";
   const pair = { "us-map-mode": "us-map-mode-full", "us-map-mode-full": "us-map-mode",
     "us-map-grain": "us-map-grain-full", "us-map-grain-full": "us-map-grain",
@@ -5284,6 +5294,7 @@ function setupUsMapToggles() {
     el.addEventListener("change", () => {
       let v = el.value;
       if (key === "usMapMode" && !SHOW_DENSITY_MODE && v === "heatmap") v = "blank";
+      if (key === "usMapGrain" && !SHOW_REGULATION_STATE_VIEW && v === "state") v = "city";
       state[key] = v;
       el.value = v;
       const other = document.getElementById(pair[id]);
