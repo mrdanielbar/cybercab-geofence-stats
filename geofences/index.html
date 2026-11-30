@@ -12,8 +12,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.020.1">
-  <link rel="stylesheet" href="growth.css?v=1.020.1">
+  <link rel="stylesheet" href="app.css?v=1.021">
+  <link rel="stylesheet" href="growth.css?v=1.021">
   <script>
     (function () {
       var pref = "dark";
@@ -71,6 +71,13 @@
             <option value="city">City</option>
           </select>
         </label>
+        <label class="theme-picker">
+          <span class="theme-label">4-hr links</span>
+          <select id="us-map-links" aria-label="4-hour driving links">
+            <option value="auto">Selected or hovered</option>
+            <option value="all">Show all</option>
+          </select>
+        </label>
       </div>
       <div class="us-map-frame">
         <div id="minimap" class="minimap"></div>
@@ -78,6 +85,7 @@
         <div class="sat-info-pop" id="overview-info-pop" hidden>
           <p>Adoption modeling (est.). Pick cities to compare how each robotaxi fleet is growing toward a rough saturation goal (est.).</p>
           <p>Figures are estimates. The US map shows every city in the top 50 U.S. incorporated places or the top 50 metros, at low opacity when there is no robotaxi service, and ranks 51–100 of either list at a lighter opacity. Map labels show the city name and saturation only. Hover a point or label for 1.5 seconds — or tap it — to open a small card with the city and metro ranks, population, stage, and saturation. City ranks are incorporated places; metro ranks are metropolitan area population (Census Vintage 2025, 1 July 2025).</p>
+          <p>When a robotaxi city is selected or hovered, the map draws driving routes to mainland U.S. cities and metros from the top-100 lists that are within a 4-hour drive, and highlights those destinations. Drive times are labeled in hours. The 4-hr links control can also show every such route at once. Routes and times come from the Open Source Routing Machine (OSRM) driving profile on the public demo server, using OpenStreetMap road data; Alaska and Hawaii are omitted. Source: https://router.project-osrm.org</p>
           <p>The Map control has three modes: a blank base; a regulation map; and a county population-density layer (people per square mile of land area; Census Vintage 2025 population, 1 July 2025, and Census 2024 1:20,000,000 cartographic boundaries). In Regulation mode, the Show control switches state shading and city-point colors.</p>
           <p>Regulation colors follow the Insurance Institute for Highway Safety table of November 2026: a state (or a city in that state) is marked as allowing only when the table lists deployment and explicitly says Level 4 and Level 5 vehicles (or a vehicle with an automated driving system) do not require a licensed driver or operator in the vehicle. Other states and cities are n/a — including testing-only laws, no law, a required in-vehicle driver, or wording the table leaves unaddressed or hedges. The table is state-level, so city colors use the state's rule. The (i) note is the citation for those colors. Source: https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws</p>
           <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
@@ -528,6 +536,13 @@
             <option value="city">City</option>
           </select>
         </label>
+        <label class="theme-picker">
+          <span class="theme-label">4-hr links</span>
+          <select id="us-map-links-full" aria-label="4-hour driving links">
+            <option value="auto">Selected or hovered</option>
+            <option value="all">Show all</option>
+          </select>
+        </label>
       </div>
       <div class="us-map-frame us-map-frame-full">
         <div id="us-map-expand" class="minimap minimap-full"></div>
@@ -665,8 +680,8 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.020.1"></script>
-  <script src="growth.js?v=1.020.1"></script>
+  <script src="app.js?v=1.021"></script>
+  <script src="growth.js?v=1.021"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

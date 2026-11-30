@@ -2953,3 +2953,40 @@ html[data-theme="light"] .minimap .pin.reg-na {
   font-size: 0.78rem;
   margin-top: 3px;
 }
+
+.minimap .us-drive-route {
+  fill: none;
+  stroke: #6cb6ff;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+  pointer-events: none;
+}
+.minimap .us-drive-route.muted {
+  stroke: #8aa0b8;
+  stroke-width: 1.15;
+  opacity: 0.28;
+}
+.minimap .us-drive-hours {
+  font-size: 7.5px;
+  font-weight: 650;
+  fill: var(--map-label);
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.minimap .pin.in-range {
+  opacity: 1;
+  fill: #7ec8ff;
+  stroke: #f3f4f6;
+  stroke-width: 1.3;
+}
+.minimap .pin.in-range.selected { fill: var(--accent); }
+html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
+html[data-theme="light"] .minimap .pin.in-range {
+  fill: #1d6fc2;
+  stroke: #fff;
+}

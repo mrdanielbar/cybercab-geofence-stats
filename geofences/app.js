@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.020.1";
+const APP_VERSION = "v1.021";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -344,6 +344,42 @@ function hoverLabelSize(city) {
   const lines = sat ? 2 : 1;
   const h = lines === 2 ? 28 : 16;
   return { w: Math.max(nameW, satW) + 8, h, sat, rank: "", pop: "", third: sat };
+}
+
+function decodePolyline(str, precision) {
+  const factor = Math.pow(10, precision == null ? 5 : precision);
+  const coords = [];
+  let index = 0, lat = 0, lng = 0;
+  while (index < str.length) {
+    let b, shift = 0, result = 0;
+    do {
+      b = str.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlat = (result & 1) ? ~(result >> 1) : (result >> 1);
+    lat += dlat;
+    shift = 0;
+    result = 0;
+    do {
+      b = str.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlng = (result & 1) ? ~(result >> 1) : (result >> 1);
+    lng += dlng;
+    coords.push([lng / factor, lat / factor]);
+  }
+  return coords;
+}
+
+function driveFocusSlug() {
+  const pack = state.driveRange;
+  if (!pack || !pack.origins) return null;
+  const hover = state.usMapHoverSlug;
+  if (hover && pack.origins[hover]) return hover;
+  if (pack.origins[state.selected]) return state.selected;
+  return null;
 }
 
 function circleHitsRect(cx, cy, r, x0, y0, x1, y1) {
@@ -1164,6 +1200,151 @@ function buildMiniMap(host, opts) {
     hoverTimer = null;
     _pinHoverLabel(pin);
     placeHover(pin);
+  };
+
+  function pinInDriveSet(pin, ids) {
+    if (!ids || !ids.size) return false;
+    if (ids.has(pin.slug) || (pin.opens && ids.has(pin.opens))) return true;
+    if (pin.slug && pin.slug.indexOf("census-") === 0 && ids.has(pin.slug.slice(7))) return true;
+    const name = (pin.city && (pin.city.short_name || pin.city.name) || "").toLowerCase();
+    return !!(name && ids.has(name));
+  }
+  function drawDriveLayer() {
+    const old = svg.querySelector(".us-drive-layer");
+    if (old) old.remove();
+    const oldH = svg.querySelector(".us-drive-hours-layer");
+    if (oldH) oldH.remove();
+    const pack = state.driveRange;
+    const layer = document.createElementNS(svgNS, "g");
+    layer.setAttribute("class", "us-drive-layer");
+    const hoursG = document.createElementNS(svgNS, "g");
+    hoursG.setAttribute("class", "us-drive-hours-layer");
+    const highlight = new Set();
+    if (pack && pack.origins) {
+      const links = state.usMapLinks || "auto";
+      const focus = driveFocusSlug();
+      const slugs = links === "all" ? Object.keys(pack.origins) : (focus ? [focus] : []);
+      const labelRoutes = (focus && pack.origins[focus] && pack.origins[focus].routes) || [];
+      const used = links === "all" ? slugs : (focus ? [focus] : []);
+      for (const slug of used) {
+        const rec = pack.origins[slug];
+        if (!rec) continue;
+        const isFocus = slug === focus;
+        for (const rt of rec.routes || []) {
+          if (isFocus || links === "all") {
+            highlight.add(rt.id);
+            if (rt.slug) highlight.add(rt.slug);
+            if (rt.name) highlight.add(String(rt.name).toLowerCase());
+          }
+          if (!rt.geometry) continue;
+          const coords = decodePolyline(rt.geometry);
+          if (coords.length < 2) continue;
+          const pts = [];
+          for (let i = 0; i < coords.length; i++) {
+            const rgn = usMapRegion(coords[i][0], coords[i][1]);
+            if (rgn !== "conus") continue;
+            pts.push(project(coords[i][0], coords[i][1]));
+          }
+          if (pts.length < 2) continue;
+          let d = "";
+          for (let i = 0; i < pts.length; i++) d += (i ? "L" : "M") + pts[i][0].toFixed(1) + " " + pts[i][1].toFixed(1);
+          const path = document.createElementNS(svgNS, "path");
+          path.setAttribute("class", "us-drive-route" + (isFocus ? "" : " muted"));
+          path.setAttribute("d", d);
+          layer.appendChild(path);
+        }
+      }
+      const placedHours = [];
+      const along = (pts, t) => {
+        let total = 0;
+        const seg = [];
+        for (let i = 1; i < pts.length; i++) {
+          const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+          seg.push(L);
+          total += L;
+        }
+        if (!total) return pts[pts.length - 1];
+        let d = total * t;
+        for (let i = 1; i < pts.length; i++) {
+          const L = seg[i - 1] || 0;
+          if (d <= L || i === pts.length - 1) {
+            const f = L ? Math.max(0, Math.min(1, d / L)) : 1;
+            return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
+          }
+          d -= L;
+        }
+        return pts[pts.length - 1];
+      };
+      for (const rt of labelRoutes) {
+        if (!rt.geometry) continue;
+        const coords = decodePolyline(rt.geometry);
+        const pts = [];
+        for (let i = 0; i < coords.length; i++) {
+          if (usMapRegion(coords[i][0], coords[i][1]) !== "conus") continue;
+          pts.push(project(coords[i][0], coords[i][1]));
+        }
+        if (pts.length < 2) continue;
+        const origin = pts[0];
+        let mid = along(pts, 0.86);
+        const a = along(pts, 0.78);
+        const b = along(pts, 0.92);
+        const tx = b[0] - a[0], ty = b[1] - a[1];
+        const tlen = Math.hypot(tx, ty) || 1;
+        const nx = -ty / tlen, ny = tx / tlen;
+        let guard = 0;
+        const hits = (pt) => placedHours.some((o) => Math.hypot(pt[0] - o[0], pt[1] - o[1]) < 13)
+          || Math.hypot(pt[0] - origin[0], pt[1] - origin[1]) < 22
+          || Math.hypot(pt[0] - pts[pts.length - 1][0], pt[1] - pts[pts.length - 1][1]) < 10;
+        while (guard < 8 && hits(mid)) {
+          guard += 1;
+          const sign = (guard % 2) ? 1 : -1;
+          const mag = 7 * Math.ceil(guard / 2);
+          mid = [mid[0] + nx * sign * mag, mid[1] + ny * sign * mag];
+        }
+        placedHours.push(mid);
+        const t = document.createElementNS(svgNS, "text");
+        t.setAttribute("class", "us-drive-hours");
+        t.setAttribute("x", mid[0].toFixed(1));
+        t.setAttribute("y", mid[1].toFixed(1));
+        t.setAttribute("text-anchor", "middle");
+        const hrNum = rt.hr != null ? Number(rt.hr) : (rt.sec / 3600);
+        t.textContent = (Number.isFinite(hrNum) ? hrNum.toFixed(1) : "") + " hr";
+        hoursG.appendChild(t);
+      }
+    }
+    const firstPin = svg.querySelector(".pin-group");
+    if (firstPin) svg.insertBefore(layer, firstPin);
+    else svg.appendChild(layer);
+    const labelsLayer = svg.querySelector(".pin-labels-layer");
+    if (labelsLayer && labelsLayer.nextSibling) svg.insertBefore(hoursG, labelsLayer.nextSibling);
+    else svg.appendChild(hoursG);
+    for (const pin of pins) {
+      const circ = pin.group && pin.group.querySelector(".pin");
+      if (circ) circ.classList.toggle("in-range", pinInDriveSet(pin, highlight));
+    }
+  }
+  drawDriveLayer();
+
+  const _showHoverDrive = showHover;
+  showHover = (pin) => {
+    _showHoverDrive(pin);
+    const slug = pin && pin.hasCard && !(pin.city && pin.city.censusOnly) ? pin.slug : null;
+    if (slug && state.driveRange && state.driveRange.origins && state.driveRange.origins[slug]) {
+      if (state.usMapHoverSlug !== slug) {
+        state.usMapHoverSlug = slug;
+        drawDriveLayer();
+      }
+    }
+  };
+  const _hideHoverDrive = hideHover;
+  hideHover = (pin, force) => {
+    _hideHoverDrive(pin, force);
+    if (force || !pinnedHover) {
+      if (state.usMapHoverSlug) {
+        state.usMapHoverSlug = null;
+        drawDriveLayer();
+      }
+    }
   };
 
   /* Color meaning lives in the hover card and the (i) note, not a map legend. */
@@ -3548,8 +3729,10 @@ function setupUsMapToggles() {
   setupUsMapToggles.bound = true;
   if (!state.usMapMode) state.usMapMode = "blank";
   if (!state.usMapGrain) state.usMapGrain = "state";
+  if (!state.usMapLinks) state.usMapLinks = "auto";
   const pair = { "us-map-mode": "us-map-mode-full", "us-map-mode-full": "us-map-mode",
-    "us-map-grain": "us-map-grain-full", "us-map-grain-full": "us-map-grain" };
+    "us-map-grain": "us-map-grain-full", "us-map-grain-full": "us-map-grain",
+    "us-map-links": "us-map-links-full", "us-map-links-full": "us-map-links" };
   const bind = (id, key) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -3566,6 +3749,8 @@ function setupUsMapToggles() {
   bind("us-map-mode-full", "usMapMode");
   bind("us-map-grain", "usMapGrain");
   bind("us-map-grain-full", "usMapGrain");
+  bind("us-map-links", "usMapLinks");
+  bind("us-map-links-full", "usMapLinks");
   syncUsMapGrainVisibility();
 }
 
@@ -3836,7 +4021,7 @@ async function init() {
     if (bv == null) return -1;
     return bv - av;
   });
-  const [outline, extras, mapView, placeLabels, congestion, censusPack, densityPack, avLaws, ...feats] = await Promise.all([
+  const [outline, extras, mapView, placeLabels, congestion, censusPack, densityPack, avLaws, driveRange, ...feats] = await Promise.all([
     loadJSON("data/us-outline.geojson"),
     loadJSON("data/fence_extras.json").catch(() => ({ cities: {} })),
     loadJSON("data/map_view.json").catch(() => ({})),
@@ -3845,6 +4030,7 @@ async function init() {
     loadJSON("data/us_census_points.json").catch(() => ({ points: [] })),
     loadJSON("data/us_county_density.json").catch(() => ({ counties: [], states: [] })),
     loadJSON("data/av_state_laws.json").catch(() => ({ allows: [], na: [] })),
+    loadJSON("data/drive_range_4hr.json").catch(() => ({ origins: {} })),
     ...state.cities.map((c) => loadJSON(c.geojson)),
   ]);
   state.usOutline = outline;
@@ -3852,6 +4038,7 @@ async function init() {
   state.censusMeta = censusPack || {};
   state.countyDensity = densityPack || { counties: [], states: [] };
   state.avLaws = avLaws || { allows: [], na: [] };
+  state.driveRange = driveRange || { origins: {} };
   state.extras = (extras && extras.cities) || extras || {};
   state.mapView = mapView || {};
   state.placeLabels = placeLabels || {};
