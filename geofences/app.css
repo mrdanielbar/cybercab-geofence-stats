@@ -3150,7 +3150,8 @@ html[data-theme="light"] .us-reg-na.hatch { stroke: #4a5058; }
   text-anchor: start;
 }
 .minimap .us-drive-hours {
-  font-size: 11px;
+  /* Font size is set in SVG user units on the element so it stays ≥11px
+     on screen at any map width. A CSS px size is treated as user units and shrinks. */
   font-weight: 650;
   fill: var(--map-label);
   paint-order: stroke;
@@ -3160,11 +3161,9 @@ html[data-theme="light"] .us-reg-na.hatch { stroke: #4a5058; }
   pointer-events: none;
 }
 .minimap .us-drive-hours-name {
-  font-size: 11px;
   font-weight: 700;
 }
 .minimap .us-drive-hours-stat {
-  font-size: 11px;
   font-weight: 600;
   opacity: 0.92;
 }
