@@ -2,6 +2,7 @@
 <html lang="en" data-theme="dark" data-theme-pref="dark">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://nominatim.openstreetmap.org https://static.cloudflareinsights.com https://cloudflareinsights.com; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tesla Robotaxi: Crossing the Chasm</title>
   <meta name="description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
@@ -14,6 +15,7 @@
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
   <link rel="stylesheet" href="app.css?v=1.022.1">
   <link rel="stylesheet" href="growth.css?v=1.022.1">
+  <link rel="stylesheet" href="edit-mode.css?v=1">
   <script>
     (function () {
       var pref = "dark";
@@ -31,15 +33,15 @@
   </script>
 </head>
 <body>
-  <div class="wrap">
-    <header class="top">
-      <h1>Tesla Robotaxi:<span class="h1-break"> </span><span class="h1-line">Crossing the Chasm</span></h1>
+  <div class="wrap" data-edit-container="page">
+    <header class="top" data-edit-block="header">
+      <h1><span data-edit-id="page-title-lead">Tesla Robotaxi:</span><span class="h1-break"> </span><span class="h1-line" data-edit-id="page-title-line">Crossing the Chasm</span></h1>
       <div class="header-tools">
         <div class="links">
-          <a href="../scurve/">S-curve model</a>
+          <a href="../scurve/" data-edit-id="nav-scurve">S-curve model</a>
         </div>
         <label class="theme-picker">
-          <span class="theme-label">Theme</span>
+          <span class="theme-label" data-edit-id="label-theme">Theme</span>
           <select id="theme-select" aria-label="Color theme">
             <option value="dark" selected>Dark</option>
             <option value="light">Light</option>
@@ -50,14 +52,14 @@
     </header>
     <div id="status" class="status" role="status" aria-live="polite"></div>
 
-    <div class="chips-row">
+    <div class="chips-row" data-edit-block="city-picker">
       <div id="chips" class="chips" role="list" aria-label="Geofence picker"></div>
     </div>
-    <div class="us-map-block">
+    <div class="us-map-block" data-edit-block="us-map">
       <div class="us-map-toolbar">
         <button type="button" class="map-expand-btn us-map-expand-btn" id="btn-us-map-expand" aria-label="Expand US map"><span aria-hidden="true">⤢</span></button>
         <label class="theme-picker">
-          <span class="theme-label">Map</span>
+          <span class="theme-label" data-edit-id="label-map">Map</span>
           <select id="us-map-mode" aria-label="Map mode">
             <option value="blank">Blank</option>
             <option value="regulation">Regulation</option>
@@ -66,7 +68,7 @@
           </select>
         </label>
         <label class="theme-picker" id="us-map-grain-wrap" hidden>
-          <span class="theme-label">Show</span>
+          <span class="theme-label" data-edit-id="label-show">Show</span>
           <select id="us-map-grain" aria-label="Regulation view">
             <option value="state">State</option>
             <option value="city">City</option>
@@ -78,50 +80,50 @@
         <div class="us-map-zoom-btns" role="group" aria-label="Map zoom">
           <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
           <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-          <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
+          <button type="button" data-zoom="reset" aria-label="Reset map" data-edit-id="btn-map-reset">reset</button>
         </div>
         <button type="button" class="sat-info-btn overview-map-info-btn" id="btn-overview-info" aria-expanded="false" aria-controls="overview-info-pop" aria-label="How to use this page">i</button>
         <div class="sat-info-pop" id="overview-info-pop" hidden>
           <ul class="overview-info-list">
-            <li>Top 50 U.S. cities and top 50 metros. Mainland U.S. only — Alaska and Hawaii are not shown.</li>
-            <li>Only the selected city’s name is labeled; other names appear on hover. Hover 1.5s or tap the card for ranks, stage, fleets, and member cities. No population or sat on the card.</li>
-            <li>Overlapping cities in the same Census metro merge into a rounded square (metro population, metro name, highest member stage). 4-hour routes target that marker.</li>
-            <li>4-hour drives, destination highlights, and hour pills appear only while hovering a robotaxi city — not from selection alone.</li>
-            <li>Zoom and pan: wheel or pinch, drag to pan, or use + / − / reset. Dots and labels stay the same screen size.</li>
-            <li>Blank mode is the U.S. outline only; other modes add state lines. Regulation: allow (green), restrict (muted red: testing-only, required in-vehicle driver including an initial period, or Virginia’s ATMA-only pilot), or n/a (grey: no law, “not addressed,” or hedged). No city/metro polygons. Card maps are all-vehicle traffic, not Tesla miles.</li>
+            <li data-edit-id="overview-li-scope">Top 50 U.S. cities and top 50 metros. Mainland U.S. only — Alaska and Hawaii are not shown.</li>
+            <li data-edit-id="overview-li-labels">Only the selected city’s name is labeled; other names appear on hover. Hover 1.5s or tap the card for ranks, stage, fleets, and member cities. No population or sat on the card.</li>
+            <li data-edit-id="overview-li-metro">Overlapping cities in the same Census metro merge into a rounded square (metro population, metro name, highest member stage). 4-hour routes target that marker.</li>
+            <li data-edit-id="overview-li-routes">4-hour drives, destination highlights, and hour pills appear only while hovering a robotaxi city — not from selection alone.</li>
+            <li data-edit-id="overview-li-zoom">Zoom and pan: wheel or pinch, drag to pan, or use + / − / reset. Dots and labels stay the same screen size.</li>
+            <li data-edit-id="overview-li-modes">Blank mode is the U.S. outline only; other modes add state lines. Regulation: allow (green), restrict (muted red: testing-only, required in-vehicle driver including an initial period, or Virginia’s ATMA-only pilot), or n/a (grey: no law, “not addressed,” or hedged). No city/metro polygons. Card maps are all-vehicle traffic, not Tesla miles.</li>
           </ul>
           <div class="overview-legend">
-            <div class="overview-legend-title">Size (metro population, else city) · Stage (sourced)</div>
+            <div class="overview-legend-title" data-edit-id="overview-legend-title">Size (metro population, else city) · Stage (sourced)</div>
             <div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="width:5px;height:5px;background:#8a9098;border-color:#3a4048"></span> under 500,000</div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="width:9px;height:9px;background:#8a9098;border-color:#3a4048"></span> 500,000–1 million</div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="width:14px;height:14px;background:#8a9098;border-color:#3a4048"></span> 1–3 million</div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="width:20px;height:20px;background:#8a9098;border-color:#3a4048"></span> over 3 million</div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="width:5px;height:5px;background:#8a9098;border-color:#3a4048"></span><span data-edit-id="legend-size-500k">under 500,000</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="width:9px;height:9px;background:#8a9098;border-color:#3a4048"></span><span data-edit-id="legend-size-1m">500,000–1 million</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="width:14px;height:14px;background:#8a9098;border-color:#3a4048"></span><span data-edit-id="legend-size-3m">1–3 million</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="width:20px;height:20px;background:#8a9098;border-color:#3a4048"></span><span data-edit-id="legend-size-over">over 3 million</span></div>
             </div>
             <div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#3a3f46;border-color:#6b727b"></span> nothing yet</div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#9aa3ad;border-color:#e8edf2"></span> rumors or prep</div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#2c6ea3;border-color:#d4e6f5"></span> other companies</div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#ff2d2d;border-color:#ffd0d0"></span> Tesla Robotaxi live</div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#2c6ea3;box-shadow:0 0 0 2px #fff,0 0 0 3px #333"></span> selected: white ring</div>
-              <div class="overview-swatch-row"><span class="overview-swatch sq" style="background:#ff2d2d;border-color:#ffd0d0"></span> merged metro</div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#3a3f46;border-color:#6b727b"></span><span data-edit-id="legend-stage-none">nothing yet</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#9aa3ad;border-color:#e8edf2"></span><span data-edit-id="legend-stage-rumors">rumors or prep</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#2c6ea3;border-color:#d4e6f5"></span><span data-edit-id="legend-stage-other">other companies</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#ff2d2d;border-color:#ffd0d0"></span><span data-edit-id="legend-stage-tesla">Tesla Robotaxi live</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#2c6ea3;box-shadow:0 0 0 2px #fff,0 0 0 3px #333"></span><span data-edit-id="legend-stage-selected">selected: white ring</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch sq" style="background:#ff2d2d;border-color:#ffd0d0"></span><span data-edit-id="legend-stage-metro">merged metro</span></div>
             </div>
           </div>
-          <div class="overview-sources">Sources:
-            <a href="https://www.census.gov/programs-surveys/popest.html">Census Vintage 2025</a>,
-            <a href="https://www.tesla.com/robotaxi">Tesla Robotaxi</a>,
-            <a href="https://waymo.com/faq/">Waymo FAQ</a>,
-            <a href="https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws">IIHS Nov 2026</a>,
-            <a href="https://router.project-osrm.org">OSRM</a>,
-            <a href="https://www.bts.gov/ntad">FHWA HPMS 2024 / BTS</a>.
-            Figures are estimates.
+          <div class="overview-sources">
+            <span data-edit-id="overview-sources-pre">Sources:</span>
+            <a href="https://www.census.gov/programs-surveys/popest.html" data-edit-id="overview-src-census">Census Vintage 2025</a><span data-edit-id="overview-src-c1">,</span>
+            <a href="https://www.tesla.com/robotaxi" data-edit-id="overview-src-tesla">Tesla Robotaxi</a><span data-edit-id="overview-src-c2">,</span>
+            <a href="https://waymo.com/faq/" data-edit-id="overview-src-waymo">Waymo FAQ</a><span data-edit-id="overview-src-c3">,</span>
+            <a href="https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws" data-edit-id="overview-src-iihs">IIHS Nov 2026</a><span data-edit-id="overview-src-c4">,</span>
+            <a href="https://router.project-osrm.org" data-edit-id="overview-src-osrm">OSRM</a><span data-edit-id="overview-src-c5">,</span>
+            <a href="https://www.bts.gov/ntad" data-edit-id="overview-src-hpms">FHWA HPMS 2024 / BTS</a><span data-edit-id="overview-src-post">. Figures are estimates.</span>
           </div>
 </div>
       </div>
     </div>
 
 
-    <div class="stage" id="compact-card">
+    <div class="stage" id="compact-card" data-edit-block="city-card">
       <div class="card-pane">
         <div class="card-crop">
           <div class="card-map">
@@ -131,8 +133,8 @@
               <button type="button" class="map-expand-btn" id="btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
               <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="btn-map-info" aria-expanded="false" aria-controls="map-info-pop" aria-label="About the map heat">i</button>
               <div class="sat-info-pop" id="map-info-pop" hidden>
-                <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
-                <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+                <p data-edit-id="map-traffic-note">The card maps show road traffic, all vehicles, not Tesla miles.</p>
+                <p data-edit-id="map-traffic-source">Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
               </div>
             </div>
           </div>
@@ -155,35 +157,35 @@
           </div>
         </div>
 
-        <div class="panel-body">
-        <div class="card-sec card-sec-trio">
+        <div class="panel-body" data-edit-container="card-stats">
+        <div class="card-sec card-sec-trio" data-edit-block="card-trio">
 <div class="stat-trio">
             <div class="trio-col" id="trio-week">
               <div class="trio-label">
-                <span class="label-with-info">Week
+                <span class="label-with-info"><span data-edit-id="label-week">Week</span>
                 <button type="button" class="sat-info-btn" id="btn-week-info" aria-expanded="false" aria-controls="week-info-pop" aria-label="About the week count">i</button>
                 <div class="sat-info-pop" id="week-info-pop" hidden>
-                  <p>Weeks since the first published in-service count for this geofence.</p>
-                  <p class="source-line">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
+                  <p data-edit-id="info-week-body">Weeks since the first published in-service count for this geofence.</p>
+                  <p class="source-line" data-edit-id="info-tracker-source">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
                 
-                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
+                  <p class="tip-low-conf" hidden data-edit-id="info-low-confidence">Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </div></span>
               </div>
               <div id="stat-week" class="headline-num trio-num">—</div>
             </div>
             <div class="trio-col" id="trio-sat">
               <div class="trio-label">
-                <span class="label-with-info">Market saturation
+                <span class="label-with-info"><span data-edit-id="label-market-sat">Market saturation</span>
                 <button type="button" class="sat-info-btn" id="btn-douma-info" aria-expanded="false" aria-controls="douma-info-pop" aria-label="About the Douma saturation model">i</button>
                 <div class="sat-info-pop" id="douma-info-pop" hidden data-noconceal="1">
-                  <p class="douma-pop-heading">Douma Sat index</p>
+                  <p class="douma-pop-heading" data-edit-id="info-douma-heading">Douma Sat index</p>
                   <ul class="douma-points">
-                    <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
-                    <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
-                    <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
-                    <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
-                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
-                    <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
+                    <li><span data-edit-id="douma-li-inspired-pre">Inspired by James Douma, Chicago fleet modeling (</span><a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener" data-edit-id="douma-link-video">video</a><span data-edit-id="douma-li-inspired-mid">, </span><a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener" data-edit-id="douma-link-x">X thread (Mar 2024)</a><span data-edit-id="douma-li-inspired-post">)</span></li>
+                    <li data-edit-id="douma-li-goal">Goal: 1 robotaxi per ~250 people in the geofence.</li>
+                    <li data-edit-id="douma-li-scale">Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
+                    <li data-edit-id="douma-li-same-scale">Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li data-edit-id="douma-li-100">100% means today’s rideshare demand is covered, not all driving.</li>
+                    <li data-edit-id="douma-li-affiliate">Not affiliated with, sponsored or endorsed by James Douma.</li>
                   </ul>
                 </div></span>
               </div>
@@ -191,13 +193,13 @@
             </div>
             <div class="trio-col" id="trio-growth">
               <div class="trio-label">
-                <span class="label-with-info">Growth rate
+                <span class="label-with-info"><span data-edit-id="label-growth-rate">Growth rate</span>
                 <button type="button" class="sat-info-btn" id="btn-growth-info" aria-expanded="false" aria-controls="growth-info-pop" aria-label="About weekly fleet growth">i</button>
                 <div class="sat-info-pop" id="growth-info-pop" hidden>
                   <p id="growth-info-text"></p>
                   <p class="source-line" id="growth-info-source">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
                 
-                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
+                  <p class="tip-low-conf" hidden data-edit-id="info-low-confidence">Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </div></span>
               </div>
               <div id="stat-growth" class="headline-num trio-num">—</div>
@@ -205,71 +207,71 @@
             </div>
           </div>
         </div>
-        <div class="card-sec card-sec-adoption">
+        <div class="card-sec card-sec-adoption" data-edit-block="card-adoption">
             <div class="trio-stage trio-stage-row">
                 <span class="label-with-info"><span class="sat-stage-label" id="sat-spark-stage"></span>
                 <button type="button" class="sat-info-btn" id="btn-sat-info" aria-expanded="false" aria-controls="sat-info-pop" aria-label="About adoption stages">i</button>
                 <div class="sat-info-pop" id="sat-info-pop" hidden>
-                  <p>Stage from Geoffrey Moore’s Crossing the Chasm (1991) adoption model.</p>
-                  <a href="#growth-explainers" id="moore-link">Full Moore explainer →</a>
+                  <p data-edit-id="info-moore-stage">Stage from Geoffrey Moore’s Crossing the Chasm (1991) adoption model.</p>
+                  <a href="#growth-explainers" id="moore-link" data-edit-id="link-moore-explainer">Full Moore explainer →</a>
                 </div></span>
               </div>
             <p class="goal-50" id="stat-50-line">50% adoption: Jul 2027 (est.)</p>
             <div class="prod-weeks" id="stat-prod-weeks">
             <span class="label-with-info">
               <span class="prod-weeks-keep">
-                <span class="prod-weeks-lead"><span class="prod-weeks-n">—</span> weeks</span><span class="prod-weeks-units"> of current Cybercab production to fill demand (est.)</span>
+                <span class="prod-weeks-lead"><span class="prod-weeks-n">—</span> <span data-edit-id="label-weeks-unit">weeks</span></span><span class="prod-weeks-units" data-edit-id="label-prod-weeks"> of current Cybercab production to fill demand (est.)</span>
                 <button type="button" class="sat-info-btn" id="btn-prod-weeks-info" aria-expanded="false" aria-controls="prod-weeks-info-pop" aria-label="About the Cybercab production rate">i</button>
                 <span class="sat-info-pop" id="prod-weeks-info-pop" hidden>
-                  <p>50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
-                <p>Rate: 106 Cybercabs/week.</p>
-                  <p>Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
+                  <p data-edit-id="info-prod-50">50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
+                <p data-edit-id="info-prod-rate">Rate: 106 Cybercabs/week.</p>
+                  <p data-edit-id="info-prod-source">Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
                 
-                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
+                  <p class="tip-low-conf" hidden data-edit-id="info-low-confidence">Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </span>
               </span>
             </span>
           </div>
         </div>
-        <div class="card-sec card-sec-fleet">
+        <div class="card-sec card-sec-fleet" data-edit-block="card-fleet">
 <div class="panel-metrics">
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
-                <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
+                <span class="per100k-head"><span class="per100k-label" data-edit-id="label-douma-sat">Douma sat index</span>
                 <button type="button" class="sat-info-btn" id="btn-per100k-info" aria-expanded="false" aria-controls="per100k-info-pop" aria-label="About the Douma sat index (robotaxis per 100k ppl)">i</button></span>
                 <span class="per100k-nums"><span id="stat-per100k-current" class="per100k-num">—</span><span class="per100k-den">/</span><span id="stat-per100k-goal" class="per100k-num per100k-goal">400</span></span>
-                <span class="per100k-den per100k-unit">robotaxis per 100k ppl</span>
+                <span class="per100k-den per100k-unit" data-edit-id="label-per100k-unit">robotaxis per 100k ppl</span>
                 <div class="sat-info-pop" id="per100k-info-pop" hidden data-noconceal="1">
-                  <p class="douma-pop-heading">Douma Sat index</p>
+                  <p class="douma-pop-heading" data-edit-id="info-douma-heading">Douma Sat index</p>
                   <ul class="douma-points">
-                    <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
-                    <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
-                    <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
-                    <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
-                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
-                    <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
+                    <li><span data-edit-id="douma-li-inspired-pre">Inspired by James Douma, Chicago fleet modeling (</span><a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener" data-edit-id="douma-link-video">video</a><span data-edit-id="douma-li-inspired-mid">, </span><a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener" data-edit-id="douma-link-x">X thread (Mar 2024)</a><span data-edit-id="douma-li-inspired-post">)</span></li>
+                    <li data-edit-id="douma-li-goal">Goal: 1 robotaxi per ~250 people in the geofence.</li>
+                    <li data-edit-id="douma-li-scale">Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
+                    <li data-edit-id="douma-li-same-scale">Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li data-edit-id="douma-li-100">100% means today’s rideshare demand is covered, not all driving.</li>
+                    <li data-edit-id="douma-li-affiliate">Not affiliated with, sponsored or endorsed by James Douma.</li>
                   </ul>
                 </div>
               </span>
             </div>
             <div class="metric metric-taxi-row">
-              <span class="taxi-count"><span class="taxi-num"><span id="stat-robotaxis">—</span> robotaxis</span> <span id="stat-robotaxis-date" class="count-date"></span></span>
+              <span class="taxi-count"><span class="taxi-num"><span id="stat-robotaxis">—</span> <span data-edit-id="label-robotaxis-unit">robotaxis</span></span> <span id="stat-robotaxis-date" class="count-date"></span></span>
             </div>
           </div>
         </div>
-        <div class="card-sec card-sec-other">
+        <div class="card-sec card-sec-other" data-edit-block="card-other">
             <div class="metric metric-vmt-row">
               <span class="metric-vmt label-with-info">
-                <span class="vmt-text"><span id="stat-vmt">—</span> of geofence <span class="vmt-keep">VMT</span></span>
+                <span class="vmt-text"><span id="stat-vmt">—</span> <span data-edit-id="label-vmt-of">of geofence</span> <span class="vmt-keep" data-edit-id="label-vmt">VMT</span></span>
                 <button type="button" class="sat-info-btn" id="btn-vmt-info" aria-expanded="false" aria-controls="vmt-info-pop" aria-label="About VMT">i</button>
                 <div class="sat-info-pop" id="vmt-info-pop" hidden>
-                  <p>VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
+                  <p data-edit-id="info-vmt-body">VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
                 </div>
               </span>
             </div>
             <div class="other-fleets">
             <div class="stat-head">
-              <dt>Other robotaxi fleets</dt>
+              <dt data-edit-id="label-other-fleets">Other robotaxi fleets</dt>
               <button type="button" class="sat-info-btn" id="btn-other-info" aria-expanded="false" aria-controls="other-info-pop" aria-label="About other robotaxi fleets">i</button>
               <div class="sat-info-pop" id="other-info-pop" hidden>
                 <p id="other-info-text">No published per-metro count for Waymo, Zoox, or other operators in this geofence.</p>
@@ -281,12 +283,12 @@
         </div>
       </aside>
       <p class="card-caption">
-        <button type="button" class="expand-card-btn" id="btn-expand-card">Expand card</button>
+        <button type="button" class="expand-card-btn" id="btn-expand-card" data-edit-id="btn-expand-card">Expand card</button>
       </p>
     </div>
 
     <section id="full-card-view" class="full-card-view" hidden>
-      <button type="button" class="full-back" id="full-card-back">← Back</button>
+      <button type="button" class="full-back" id="full-card-back" data-edit-id="btn-back">← Back</button>
       <div class="stage full-stage">
         <div class="card-pane">
           <div class="card-crop">
@@ -297,8 +299,8 @@
                 <button type="button" class="map-expand-btn" id="full-btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
                 <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="full-btn-map-info" aria-expanded="false" aria-controls="full-map-info-pop" aria-label="About the map heat">i</button>
                 <div class="sat-info-pop" id="full-map-info-pop" hidden>
-                  <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
-                  <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+                  <p data-edit-id="map-traffic-note">The card maps show road traffic, all vehicles, not Tesla miles.</p>
+                  <p data-edit-id="map-traffic-source">Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
                 </div>
               </div>
             </div>
@@ -321,35 +323,35 @@
           </div>
 
           </div>
-        <div class="panel-body">
-        <div class="card-sec card-sec-trio">
+        <div class="panel-body" data-edit-container="card-stats">
+        <div class="card-sec card-sec-trio" data-edit-block="card-trio">
 <div class="stat-trio">
             <div class="trio-col">
               <div class="trio-label">
-              <span class="label-with-info">Week
+              <span class="label-with-info"><span data-edit-id="label-week">Week</span>
                 <button type="button" class="sat-info-btn" id="full-btn-week-info" aria-expanded="false" aria-controls="full-week-info-pop" aria-label="About the week count">i</button>
                 <div class="sat-info-pop" id="full-week-info-pop" hidden>
-                  <p>Weeks since the first published in-service count for this geofence.</p>
-                  <p class="source-line">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
+                  <p data-edit-id="info-week-body">Weeks since the first published in-service count for this geofence.</p>
+                  <p class="source-line" data-edit-id="info-tracker-source">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
                 
-                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
+                  <p class="tip-low-conf" hidden data-edit-id="info-low-confidence">Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </div></span>
             </div>
               <div id="full-stat-week" class="headline-num trio-num">—</div>
             </div>
             <div class="trio-col">
               <div class="trio-label">
-              <span class="label-with-info">Market saturation
+              <span class="label-with-info"><span data-edit-id="label-market-sat">Market saturation</span>
                 <button type="button" class="sat-info-btn" id="full-btn-douma-info" aria-expanded="false" aria-controls="full-douma-info-pop" aria-label="About the Douma saturation model">i</button>
                 <div class="sat-info-pop" id="full-douma-info-pop" hidden data-noconceal="1">
-                <p class="douma-pop-heading">Douma Sat index</p>
+                <p class="douma-pop-heading" data-edit-id="info-douma-heading">Douma Sat index</p>
               <ul class="douma-points">
-                <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
-                    <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
-                    <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
-                    <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
-                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
-                    <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
+                <li><span data-edit-id="douma-li-inspired-pre">Inspired by James Douma, Chicago fleet modeling (</span><a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener" data-edit-id="douma-link-video">video</a><span data-edit-id="douma-li-inspired-mid">, </span><a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener" data-edit-id="douma-link-x">X thread (Mar 2024)</a><span data-edit-id="douma-li-inspired-post">)</span></li>
+                    <li data-edit-id="douma-li-goal">Goal: 1 robotaxi per ~250 people in the geofence.</li>
+                    <li data-edit-id="douma-li-scale">Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
+                    <li data-edit-id="douma-li-same-scale">Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li data-edit-id="douma-li-100">100% means today’s rideshare demand is covered, not all driving.</li>
+                    <li data-edit-id="douma-li-affiliate">Not affiliated with, sponsored or endorsed by James Douma.</li>
               </ul>
                 </div></span>
             </div>
@@ -357,13 +359,13 @@
             </div>
             <div class="trio-col">
               <div class="trio-label">
-              <span class="label-with-info">Growth rate
+              <span class="label-with-info"><span data-edit-id="label-growth-rate">Growth rate</span>
                 <button type="button" class="sat-info-btn" id="full-btn-growth-info" aria-expanded="false" aria-controls="full-growth-info-pop" aria-label="About weekly fleet growth">i</button>
                 <div class="sat-info-pop" id="full-growth-info-pop" hidden>
                   <p id="full-growth-info-text"></p>
-                  <p class="source-line">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
+                  <p class="source-line" data-edit-id="info-tracker-source">Source: Robotaxi Tracker, retrieved 29 Nov 2026</p>
                 
-                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
+                  <p class="tip-low-conf" hidden data-edit-id="info-low-confidence">Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </div></span>
             </div>
               <div id="full-stat-growth" class="headline-num trio-num">—</div>
@@ -371,72 +373,72 @@
             </div>
           </div>
         </div>
-        <div class="card-sec card-sec-adoption">
+        <div class="card-sec card-sec-adoption" data-edit-block="card-adoption">
             <div class="trio-stage trio-stage-row">
               <span class="label-with-info"><span class="sat-stage-label" id="full-sat-stage"></span>
                 <button type="button" class="sat-info-btn" id="full-btn-sat-info" aria-expanded="false" aria-controls="full-sat-info-pop" aria-label="About adoption stages">i</button>
                 <div class="sat-info-pop" id="full-sat-info-pop" hidden>
-              <p>Stage from Geoffrey Moore’s Crossing the Chasm (1991) adoption model.</p>
-              <a href="#growth-explainers" id="full-moore-link">Full Moore explainer →</a>
+              <p data-edit-id="info-moore-stage">Stage from Geoffrey Moore’s Crossing the Chasm (1991) adoption model.</p>
+              <a href="#growth-explainers" id="full-moore-link" data-edit-id="link-moore-explainer">Full Moore explainer →</a>
                 </div></span>
             </div>
             <p class="goal-50" id="full-stat-50-line">50% adoption: Jul 2027 (est.)</p>
             <div class="prod-weeks" id="full-stat-prod-weeks">
             <span class="label-with-info">
               <span class="prod-weeks-keep">
-                <span class="prod-weeks-lead"><span class="prod-weeks-n">—</span> weeks</span><span class="prod-weeks-units"> of current Cybercab production to fill demand (est.)</span>
+                <span class="prod-weeks-lead"><span class="prod-weeks-n">—</span> <span data-edit-id="label-weeks-unit">weeks</span></span><span class="prod-weeks-units" data-edit-id="label-prod-weeks"> of current Cybercab production to fill demand (est.)</span>
                 <button type="button" class="sat-info-btn" id="full-btn-prod-weeks-info" aria-expanded="false" aria-controls="full-prod-weeks-info-pop" aria-label="About the Cybercab production rate">i</button>
                 <span class="sat-info-pop" id="full-prod-weeks-info-pop" hidden>
-                  <p>50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
-                <p>Rate: 106 Cybercabs/week.</p>
-                  <p>Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
+                  <p data-edit-id="info-prod-50">50% is half the Douma-goal fleet (400 robotaxis per 100k people).</p>
+                <p data-edit-id="info-prod-rate">Rate: 106 Cybercabs/week.</p>
+                  <p data-edit-id="info-prod-source">Source: Texas DMV registrations, average over the month to 18 Nov 2026. Tesla lists line capacity greater than 125,000/year.</p>
                 
-                  <p class="tip-low-conf" hidden>Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
+                  <p class="tip-low-conf" hidden data-edit-id="info-low-confidence">Low confidence: fewer than 5 weeks of published in-service data for this geofence.</p>
                 </span>
               </span>
             </span>
           </div>
         </div>
-        <div class="card-sec card-sec-fleet">
+        <div class="card-sec card-sec-fleet" data-edit-block="card-fleet">
 <div class="panel-metrics">
             <div class="metric metric-per100k">
               <span class="label-with-info label-with-info-start">
-                <span class="per100k-head"><span class="per100k-label">Douma sat index</span>
+                <span class="per100k-head"><span class="per100k-label" data-edit-id="label-douma-sat">Douma sat index</span>
                 <button type="button" class="sat-info-btn" id="full-btn-per100k-info" aria-expanded="false" aria-controls="full-per100k-info-pop" aria-label="About the Douma sat index (robotaxis per 100k ppl)">i</button></span>
                 <span class="per100k-nums"><span id="full-stat-per100k-current" class="per100k-num">—</span><span class="per100k-den">/</span><span id="full-stat-per100k-goal" class="per100k-num per100k-goal">400</span></span>
-                <span class="per100k-den per100k-unit">robotaxis per 100k ppl</span>
+                <span class="per100k-den per100k-unit" data-edit-id="label-per100k-unit">robotaxis per 100k ppl</span>
                 <div class="sat-info-pop" id="full-per100k-info-pop" hidden data-noconceal="1">
-                <p class="douma-pop-heading">Douma Sat index</p>
+                <p class="douma-pop-heading" data-edit-id="info-douma-heading">Douma Sat index</p>
               <ul class="douma-points">
-                <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
-                    <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
-                    <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
-                    <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
-                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
-                    <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
+                <li><span data-edit-id="douma-li-inspired-pre">Inspired by James Douma, Chicago fleet modeling (</span><a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener" data-edit-id="douma-link-video">video</a><span data-edit-id="douma-li-inspired-mid">, </span><a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener" data-edit-id="douma-link-x">X thread (Mar 2024)</a><span data-edit-id="douma-li-inspired-post">)</span></li>
+                    <li data-edit-id="douma-li-goal">Goal: 1 robotaxi per ~250 people in the geofence.</li>
+                    <li data-edit-id="douma-li-scale">Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
+                    <li data-edit-id="douma-li-same-scale">Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li data-edit-id="douma-li-100">100% means today’s rideshare demand is covered, not all driving.</li>
+                    <li data-edit-id="douma-li-affiliate">Not affiliated with, sponsored or endorsed by James Douma.</li>
               </ul>
 
                 </div>
               </span>
             </div>
             <div class="metric metric-taxi-row">
-              <span class="taxi-count"><span class="taxi-num"><span id="full-stat-robotaxis">—</span> robotaxis</span> <span id="full-stat-robotaxis-date" class="count-date"></span></span>
+              <span class="taxi-count"><span class="taxi-num"><span id="full-stat-robotaxis">—</span> <span data-edit-id="label-robotaxis-unit">robotaxis</span></span> <span id="full-stat-robotaxis-date" class="count-date"></span></span>
             </div>
           </div>
         </div>
-        <div class="card-sec card-sec-other">
+        <div class="card-sec card-sec-other" data-edit-block="card-other">
             <div class="metric metric-vmt-row">
               <span class="metric-vmt label-with-info">
-                <span class="vmt-text"><span id="full-stat-vmt">—</span> of geofence <span class="vmt-keep">VMT</span></span>
+                <span class="vmt-text"><span id="full-stat-vmt">—</span> <span data-edit-id="label-vmt-of">of geofence</span> <span class="vmt-keep" data-edit-id="label-vmt">VMT</span></span>
                 <button type="button" class="sat-info-btn" id="full-btn-vmt-info" aria-expanded="false" aria-controls="full-vmt-info-pop" aria-label="About VMT">i</button>
                 <div class="sat-info-pop" id="full-vmt-info-pop" hidden>
-                  <p>VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
+                  <p data-edit-id="info-vmt-body">VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
                 </div>
               </span>
             </div>
             <div class="other-fleets" id="full-other-fleets">
             <div class="stat-head">
-              <dt>Other robotaxi fleets</dt>
+              <dt data-edit-id="label-other-fleets">Other robotaxi fleets</dt>
               <button type="button" class="sat-info-btn" id="full-btn-other-info" aria-expanded="false" aria-controls="full-other-info-pop" aria-label="About other robotaxi fleets">i</button>
               <div class="sat-info-pop" id="full-other-info-pop" hidden>
                 <p id="full-other-info-text">No published per-metro count for Waymo, Zoox, or other operators in this geofence.</p>
@@ -446,19 +448,19 @@
           </div>
         </div>
         </div>
-          <div class="full-sections">
-            <details class="full-section" id="full-sec-geofence">
-              <summary>Geofence</summary>
+          <div class="full-sections" data-edit-container="full-sections">
+            <details class="full-section" id="full-sec-geofence" data-edit-block="full-sec-geofence">
+              <summary data-edit-id="sum-geofence">Geofence</summary>
               <div class="section-body">
-                <div class="fact-row"><span class="fact-label">Area</span> <span id="full-stat-area">—</span></div>
-                <div class="fact-row"><span class="fact-label">Road miles</span> <span id="full-stat-roads">—</span></div>
+                <div class="fact-row"><span class="fact-label" data-edit-id="fact-area">Area</span> <span id="full-stat-area">—</span></div>
+                <div class="fact-row"><span class="fact-label" data-edit-id="fact-roads">Road miles</span> <span id="full-stat-roads">—</span></div>
               </div>
             </details>
-            <details class="full-section" id="full-sec-douma">
-              <summary>Douma goal math</summary>
+            <details class="full-section" id="full-sec-douma" data-edit-block="full-sec-douma">
+              <summary data-edit-id="sum-douma-math">Douma goal math</summary>
               <div class="section-body">
-                <div class="fact-row"><span class="fact-label">Residents in fence</span> <span id="full-douma-pop">—</span></div>
-                <div class="fact-row"><span class="fact-label">Saturation rule</span> <span>1 robotaxi per 250 people</span></div>
+                <div class="fact-row"><span class="fact-label" data-edit-id="fact-residents">Residents in fence</span> <span id="full-douma-pop">—</span></div>
+                <div class="fact-row"><span class="fact-label" data-edit-id="fact-sat-rule">Saturation rule</span> <span data-edit-id="fact-sat-rule-value">1 robotaxi per 250 people</span></div>
                 <div class="douma-bar-block" id="full-douma-bar-block">
                   <div class="douma-bar" role="img" aria-label="Goal progress">
                     <div class="douma-bar-track">
@@ -468,19 +470,19 @@
                     </div>
                     <div class="douma-bar-scale">
                       <div class="douma-bar-mark douma-bar-now" id="full-douma-now-mark">
-                        <span class="douma-bar-k">Now</span>
+                        <span class="douma-bar-k" data-edit-id="bar-now">Now</span>
                         <span id="full-douma-now">—</span>
                       </div>
                       <div class="douma-bar-mark douma-bar-50" id="full-douma-50-mark" style="left:50%">
-                        <span class="douma-bar-k">50%</span>
+                        <span class="douma-bar-k" data-edit-id="bar-50">50%</span>
                         <span id="full-douma-50">—</span>
                       </div>
                       <div class="douma-bar-mark douma-bar-84" id="full-douma-84-mark" style="left:84%">
-                        <span class="douma-bar-k">84%</span>
+                        <span class="douma-bar-k" data-edit-id="bar-84">84%</span>
                         <span id="full-douma-84">—</span>
                       </div>
                       <div class="douma-bar-mark douma-bar-goal" id="full-douma-goal-mark">
-                        <span class="douma-bar-k">Goal</span>
+                        <span class="douma-bar-k" data-edit-id="bar-goal">Goal</span>
                         <span id="full-douma-goal">—</span>
                       </div>
                     </div>
@@ -488,17 +490,17 @@
                 </div>
               </div>
             </details>
-            <details class="full-section" id="full-sec-vmt">
-              <summary>VMT</summary>
+            <details class="full-section" id="full-sec-vmt" data-edit-block="full-sec-vmt">
+              <summary data-edit-id="sum-vmt">VMT</summary>
               <div class="section-body">
-                <p class="vmt-explainer" id="full-vmt-explainer">VMT means vehicle miles traveled — the total miles driven by all vehicles in the geofence, not just robotaxis. The share below is estimated robotaxi miles as a percent of that total. Geofence VMT is measured in miles per year (mi/yr) from FHWA Highway Performance Monitoring System (HPMS) 2024, via the Bureau of Transportation Statistics National Transportation Atlas Database (BTS NTAD, data as of 31 Dec 2024).</p>
-                <div class="fact-row"><span class="fact-label">Share of geofence VMT</span> <span id="full-vmt-share">—</span></div>
-                <div class="fact-row"><span class="fact-label">Geofence VMT</span> <span id="full-vmt-annual">—</span></div>
+                <p class="vmt-explainer" id="full-vmt-explainer" data-edit-id="full-vmt-explainer">VMT means vehicle miles traveled — the total miles driven by all vehicles in the geofence, not just robotaxis. The share below is estimated robotaxi miles as a percent of that total. Geofence VMT is measured in miles per year (mi/yr) from FHWA Highway Performance Monitoring System (HPMS) 2024, via the Bureau of Transportation Statistics National Transportation Atlas Database (BTS NTAD, data as of 31 Dec 2024).</p>
+                <div class="fact-row"><span class="fact-label" data-edit-id="fact-vmt-share">Share of geofence VMT</span> <span id="full-vmt-share">—</span></div>
+                <div class="fact-row"><span class="fact-label" data-edit-id="fact-vmt-annual">Geofence VMT</span> <span id="full-vmt-annual">—</span></div>
                 <p class="vmt-method" id="full-vmt-method"></p>
               </div>
             </details>
-            <details class="full-section" id="full-sec-sources">
-              <summary>Sources</summary>
+            <details class="full-section" id="full-sec-sources" data-edit-block="full-sec-sources">
+              <summary data-edit-id="sum-sources">Sources</summary>
               <div class="section-body">
                 <ul class="source-list" id="full-sources"></ul>
               </div>
@@ -507,20 +509,20 @@
 
         </aside>
       </div>
-      <details class="full-section full-sec-wide" id="full-sec-counts">
-              <summary>Robotaxi counts</summary>
+      <details class="full-section full-sec-wide" id="full-sec-counts" data-edit-block="full-sec-counts">
+              <summary data-edit-id="sum-counts">Robotaxi counts</summary>
               <div class="section-body">
                 <div id="full-count-spark" class="full-count-spark" role="img" aria-label="Published in-service counts"></div>
                 <div class="count-table-wrap">
                   <table class="count-history">
-                    <thead><tr><th>Date</th><th>In service (robotaxis)</th><th>Source</th><th>Note</th></tr></thead>
+                    <thead><tr><th data-edit-id="th-count-date">Date</th><th data-edit-id="th-count-inservice">In service (robotaxis)</th><th data-edit-id="th-count-source">Source</th><th data-edit-id="th-count-note">Note</th></tr></thead>
                     <tbody id="full-count-history"></tbody>
                   </table>
                 </div>
               </div>
             </details>
-      <details class="full-section full-sec-wide" id="full-sec-ranking">
-              <summary>City ranking</summary>
+      <details class="full-section full-sec-wide" id="full-sec-ranking" data-edit-block="full-sec-ranking">
+              <summary data-edit-id="sum-ranking">City ranking</summary>
               <div class="section-body">
                 <p id="full-rank-lead"></p>
                 <div class="rank-table-wrap">
@@ -538,17 +540,17 @@
                   </table>
                 </div>
                 <p class="vmt-method" id="full-rank-sources"></p>
-                <p class="rank-places-label" id="full-rank-places-label">Places in this geofence (U.S. city population rank)</p>
+                <p class="rank-places-label" id="full-rank-places-label" data-edit-id="rank-places-label">Places in this geofence (U.S. city population rank)</p>
                 <ul class="city-rank-list" id="full-city-ranks"></ul>
               </div>
             </details>
     </section>
 
         <section id="us-map-expand-view" class="map-expand-view us-map-expand-view" hidden>
-      <button type="button" class="full-back" id="us-map-expand-back">← Back</button>
+      <button type="button" class="full-back" id="us-map-expand-back" data-edit-id="btn-back">← Back</button>
       <div class="us-map-toolbar">
         <label class="theme-picker">
-          <span class="theme-label">Map</span>
+          <span class="theme-label" data-edit-id="label-map">Map</span>
           <select id="us-map-mode-full" aria-label="Map mode">
             <option value="blank">Blank</option>
             <option value="regulation">Regulation</option>
@@ -557,7 +559,7 @@
           </select>
         </label>
         <label class="theme-picker" id="us-map-grain-wrap-full" hidden>
-          <span class="theme-label">Show</span>
+          <span class="theme-label" data-edit-id="label-show">Show</span>
           <select id="us-map-grain-full" aria-label="Regulation view">
             <option value="state">State</option>
             <option value="city">City</option>
@@ -569,12 +571,12 @@
         <div class="us-map-zoom-btns" role="group" aria-label="Map zoom">
           <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
           <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-          <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
+          <button type="button" data-zoom="reset" aria-label="Reset map" data-edit-id="btn-map-reset">reset</button>
         </div>
       </div>
     </section>
         <section id="map-expand-view" class="map-expand-view" hidden>
-      <button type="button" class="full-back" id="map-expand-back">← Back</button>
+      <button type="button" class="full-back" id="map-expand-back" data-edit-id="btn-back">← Back</button>
       <div class="map-expand-frame">
         <div class="card-crop">
           <div class="card-map">
@@ -583,8 +585,8 @@
               <div id="map-expand-place-labels" class="map-place-labels" aria-hidden="true"></div>
               <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="map-expand-btn-info" aria-expanded="false" aria-controls="map-expand-info-pop" aria-label="About the map heat">i</button>
               <div class="sat-info-pop" id="map-expand-info-pop" hidden>
-                <p>The card maps show road traffic, all vehicles, not Tesla miles.</p>
-                <p>Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+                <p data-edit-id="map-traffic-note">The card maps show road traffic, all vehicles, not Tesla miles.</p>
+                <p data-edit-id="map-traffic-source">Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
               </div>
             </div>
           </div>
@@ -592,17 +594,17 @@
       </div>
     </section>
 
-<section class="city-tiles-section" id="city-tiles-section" aria-label="All geofences (market saturation)">
-      <h3>All geofences (market saturation)</h3>
+<section class="city-tiles-section" id="city-tiles-section" aria-label="All geofences (market saturation)" data-edit-block="city-tiles">
+      <h3 data-edit-id="city-tiles-title">All geofences (market saturation)</h3>
       <div class="city-tiles" id="city-tiles"></div>
     </section>
 
-    <section class="growth" id="growth" aria-label="Fleet growth S-curve">
-      <h2>S-curve · fleet growth</h2>
-      <p class="growth-lede">Each city has its own start date. A fitted weekly rate is used when the Tracker published at least two comparable in-service counts; otherwise growth is n/a until you set a rate for that city. The default slider does not project n/a cities. Projections are estimates, not a Tesla forecast.</p>
+    <section class="growth" id="growth" aria-label="Fleet growth S-curve" data-edit-block="growth">
+      <h2 data-edit-id="growth-title">S-curve · fleet growth</h2>
+      <p class="growth-lede" data-edit-id="growth-lede">Each city has its own start date. A fitted weekly rate is used when the Tracker published at least two comparable in-service counts; otherwise growth is n/a until you set a rate for that city. The default slider does not project n/a cities. Projections are estimates, not a Tesla forecast.</p>
       <div class="growth-picker-home" id="growth-picker-home"><div class="growth-picker" id="growth-picker"></div></div>
-      <details class="full-section growth-chart-section" id="growth-chart-section" open>
-        <summary>S-curve chart</summary>
+      <details class="full-section growth-chart-section" id="growth-chart-section" open data-edit-block="growth-chart">
+        <summary data-edit-id="sum-scurve-chart">S-curve chart</summary>
         <div class="section-body">
       <div class="growth-chart-wrap">
         <div class="growth-chart-layout">
@@ -617,26 +619,26 @@
                 </svg>
               </button>
             </div>
-            <button type="button" class="growth-expand" id="growth-chart-expand">Expand</button>
+            <button type="button" class="growth-expand" id="growth-chart-expand" data-edit-id="btn-chart-expand">Expand</button>
             <button type="button" class="sat-info-btn" id="btn-chart-info" aria-expanded="false" aria-controls="chart-info-pop" aria-label="About the S-curve chart">i</button>
             <div class="sat-info-pop" id="chart-info-pop" hidden data-noconceal="1">
-              <p>Solid lines are published counts. Dashed lines are the logistic projection (est.), fading toward the ceiling. Thin lines mark 2.5%, 16%, 50%, and 84%. Hover a crossing for the month and year; “reached” appears on hover only when two published counts straddle the mark. Hollow dots and “(est.)” are projections.</p>
+              <p data-edit-id="chart-info">Solid lines are published counts. Dashed lines are the logistic projection (est.), fading toward the ceiling. Thin lines mark 2.5%, 16%, 50%, and 84%. Hover a crossing for the month and year; “reached” appears on hover only when two published counts straddle the mark. Hollow dots and “(est.)” are projections.</p>
               <p class="chart-tip-low-conf" hidden></p>
             </div>
           </div>
           <div class="growth-toggles-home" id="growth-toggles-home">
           <div class="growth-toggles" id="growth-toggles">
             <div class="toggle-row" role="group" aria-label="Scale">
-              <span class="toggle-label">Scale</span>
-              <button type="button" class="toggle-btn" data-yscale="log" aria-pressed="false">Log</button>
-              <button type="button" class="toggle-btn is-on" data-yscale="linear" aria-pressed="true">Linear</button>
+              <span class="toggle-label" data-edit-id="label-scale">Scale</span>
+              <button type="button" class="toggle-btn" data-yscale="log" aria-pressed="false" data-edit-id="btn-scale-log">Log</button>
+              <button type="button" class="toggle-btn is-on" data-yscale="linear" aria-pressed="true" data-edit-id="btn-scale-linear">Linear</button>
             </div>
             <div class="toggle-row" role="group" aria-label="Time axis">
-              <span class="toggle-label">Time axis</span>
-              <button type="button" class="toggle-btn is-on" data-timeline="absolute" aria-pressed="true">Absolute</button>
-              <button type="button" class="toggle-btn" data-timeline="relative" aria-pressed="false">Relative</button>
+              <span class="toggle-label" data-edit-id="label-time-axis">Time axis</span>
+              <button type="button" class="toggle-btn is-on" data-timeline="absolute" aria-pressed="true" data-edit-id="btn-time-abs">Absolute</button>
+              <button type="button" class="toggle-btn" data-timeline="relative" aria-pressed="false" data-edit-id="btn-time-rel">Relative</button>
             </div>
-            <p class="toggle-note">Absolute is calendar time, shared by every city. Relative starts each geofence at week 0, its first sighting.</p>
+            <p class="toggle-note" data-edit-id="toggle-note">Absolute is calendar time, shared by every city. Relative starts each geofence at week 0, its first sighting.</p>
           </div>
           </div>
           </div>
@@ -658,37 +660,37 @@
         <div id="growth-fleet-50-expanded" class="growth-fleet-50-slot"></div>
       </div>
       <div class="growth-sliders" id="growth-sliders"></div>
-            <section class="growth-explainers section-stack" id="growth-explainers">
-        <details class="full-section" id="saturation-goal-section" open>
-          <summary>Saturation goal</summary>
+            <section class="growth-explainers section-stack" id="growth-explainers" data-edit-container="growth-explainers">
+        <details class="full-section" id="saturation-goal-section" open data-edit-block="sat-goal">
+          <summary data-edit-id="sum-sat-goal">Saturation goal</summary>
           <div class="section-body">
               <ul class="douma-points">
-                <li>Inspired by James Douma, Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>)</li>
-                    <li>Goal: 1 robotaxi per ~250 people in the geofence.</li>
-                    <li>Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
-                    <li>Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
-                    <li>100% means today’s rideshare demand is covered, not all driving.</li>
-                    <li>Not affiliated with, sponsored or endorsed by James Douma.</li>
+                <li><span data-edit-id="douma-li-inspired-pre">Inspired by James Douma, Chicago fleet modeling (</span><a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener" data-edit-id="douma-link-video">video</a><span data-edit-id="douma-li-inspired-mid">, </span><a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener" data-edit-id="douma-link-x">X thread (Mar 2024)</a><span data-edit-id="douma-li-inspired-post">)</span></li>
+                    <li data-edit-id="douma-li-goal">Goal: 1 robotaxi per ~250 people in the geofence.</li>
+                    <li data-edit-id="douma-li-scale">Taken as 1 per 250 people, then scaled to this fence’s residents.</li>
+                    <li data-edit-id="douma-li-same-scale">Saturation % and the Douma sat index use the same standard 1-per-250 scale.</li>
+                    <li data-edit-id="douma-li-100">100% means today’s rideshare demand is covered, not all driving.</li>
+                    <li data-edit-id="douma-li-affiliate">Not affiliated with, sponsored or endorsed by James Douma.</li>
               </ul>
           </div>
         </details>
-        <details class="full-section" id="adoption-stages-section" open>
-          <summary>Adoption stages</summary>
+        <details class="full-section" id="adoption-stages-section" open data-edit-block="adoption-stages">
+          <summary data-edit-id="sum-adoption">Adoption stages</summary>
           <div class="section-body">
-        <p>Moore’s adoption stages are borrowed loosely; here they track robotaxis per 100k ppl, not individual adopters. Each city is in exactly one stage. Innovators try it first; early adopters prove it; the chasm (16%) is the hard jump to the mainstream; majorities make it normal; laggards finish last. The curve below is illustrative (Moore / Rogers), not a forecast.</p>
+        <p data-edit-id="adoption-explainer">Moore’s adoption stages are borrowed loosely; here they track robotaxis per 100k ppl, not individual adopters. Each city is in exactly one stage. Innovators try it first; early adopters prove it; the chasm (16%) is the hard jump to the mainstream; majorities make it normal; laggards finish last. The curve below is illustrative (Moore / Rogers), not a forecast.</p>
         <div id="stage-curve" class="stage-curve" role="img" aria-label="Overall adoption S-curve, segmented by stage"></div>
           </div>
         </details>
       </section>
-      <details class="full-section" id="history-table">
-        <summary>Historical counts and period growth</summary>
+      <details class="full-section" id="history-table" data-edit-block="history-table">
+        <summary data-edit-id="sum-history">Historical counts and period growth</summary>
         <div class="section-body">
-        <p class="tbl-note">Model Y / Cybercab splits are shown only where Robotaxi Tracker published them; otherwise n/a. Period rates are computed from successive published counts. A one-day change is shown but is not used as a fitted rate.</p>
+        <p class="tbl-note" data-edit-id="history-note">Model Y / Cybercab splits are shown only where Robotaxi Tracker published them; otherwise n/a. Period rates are computed from successive published counts. A one-day change is shown but is not used as a fitted rate.</p>
         <div style="overflow-x:auto">
           <table class="growth-table">
             <thead>
               <tr>
-                <th>City</th><th>Date</th><th>In service (robotaxis)</th><th>Model Y</th><th>Cybercab</th><th>Period growth</th><th>Source</th><th>Note</th>
+                <th data-edit-id="th-hist-city">City</th><th data-edit-id="th-hist-date">Date</th><th data-edit-id="th-count-inservice">In service (robotaxis)</th><th data-edit-id="th-hist-modely">Model Y</th><th data-edit-id="th-hist-cybercab">Cybercab</th><th data-edit-id="th-hist-period">Period growth</th><th data-edit-id="th-count-source">Source</th><th data-edit-id="th-count-note">Note</th>
               </tr>
             </thead>
             <tbody id="growth-table-body"></tbody>
@@ -696,17 +698,18 @@
         </div>
         </div>
       </details>
-      <p class="growth-fine">Published counts from Robotaxi Tracker, retrieved 29 Nov 2026, plus a 30 Oct 2026 Houston rider-log figure from the Tracker’s weekly. Residents are 2020 Census blocks clipped to the current fence. The logistic is N(t) = K / (1 + ((K − N0)/N0)·e^(−r t)) with K = residents/250. Austin’s current rate uses 31 Oct–29 Nov 2026 (675→777), not the October Cybercab jump. Houston’s fitted 33.3%/wk window (30 Oct–29 Nov, 47→161) includes the ~10× geofence expansion and is labeled as such.</p>
+      <p class="growth-fine" data-edit-id="growth-fine">Published counts from Robotaxi Tracker, retrieved 29 Nov 2026, plus a 30 Oct 2026 Houston rider-log figure from the Tracker’s weekly. Residents are 2020 Census blocks clipped to the current fence. The logistic is N(t) = K / (1 + ((K − N0)/N0)·e^(−r t)) with K = residents/250. Austin’s current rate uses 31 Oct–29 Nov 2026 (675→777), not the October Cybercab jump. Houston’s fitted 33.3%/wk window (30 Oct–29 Nov, 47→161) includes the ~10× geofence expansion and is labeled as such.</p>
     </section>
 
-    <footer class="fine">
-      Free interpretation of James Douma’s old Chicago fleet modeling (<a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener">video</a>, <a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener">X thread (Mar 2024)</a>). Not affiliated with, sponsored or endorsed by James Douma. Very rough estimates.
-      Sources: Robotaxi Tracker, retrieved 29 Nov 2026; EwoutH/robotaxi_stats (CC BY 4.0); OpenStreetMap contributors.
+    <footer class="fine" data-edit-block="footer">
+      <span data-edit-id="footer-pre">Free interpretation of James Douma’s old Chicago fleet modeling (</span><a class="douma-yt" href="https://www.youtube.com/watch?v=Y2fdlJ0Xw3k&amp;t=2575" target="_blank" rel="noopener" data-edit-id="douma-link-video">video</a><span data-edit-id="footer-mid">, </span><a class="douma-yt" href="https://x.com/jamesdouma/status/1774199547272851471" target="_blank" rel="noopener" data-edit-id="douma-link-x">X thread (Mar 2024)</a><span data-edit-id="footer-post">). Not affiliated with, sponsored or endorsed by James Douma. Very rough estimates.</span>
+      <span data-edit-id="footer-sources">Sources: Robotaxi Tracker, retrieved 29 Nov 2026; EwoutH/robotaxi_stats (CC BY 4.0); OpenStreetMap contributors.</span>
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
   <script src="app.js?v=1.022.1"></script>
   <script src="growth.js?v=1.022.1"></script>
+  <script src="edit-mode.js?v=1"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

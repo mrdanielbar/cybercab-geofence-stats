@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-theme-pref="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Site editor</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.github.com; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <h1>Site editor</h1>
+      <label class="theme-picker">
+        <span class="theme-label">Theme</span>
+        <select id="theme-select" aria-label="Color theme">
+          <option value="dark" selected>Dark</option>
+          <option value="light">Light</option>
+          <option value="system">System</option>
+        </select>
+      </label>
+    </header>
+    <div class="panel">
+      <div class="session" id="session-box" hidden>
+        <p id="session-text">A token is already stored in this browser.</p>
+        <div class="actions">
+          <button type="button" class="primary" id="btn-continue">Open editor</button>
+          <button type="button" id="btn-logout">Log out</button>
+        </div>
+      </div>
+      <p>Paste a fine-grained GitHub token for this one repo, with Contents set to Read and write. The token stays in this browser only. There is no site password.</p>
+      <label for="token-input">GitHub token</label>
+      <input id="token-input" type="password" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <p class="error" id="login-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="primary" id="btn-login">Log in and open editor</button>
+        <a class="back-link" href="../geofences/">Back to the site</a>
+      </div>
+      <details open>
+        <summary>How to create a fine-grained token</summary>
+        <ol>
+          <li>On GitHub, open your photo in the top-right corner and choose Settings.</li>
+          <li>Scroll the left sidebar to the bottom and open Developer settings.</li>
+          <li>Open Personal access tokens, then Fine-grained tokens.</li>
+          <li>Choose Generate new token.</li>
+          <li>Give it a name, such as site editor.</li>
+          <li>Set an expiry. 90 days is a reasonable start.</li>
+          <li>Under Repository access, choose Only select repositories and pick this site’s repo only.</li>
+          <li>Under Repository permissions, set Contents to Read and write. Leave every other permission at No access.</li>
+          <li>Generate the token, copy it once, and paste it here. It is stored only in this browser.</li>
+        </ol>
+      </details>
+      <div class="safe">
+        <h2>Why this is hard to attack</h2>
+        <p>There is no site password and no login server to guess at. Only a GitHub token for this one repo can save a change, and GitHub is what accepts or rejects it.</p>
+        <p>The token never leaves this browser except to talk to api.github.com. It is not stored in the repo, and a Log out button clears it.</p>
+        <p>Saved edits are stored as plain text, so a change cannot inject a script into the public page.</p>
+      </div>
+    </div>
+  </div>
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,252 @@
+/* Inline editor and discreet admin lock. Loaded on public pages. */
+
+.admin-lock-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dim, #8b939e);
+  opacity: 0.62;
+  cursor: pointer;
+}
+.admin-lock-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.admin-lock-btn:hover,
+.admin-lock-btn:focus-visible {
+  opacity: 1;
+  color: var(--ink, #f3f4f6);
+  outline: 2px solid var(--line, #686f7a);
+  outline-offset: 2px;
+}
+.admin-lock-btn[data-state="in"] {
+  opacity: 0.9;
+  color: var(--ink, #f3f4f6);
+}
+.admin-lock-btn[data-state="editing"] {
+  opacity: 1;
+  color: var(--accent, #ff2d2d);
+}
+html[data-theme="light"] .admin-lock-btn:hover,
+html[data-theme="light"] .admin-lock-btn:focus-visible,
+html[data-theme="light"] .admin-lock-btn[data-state="in"] {
+  color: var(--ink, #14161a);
+}
+
+.admin-login-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 8000;
+  background: rgba(8, 10, 14, 0.62);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8vh 16px 24px;
+  overflow: auto;
+}
+html[data-theme="light"] .admin-login-backdrop {
+  background: rgba(20, 22, 26, 0.4);
+}
+.admin-login-panel {
+  width: min(36rem, 100%);
+  background: var(--bg-2, #15181d);
+  color: var(--ink, #f3f4f6);
+  border: 1px solid var(--line, #686f7a);
+  border-radius: 12px;
+  padding: 22px 22px 20px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
+}
+.admin-login-panel h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+.admin-login-panel p,
+.admin-login-panel li,
+.admin-login-panel summary {
+  color: var(--muted, #9aa3ad);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.admin-login-panel p { margin: 0 0 12px; }
+.admin-login-panel ol { margin: 8px 0 12px; padding-left: 1.3rem; }
+.admin-login-panel li { margin: 0 0 6px; }
+.admin-login-panel label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink, #f3f4f6);
+}
+.admin-login-panel input[type="password"],
+.admin-login-panel input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #686f7a);
+  background: var(--bg, #0c0e11);
+  color: var(--ink, #f3f4f6);
+  font: inherit;
+}
+.admin-login-panel input:focus-visible {
+  outline: 2px solid var(--accent, #ff2d2d);
+  outline-offset: 2px;
+}
+.admin-login-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.admin-login-actions button,
+.admin-toolbar button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #686f7a);
+  background: var(--bg-3, #1c2026);
+  color: var(--ink, #f3f4f6);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.admin-login-actions .admin-primary,
+.admin-toolbar .admin-primary {
+  background: var(--accent, #ff2d2d);
+  border-color: var(--accent, #ff2d2d);
+  color: #fff;
+}
+.admin-login-actions button:focus-visible,
+.admin-toolbar button:focus-visible,
+.admin-toolbar select:focus-visible {
+  outline: 2px solid var(--accent, #ff2d2d);
+  outline-offset: 2px;
+}
+.admin-login-error {
+  color: var(--accent, #ff2d2d);
+  font-size: 0.88rem;
+  margin: 8px 0 0;
+  min-height: 1.2em;
+}
+.admin-login-safe {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #686f7a);
+}
+.admin-login-safe h3 {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.admin-login-panel details {
+  margin-top: 12px;
+}
+.admin-login-panel summary {
+  cursor: pointer;
+  color: var(--ink, #f3f4f6);
+  font-weight: 600;
+}
+
+.admin-toolbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 7000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 14px;
+  background: var(--bg-2, #15181d);
+  color: var(--ink, #f3f4f6);
+  border-bottom: 1px solid var(--line, #686f7a);
+  box-sizing: border-box;
+}
+.admin-toolbar-label {
+  font-weight: 700;
+  font-size: 0.88rem;
+  margin-right: 4px;
+}
+.admin-toolbar-status {
+  flex: 1 1 12rem;
+  min-width: 10rem;
+  font-size: 0.85rem;
+  color: var(--muted, #9aa3ad);
+  line-height: 1.35;
+}
+.admin-toolbar-status a {
+  color: var(--ink, #f3f4f6);
+}
+.admin-toolbar .theme-picker {
+  margin-left: auto;
+}
+body.admin-editing {
+  padding-top: var(--admin-toolbar-h, 52px);
+}
+body.admin-editing [data-edit-id] {
+  outline: 1px dashed var(--line, #686f7a);
+  outline-offset: 2px;
+  border-radius: 2px;
+  cursor: text;
+}
+body.admin-editing [data-edit-id]:focus {
+  outline: 2px solid var(--accent, #ff2d2d);
+  outline-offset: 2px;
+}
+[data-edit-block].admin-edit-block {
+  position: relative;
+  overflow: visible;
+  padding-right: 80px;
+  outline: 1px dashed color-mix(in srgb, var(--line, #686f7a) 70%, transparent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.admin-block-tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+}
+.admin-drag-handle,
+.admin-hide-btn {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--line, #686f7a);
+  background: var(--bg-2, #15181d);
+  color: var(--ink, #f3f4f6);
+  cursor: grab;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+.admin-hide-btn { cursor: pointer; }
+.admin-drag-handle:active { cursor: grabbing; }
+[data-edit-block].admin-dragging {
+  opacity: 0.55;
+}
+.admin-drop-line {
+  height: 4px;
+  background: var(--accent, #ff2d2d);
+  border-radius: 2px;
+  margin: 2px 0;
+}
+[data-edit-block].admin-hidden-preview {
+  opacity: 0.42;
+  outline-style: dotted;
+}

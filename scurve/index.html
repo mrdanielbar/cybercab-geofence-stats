@@ -1,14 +1,21 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-theme-pref="dark" data-overrides-url="../geofences/data/content_overrides.json">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://static.cloudflareinsights.com https://cloudflareinsights.com; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
   <title>S-curve model · Cybercab Geofence Stats</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="../geofences/edit-mode.css?v=1">
   <style>
-    :root { --bg:#0c0e11; --ink:#f3f4f6; --muted:#9aa3ad; --accent:#ff2d2d; --line:#2a2f36; }
+    :root, html[data-theme="dark"] { color-scheme:dark; --bg:#0c0e11; --bg-2:#15181d; --ink:#f3f4f6; --muted:#9aa3ad; --dim:#8b939e; --accent:#ff2d2d; --line:#2a2f36; }
+    html[data-theme="light"] { color-scheme:light; --bg:#f3f4f6; --bg-2:#fff; --ink:#14161a; --muted:#4a525c; --dim:#555c66; --accent:#e11d1d; --line:#7a828c; }
     * { box-sizing: border-box; }
     body { margin:0; font: 16px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
     header, main { max-width: 980px; margin: 0 auto; padding: 24px 20px; }
+    header { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }
+    header .intro { flex:1 1 16rem; }
+    .theme-picker { display:flex; align-items:center; gap:8px; font-size:0.88rem; color:var(--muted); }
+    .theme-picker select { min-height:36px; padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg-2); color:var(--ink); font:inherit; }
     a { color: var(--accent); }
     h1 { font-size: 1.5rem; margin: 0 0 8px; }
     p.lead { color: var(--muted); margin: 0 0 24px; }
@@ -17,23 +24,48 @@
     figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
     nav { margin-bottom: 16px; }
   </style>
+  <script>
+    (function () {
+      var pref = "dark";
+      try {
+        var stored = localStorage.getItem("geofence-theme");
+        if (stored === "light" || stored === "system" || stored === "dark") pref = stored;
+      } catch (e) {}
+      var resolved = pref === "system"
+        ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+        : pref;
+      document.documentElement.setAttribute("data-theme", resolved);
+      document.documentElement.setAttribute("data-theme-pref", pref);
+    })();
+  </script>
 </head>
 <body>
-  <header>
-    <nav><a href="../geofences/">← Geofence explorer</a></nav>
-    <h1>S-curve model</h1>
-    <p class="lead">Base-case logistic adoption (est.), 1 robotaxi per 250 residents. Model date 29 Nov 2026. Not a Tesla forecast.</p>
+  <header data-edit-block="scurve-header">
+    <div class="intro">
+    <nav><a href="../geofences/" data-edit-id="scurve-nav">← Geofence explorer</a></nav>
+    <h1 data-edit-id="scurve-title">S-curve model</h1>
+    <p class="lead" data-edit-id="scurve-lede">Base-case logistic adoption (est.), 1 robotaxi per 250 residents. Model date 29 Nov 2026. Not a Tesla forecast.</p>
+    </div>
+    <label class="theme-picker">
+      <span class="theme-label">Theme</span>
+      <select id="theme-select" aria-label="Color theme">
+        <option value="dark" selected>Dark</option>
+        <option value="light">Light</option>
+        <option value="system">System</option>
+      </select>
+    </label>
   </header>
-  <main>
-    <figure>
+  <main data-edit-container="scurve-main">
+    <figure data-edit-block="scurve-figure">
       <img src="robotaxi-scurve-chart.png" alt="Tesla robotaxi adoption S-curve chart, base case (est.)">
-      <figcaption>Penetration and stacked fleet under the base case. Dashed Bay Area line is a seed, not a Tracker count.</figcaption>
+      <figcaption data-edit-id="scurve-cap-chart">Penetration and stacked fleet under the base case. Dashed Bay Area line is a seed, not a Tracker count.</figcaption>
     </figure>
-    <figure>
+    <figure data-edit-block="scurve-table">
       <img src="robotaxi-scurve-table.png" alt="Tesla robotaxi S-curve results table, base case (est.)">
-      <figcaption>Projected 50% and 90% dates and implied CAGRs. See the <a href="README.md">model README</a> and <a href="robotaxi-scurve-base.csv">base-case CSV</a>.</figcaption>
+      <figcaption><span data-edit-id="scurve-cap-table-pre">Projected 50% and 90% dates and implied CAGRs. See the </span><a href="README.md" data-edit-id="scurve-link-readme">model README</a><span data-edit-id="scurve-cap-table-mid"> and </span><a href="robotaxi-scurve-base.csv" data-edit-id="scurve-link-csv">base-case CSV</a><span data-edit-id="scurve-cap-table-post">.</span></figcaption>
     </figure>
   </main>
+  <script src="../geofences/edit-mode.js?v=1"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
