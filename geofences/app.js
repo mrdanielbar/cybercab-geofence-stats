@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.1";
+const APP_VERSION = "v1.023.2";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -3563,27 +3563,16 @@ function sizeCompactMapInner() {
     /* Any open stats-panel (i) at 390: drop the 448px height lock so the
        panel can grow around an in-flow popover. Restore the lock on close.
        Desktop (1024/1280) is unchanged — pops still overlay the map pane. */
-    const popOpen = !!panel.querySelector(".sat-info-pop:not([hidden])");
-    const body = panel.querySelector(":scope > .panel-body");
     stage.style.width = "100%";
-    if (popOpen) {
-      panel.style.minHeight = `${COMPACT_LOCK.mobilePanelH}px`;
-      panel.style.height = "auto";
-      panel.style.overflow = "visible";
-      freezePanelBodyForPop(panel);
-      void panel.offsetHeight;
-      const grown = Math.max(Math.round(panel.scrollHeight), COMPACT_LOCK.mobilePanelH);
-      panel.style.height = `${grown}px`;
-    } else {
-      resetPanelBodyFlex(panel);
-      panel.style.overflow = "";
-      panel.style.minHeight = "";
-      panel.style.height = "auto";
-      void panel.offsetHeight;
-      const naturalH = Math.round(panel.getBoundingClientRect().height);
-      const panelH = Math.max(naturalH, COMPACT_LOCK.mobilePanelH);
-      panel.style.height = `${panelH}px`;
-    }
+    /* Always size to content so coverage + fleets never collide with rows above.
+       The 448px lock is a floor, not a ceiling. */
+    freezePanelBodyForPop(panel);
+    panel.style.minHeight = `${COMPACT_LOCK.mobilePanelH}px`;
+    panel.style.height = "auto";
+    panel.style.overflow = "visible";
+    void panel.offsetHeight;
+    const grown = Math.max(Math.round(panel.scrollHeight) + 12, COMPACT_LOCK.mobilePanelH);
+    panel.style.height = `${grown}px`;
     crop.style.width = "100%";
     const cropW = Math.round(crop.getBoundingClientRect().width) || Math.round(stage.getBoundingClientRect().width);
     const mapBoxH = cropHeightForAspect(cropW, FRAME_INNER_ASPECT);
@@ -3612,13 +3601,21 @@ function sizeCompactMapInner() {
   stage.style.gridTemplateColumns = `${statsW}px ${cropW}px`;
 
   const cropH = cropHeightForAspect(cropW, FRAME_INNER_ASPECT);
-  const paneH = cropH;
+  let paneH = cropH;
+
+  /* Don't let a fixed map height crush the stats (coverage + fleets). */
+  freezePanelBodyForPop(panel);
+  panel.style.height = "auto";
+  panel.style.minHeight = `${cropH}px`;
+  panel.style.overflow = "visible";
+  void panel.offsetHeight;
+  paneH = Math.max(cropH, Math.round(panel.scrollHeight));
 
   panel.style.height = `${paneH}px`;
   pane.style.height = `${paneH}px`;
   pane.style.minHeight = `${paneH}px`;
   crop.style.width = `${cropW}px`;
-  crop.style.height = `${cropH}px`;
+  crop.style.height = `${paneH}px`;
   host.style.width = "100%";
   host.style.height = "100%";
   host.style.position = "relative";
@@ -3626,7 +3623,7 @@ function sizeCompactMapInner() {
   host.style.padding = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
 
   const availW = Math.max(40, cropW - pad.left - pad.right);
-  const availH = Math.max(40, cropH - pad.top - pad.bottom);
+  const availH = Math.max(40, paneH - pad.top - pad.bottom);
   fitContainedMap(inner, host, mapW, mapH, availW, availH);
   requestAnimationFrame(() => { fitProdWeeksLine(); relayoutAllPlaceLabels(); });
 }
@@ -3675,10 +3672,17 @@ function svgEl(name, attrs) {
 function renderMetroCardMaps(city) {
   const rec = metroRecFor(city && city.slug);
   document.querySelectorAll(".card-map-inner").forEach((inner) => {
+    const host = inner.closest(".card-map") || inner.parentElement || inner;
     const svg = inner.querySelector(".card-metro-svg");
-    const legend = inner.querySelector(".metro-map-legend");
-    inner.classList.toggle("has-metro-map", !!(rec && rec.paths && rec.paths.metro && rec.paths.geofence));
-    inner.classList.toggle("no-city-layer", !!(rec && rec.has_city === false));
+    const legend = host.querySelector(".metro-map-legend") || inner.querySelector(".metro-map-legend");
+    const has = !!(rec && rec.paths && rec.paths.metro && rec.paths.geofence);
+    const noCity = !!(rec && rec.has_city === false);
+    inner.classList.toggle("has-metro-map", has);
+    inner.classList.toggle("no-city-layer", noCity);
+    if (host !== inner) {
+      host.classList.toggle("has-metro-map", has);
+      host.classList.toggle("no-city-layer", noCity);
+    }
     if (!svg) return;
     svg.replaceChildren();
     if (!rec || !rec.paths) return;
@@ -4356,27 +4360,55 @@ window.USE_ADJUSTED_GOAL = USE_ADJUSTED_GOAL;
 function setOtherFleets(id, infoId, slug) {
   const el = document.getElementById(id);
   const info = document.getElementById(infoId);
-  const extra = extrasFor(slug);
-  const fleets = extra.other_fleets;
   if (!el) return;
-  if (!fleets || !fleets.length) {
+  const city = (state.cities || []).find((c) => c.slug === slug);
+  const row = lookupStage({ slug, city });
+  const names = operatorNamesFromRow(row);
+  const head = el.closest(".other-fleets") && el.closest(".other-fleets").querySelector("dt");
+  if (head) head.textContent = "Robotaxi fleets";
+  if (!names.length) {
     el.textContent = "n/a";
     el.className = "other-fleets-value na";
-    if (info) info.textContent = "No published per-metro count for Waymo, Zoox, or other operators in this geofence.";
+    if (info) info.textContent = "No sourced robotaxi operator in this geofence.";
     return;
   }
-  /* Real sourced counts only; this branch is unused until such counts are in the data file. */
   el.className = "other-fleets-value";
-  el.textContent = fleets.map((f) => {
-    const n = f.count == null ? "n/a" : `${Number(f.count).toLocaleString("en-US")} robotaxis`;
-    const sat = f.pct_of_goal == null ? "" : ` · ${fmtPctWhole(f.pct_of_goal)} of goal`;
-    return `${f.name} ${n}${sat}`;
-  }).join("  ·  ");
+  el.replaceChildren();
+  names.forEach((name, i) => {
+    if (i) {
+      const sep = document.createElement("span");
+      sep.className = "fleet-sep";
+      sep.textContent = "·";
+      el.appendChild(sep);
+    }
+    const tesla = /^tesla(\b|\s|$)/i.test(name);
+    let count = "n/a";
+    if (tesla && city && city.robotaxis != null && !Number.isNaN(Number(city.robotaxis))) {
+      count = `${Number(city.robotaxis).toLocaleString("en-US")} robotaxis`;
+    } else if (!tesla) {
+      const also = ((row && row.also) || []).find((a) => a && String(a.operator || "").toLowerCase() === name.toLowerCase());
+      if (also && also.count != null && !Number.isNaN(Number(also.count))) {
+        count = `${Number(also.count).toLocaleString("en-US")} robotaxis`;
+      }
+    }
+    const span = document.createElement("span");
+    span.className = tesla ? "fleet-name tesla" : "fleet-name other";
+    span.textContent = `${name} ${count}`;
+    el.appendChild(span);
+  });
   if (info) {
-    const src = fleets.find((f) => f.source);
-    info.textContent = src && src.source
-      ? (src.date ? `Source: ${src.source}, ${src.date}` : `Source: ${src.source}`)
-      : "No published per-metro count for Waymo, Zoox, or other operators in this geofence.";
+    info.replaceChildren();
+    const bits = [];
+    if (row && row.source) bits.push(row.source);
+    for (const a of (row && row.also) || []) {
+      if (a && a.note) bits.push(`${a.operator}: ${a.note}`);
+    }
+    bits.push("Fleet counts are shown only when a per-operator count has been published; otherwise n/a.");
+    bits.forEach((s) => {
+      const p = document.createElement("p");
+      p.textContent = s;
+      info.appendChild(p);
+    });
   }
 }
 

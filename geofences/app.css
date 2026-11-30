@@ -2221,6 +2221,7 @@ html[data-theme="light"] .map-expand-btn {
 }
 
 /* Map (i) sits beside Expand, inside the frame — not a floating orphan under the crop. */
+.card-map > .map-info-btn-inframe,
 .card-map-inner > .map-info-btn-inframe {
   position: absolute;
   top: 10px;
@@ -2234,11 +2235,13 @@ html[data-theme="light"] .map-expand-btn {
   color: #f3f4f6;
   box-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
 }
+html[data-theme="light"] .card-map > .map-info-btn-inframe,
 html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
   background: rgba(255, 255, 255, 0.92);
   color: #14161a;
   border-color: rgba(20, 22, 26, 0.25);
 }
+.card-map > .sat-info-pop,
 .card-map-inner > .sat-info-pop {
   position: absolute;
   top: calc(10px + 2.4rem + 8px);
@@ -2448,7 +2451,9 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
   }
   .expand-card-btn, .map-expand-btn, .full-back { min-height: 44px; }
   .map-expand-btn { width: 44px; height: 44px; }
-  .card-map-inner > .map-info-btn-inframe { width: 44px; height: 44px; left: auto; right: 8px; top: 8px; }
+  .card-map > .map-info-btn-inframe,
+.card-map-inner > .map-info-btn-inframe { width: 44px; height: 44px; left: auto; right: 8px; top: 8px; }
+  .card-map > .map-expand-btn,
   .card-map-inner > .map-expand-btn { width: 44px; height: 44px; left: auto; right: 8px; top: auto; bottom: 8px; }
 }
 
@@ -2964,8 +2969,8 @@ body.us-map-expand-open .wrap > :not(header.top):not(#us-map-expand-view):not(fo
   max-width: 100%;
 }
 .us-map-toolbar .theme-picker select {
-  width: 9.25rem;
-  max-width: 9.25rem;
+  width: 6.5rem;
+  max-width: 6.5rem;
 }
 .us-map-expand-btn {
   position: static;
@@ -2973,29 +2978,52 @@ body.us-map-expand-open .wrap > :not(header.top):not(#us-map-expand-view):not(fo
   left: auto;
   flex: 0 0 auto;
 }
+.us-map-toolbar .theme-label {
+  flex: 0 0 auto;
+}
+.us-map-toolbar .theme-picker select {
+  width: 6.5rem;
+  max-width: 6.5rem;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 0.75rem;
+}
 @media (max-width: 430px) {
+  /* One compact row in a reserved bottom gutter — never a stacked block over the East Coast. */
+  .us-map-frame .minimap {
+    padding-bottom: 48px;
+    box-sizing: border-box;
+  }
   .us-map-toolbar {
     flex-wrap: nowrap;
-    flex-direction: column;
-    align-items: flex-end;
+    flex-direction: row;
+    align-items: center;
     justify-content: flex-end;
     gap: 4px;
     width: auto;
-    max-width: calc(100% - 16px - 56px);
+    max-width: calc(100% - 16px - 52px);
+    padding: 2px 3px;
+    right: 6px;
+    bottom: 6px;
   }
   .us-map-toolbar .theme-label {
     display: none;
   }
   .us-map-toolbar .us-map-expand-btn,
   .us-map-toolbar .theme-picker select {
-    min-height: 44px;
+    min-height: 36px;
   }
   .us-map-toolbar .us-map-expand-btn {
-    min-width: 44px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
   }
   .us-map-toolbar .theme-picker select {
-    width: 8.25rem;
-    max-width: 8.25rem;
+    width: 5.6rem;
+    max-width: 5.6rem;
+    font-size: 0.75rem;
+    padding: 2px 4px;
   }
 }
 .minimap .land.land-outline {
@@ -3328,6 +3356,7 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
 .prod-weeks .sat-info-btn,
 .other-fleets .sat-info-btn,
 .panel-title-row .sat-info-btn,
+.card-map > .map-info-btn-inframe,
 .card-map-inner > .map-info-btn-inframe,
 .map-expand-frame .map-info-btn-inframe,
 .us-map-frame > .overview-map-info-btn {
@@ -3365,12 +3394,14 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
   width: auto;
 }
 /* City geofence map: (i) top-right, ⤢ bottom-right. */
+.card-map > .map-info-btn-inframe,
 .card-map-inner > .map-info-btn-inframe,
 .map-expand-frame .map-info-btn-inframe {
   top: 8px;
   right: 8px;
   left: auto;
 }
+.card-map > .map-expand-btn,
 .card-map-inner > .map-expand-btn,
 .map-expand-frame .map-expand-btn {
   position: absolute;
@@ -3454,7 +3485,7 @@ html[data-theme="light"] {
 .card-metro-svg .geofence-area {
   stroke-linejoin: round;
   stroke-linecap: round;
-  fill-rule: evenodd;
+  fill-rule: nonzero;
   vector-effect: non-scaling-stroke;
 }
 .card-metro-svg .metro-area {
@@ -3503,7 +3534,9 @@ html[data-theme="light"] .metro-map-legend {
   background: rgba(255, 255, 255, 0.94);
   color: #14161a;
 }
+.card-map.has-metro-map > .metro-map-legend,
 .card-map-inner.has-metro-map > .metro-map-legend { display: block; }
+.card-map.has-metro-map.no-city-layer .metro-map-legend .lg-city,
 .card-map-inner.has-metro-map.no-city-layer .metro-map-legend .lg-city { display: none; }
 .metro-map-legend .lg-row {
   display: flex;
@@ -3560,8 +3593,77 @@ html[data-theme="light"] .metro-map-legend {
     padding: 8px 10px;
     left: 8px;
     bottom: 8px;
+    max-width: calc(100% - 72px);
+    box-sizing: border-box;
   }
   /* Keep legend off the bottom-right expand control on narrow maps. */
+  .card-map > .map-expand-btn,
   .card-map-inner > .map-expand-btn { z-index: 23; }
+  .card-map > .map-info-btn-inframe,
   .card-map-inner > .map-info-btn-inframe { z-index: 23; }
+}
+
+/* v1.023.2: reserve the corner so a header/tile (i) never covers text. */
+.panel-title-row .rank-line,
+.full-stage .panel-title-row .rank-line {
+  position: static;
+}
+.panel-title-row,
+.card-sec-title,
+.full-stage .panel-title-row {
+  position: relative;
+  box-sizing: border-box;
+  padding-right: 2rem;
+}
+.trio-col,
+.trio-stage,
+.metric,
+.prod-weeks,
+.other-fleets,
+.other-fleets .stat-head {
+  position: relative;
+  box-sizing: border-box;
+  padding-right: 1.85rem;
+}
+.panel-title-row .sat-info-btn,
+.card-sec-title .sat-info-btn,
+.full-stage .panel-title-row .sat-info-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  left: auto;
+  bottom: auto;
+}
+@media (max-width: 430px) {
+  .panel-title-row,
+  .card-sec-title,
+  .full-stage .panel-title-row {
+    padding-right: 2rem;
+  }
+  .trio-col,
+  .trio-stage,
+  .metric,
+  .prod-weeks,
+  .other-fleets,
+  .other-fleets .stat-head {
+    padding-right: 1.85rem;
+  }
+}
+
+.other-fleets-value {
+  text-align: left;
+  line-height: 1.35;
+}
+.other-fleets-value .fleet-name {
+  display: block;
+  font-weight: 650;
+}
+.other-fleets-value .fleet-name.tesla {
+  color: var(--accent);
+}
+.other-fleets-value .fleet-name.other {
+  color: var(--stage-other);
+}
+.other-fleets-value .fleet-sep {
+  display: none;
 }

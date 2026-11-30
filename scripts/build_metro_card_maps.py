@@ -14,8 +14,9 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 import geopandas as gpd
-from shapely.geometry import mapping
-from shapely.ops import unary_union
+from shapely.geometry import mapping, Polygon, MultiPolygon
+from shapely.ops import unary_union, orient
+from shapely.validation import make_valid
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "geofences" / "data" / "metro-card-maps.json"
@@ -71,6 +72,26 @@ def nverts(g):
     if hasattr(g, "geoms"):
         return sum(nverts(p) for p in g.geoms)
     return 0
+
+
+def as_solid(geom):
+    """Filled silhouette for the card map: drop interior rings (enclaves
+    collapse to triangle artifacts when simplified) and keep only exteriors."""
+    if geom is None or geom.is_empty:
+        return geom
+    g = make_valid(geom)
+    parts = []
+    geoms = list(g.geoms) if g.geom_type == "MultiPolygon" else ([g] if g.geom_type == "Polygon" else [])
+    for p in geoms:
+        if p.is_empty or p.area <= 0:
+            continue
+        parts.append(Polygon(p.exterior))
+    if not parts:
+        return g
+    out = unary_union(parts)
+    if out.is_empty:
+        return g
+    return make_valid(out)
 
 
 def simplify_to(geom, max_verts, start_tol, min_verts=40):
@@ -193,10 +214,15 @@ def main():
             pct_city = 100.0 * fc_area / city_area if city_area else None
             pct_city_aland = 100.0 * fc_area / city_aland if city_aland else None
 
+        # Display silhouettes (coverage above used the raw polygons).
+        metro_d = as_solid(metro)
+        fence_d = as_solid(fence)
+        city_d = as_solid(city) if city is not None else None
+
         # Viewport: never crop metro, and don't crop a geofence that sticks out
-        layers = [metro, fence]
-        if city is not None:
-            layers.append(city)
+        layers = [metro_d, fence_d]
+        if city_d is not None:
+            layers.append(city_d)
         bounds_g = unary_union(layers)
         minx, miny, maxx, maxy = bounds_g.bounds
         bw, bh = maxx - minx, maxy - miny
@@ -211,9 +237,15 @@ def main():
         sy = height / bh
 
         # Simplify for the web (budgets chosen so shapes stay recognizable)
-        metro_s = simplify_to(metro, 160, start_tol=300, min_verts=30)
-        city_s = simplify_to(city, 260, start_tol=80, min_verts=40) if city is not None else None
-        fence_s = simplify_to(fence, 280, start_tol=40, min_verts=24)
+        metro_s = as_solid(simplify_to(metro_d, 160, start_tol=300, min_verts=30))
+        city_s = as_solid(simplify_to(city_d, 260, start_tol=80, min_verts=40)) if city_d is not None else None
+        fence_s = as_solid(simplify_to(fence_d, 280, start_tol=40, min_verts=24))
+        if metro_s is not None:
+            metro_s = orient(metro_s, sign=1.0)
+        if city_s is not None:
+            city_s = orient(city_s, sign=1.0)
+        if fence_s is not None:
+            fence_s = orient(fence_s, sign=1.0)
 
         label = None
         if spec.get("label") and city is not None and not city.is_empty:
