@@ -13,8 +13,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.022.3">
-  <link rel="stylesheet" href="growth.css?v=1.022.3">
+  <link rel="stylesheet" href="app.css?v=1.023">
+  <link rel="stylesheet" href="growth.css?v=1.023">
   <link rel="stylesheet" href="edit-mode.css?v=2">
   <script>
     (function () {
@@ -139,13 +139,19 @@
         <div class="card-crop">
           <div class="card-map">
             <div class="card-map-inner">
-              <img id="card-image" alt="Geofence map, road traffic of all vehicles (not Tesla miles)">
+              <img id="card-image" alt="Tesla geofence inside the city and metro">
+              <svg class="card-metro-svg" focusable="false" aria-hidden="true"></svg>
               <div id="map-place-labels" class="map-place-labels" aria-hidden="true"></div>
+              <div class="metro-map-legend" aria-hidden="true">
+                <div class="lg-row"><span class="sw sw-metro"></span>Metro (CBSA)</div>
+                <div class="lg-row lg-city"><span class="sw sw-city"></span>City boundary</div>
+                <div class="lg-row"><span class="sw sw-fence"></span>Tesla geofence</div>
+              </div>
               <button type="button" class="map-expand-btn" id="btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
-              <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="btn-map-info" aria-expanded="false" aria-controls="map-info-pop" aria-label="About the map heat">i</button>
+              <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="btn-map-info" aria-expanded="false" aria-controls="map-info-pop" aria-label="About the map">i</button>
               <div class="sat-info-pop" id="map-info-pop" hidden>
-                <p data-edit-id="map-traffic-note">The card maps show road traffic, all vehicles, not Tesla miles.</p>
-                <p data-edit-id="map-traffic-source">Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. The metro outline is not cropped.</p>
+                <p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
               </div>
             </div>
           </div>
@@ -280,6 +286,15 @@
                 </div>
               </span>
             </div>
+            <div class="metric metric-coverage-row">
+              <span class="metric-coverage label-with-info">
+                <span class="coverage-text" id="stat-coverage">—</span>
+                <button type="button" class="sat-info-btn" id="btn-coverage-info" aria-expanded="false" aria-controls="coverage-info-pop" aria-label="About geofence land-area coverage">i</button>
+                <div class="sat-info-pop" id="coverage-info-pop" hidden>
+                  <div id="coverage-info-text"></div>
+                </div>
+              </span>
+            </div>
             <div class="other-fleets">
             <div class="stat-head">
               <dt data-edit-id="label-other-fleets">Other robotaxi fleets</dt>
@@ -305,13 +320,19 @@
           <div class="card-crop">
             <div class="card-map">
               <div class="card-map-inner">
-                <img id="full-card-image" alt="Geofence map, road traffic of all vehicles (not Tesla miles)">
+                <img id="full-card-image" alt="Tesla geofence inside the city and metro">
+                <svg class="card-metro-svg" focusable="false" aria-hidden="true"></svg>
                 <div id="full-map-place-labels" class="map-place-labels" aria-hidden="true"></div>
+              <div class="metro-map-legend" aria-hidden="true">
+                <div class="lg-row"><span class="sw sw-metro"></span>Metro (CBSA)</div>
+                <div class="lg-row lg-city"><span class="sw sw-city"></span>City boundary</div>
+                <div class="lg-row"><span class="sw sw-fence"></span>Tesla geofence</div>
+              </div>
                 <button type="button" class="map-expand-btn" id="full-btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
-                <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="full-btn-map-info" aria-expanded="false" aria-controls="full-map-info-pop" aria-label="About the map heat">i</button>
+                <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="full-btn-map-info" aria-expanded="false" aria-controls="full-map-info-pop" aria-label="About the map">i</button>
                 <div class="sat-info-pop" id="full-map-info-pop" hidden>
-                  <p data-edit-id="map-traffic-note">The card maps show road traffic, all vehicles, not Tesla miles.</p>
-                  <p data-edit-id="map-traffic-source">Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. The metro outline is not cropped.</p>
+                <p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
                 </div>
               </div>
             </div>
@@ -444,6 +465,15 @@
                 <button type="button" class="sat-info-btn" id="full-btn-vmt-info" aria-expanded="false" aria-controls="full-vmt-info-pop" aria-label="About VMT">i</button>
                 <div class="sat-info-pop" id="full-vmt-info-pop" hidden>
                   <p data-edit-id="info-vmt-body">VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
+                </div>
+              </span>
+            </div>
+            <div class="metric metric-coverage-row">
+              <span class="metric-coverage label-with-info">
+                <span class="coverage-text" id="full-stat-coverage">—</span>
+                <button type="button" class="sat-info-btn" id="full-btn-coverage-info" aria-expanded="false" aria-controls="full-coverage-info-pop" aria-label="About geofence land-area coverage">i</button>
+                <div class="sat-info-pop" id="full-coverage-info-pop" hidden>
+                  <div id="full-coverage-info-text"></div>
                 </div>
               </span>
             </div>
@@ -592,12 +622,18 @@
         <div class="card-crop">
           <div class="card-map">
             <div class="card-map-inner">
-              <img id="map-expand-image" alt="Geofence map, road traffic of all vehicles (not Tesla miles)">
+              <img id="map-expand-image" alt="Tesla geofence inside the city and metro">
+              <svg class="card-metro-svg" focusable="false" aria-hidden="true"></svg>
               <div id="map-expand-place-labels" class="map-place-labels" aria-hidden="true"></div>
-              <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="map-expand-btn-info" aria-expanded="false" aria-controls="map-expand-info-pop" aria-label="About the map heat">i</button>
+              <div class="metro-map-legend" aria-hidden="true">
+                <div class="lg-row"><span class="sw sw-metro"></span>Metro (CBSA)</div>
+                <div class="lg-row lg-city"><span class="sw sw-city"></span>City boundary</div>
+                <div class="lg-row"><span class="sw sw-fence"></span>Tesla geofence</div>
+              </div>
+              <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="map-expand-btn-info" aria-expanded="false" aria-controls="map-expand-info-pop" aria-label="About the map">i</button>
               <div class="sat-info-pop" id="map-expand-info-pop" hidden>
-                <p data-edit-id="map-traffic-note">The card maps show road traffic, all vehicles, not Tesla miles.</p>
-                <p data-edit-id="map-traffic-source">Source: FHWA Highway Performance Monitoring System (HPMS) 2024, from the Bureau of Transportation Statistics National Transportation Atlas Database (data as of 31 Dec 2024). Road colors show ordinary traffic volumes (annual average daily traffic, AADT) on HPMS-counted roads. Not Tesla or robotaxi miles.</p>
+                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. The metro outline is not cropped.</p>
+                <p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
               </div>
             </div>
           </div>
@@ -718,8 +754,8 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.022.3"></script>
-  <script src="growth.js?v=1.022.3"></script>
+  <script src="app.js?v=1.023"></script>
+  <script src="growth.js?v=1.023"></script>
   <script src="edit-mode.js?v=2"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

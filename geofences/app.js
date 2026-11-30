@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.022.3";
+const APP_VERSION = "v1.023";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -3534,8 +3534,9 @@ function sizeCompactMapInner() {
   if (!inner || !host || !crop || !pane || !panel) return;
   const slug = state.selected;
   const view = mapViewFor(slug);
-  const mapW = Number(view.map_w) || Number(getComputedStyle(inner).getPropertyValue("--map-w")) || 1272;
-  const mapH = Number(view.map_h) || Number(getComputedStyle(inner).getPropertyValue("--map-h")) || 1058;
+  const metro = metroRecFor(slug);
+  const mapW = metro ? Number(metro.width) : (Number(view.map_w) || Number(getComputedStyle(inner).getPropertyValue("--map-w")) || 1272);
+  const mapH = metro ? Number(metro.height) : (Number(view.map_h) || Number(getComputedStyle(inner).getPropertyValue("--map-h")) || 1058);
   const mapY0 = view.map_y == null ? 0 : Number(view.map_y);
   const mapX = view.map_x == null ? 0 : Number(view.map_x);
   const figW = Number(view.fig_w) || mapW;
@@ -3639,10 +3640,125 @@ function bindCompactMapHeight() {
   });
 }
 
+
+function metroRecFor(slug) {
+  const pack = state.metroMaps;
+  if (!pack || !pack.cities || !slug) return null;
+  return pack.cities[slug] || null;
+}
+
+function fmtCoveragePct(n) {
+  if (n == null || Number.isNaN(Number(n))) return "n/a";
+  const v = Number(n);
+  if (v === 0) return "0%";
+  if (v > 0 && v < 1) return "<1%";
+  return `${v.toFixed(1)}%`;
+}
+
+function fmtSqMi(n) {
+  if (n == null || Number.isNaN(Number(n))) return "n/a";
+  const v = Number(n);
+  const digits = Math.abs(v) >= 100 ? 0 : 1;
+  return `${v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits })} sq mi`;
+}
+
+function svgEl(name, attrs) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", name);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v != null) el.setAttribute(k, String(v));
+    }
+  }
+  return el;
+}
+
+function renderMetroCardMaps(city) {
+  const rec = metroRecFor(city && city.slug);
+  document.querySelectorAll(".card-map-inner").forEach((inner) => {
+    const svg = inner.querySelector(".card-metro-svg");
+    const legend = inner.querySelector(".metro-map-legend");
+    inner.classList.toggle("has-metro-map", !!(rec && rec.paths && rec.paths.metro && rec.paths.geofence));
+    inner.classList.toggle("no-city-layer", !!(rec && rec.has_city === false));
+    if (!svg) return;
+    svg.replaceChildren();
+    if (!rec || !rec.paths) return;
+    svg.setAttribute("viewBox", rec.viewBox || "0 0 1000 1000");
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.setAttribute("role", "img");
+    const title = (city && (city.title || city.name)) || "Geofence";
+    svg.setAttribute("aria-label", `${title}: Tesla geofence inside the city and metro`);
+    svg.removeAttribute("aria-hidden");
+    const addPath = (d, cls) => {
+      if (!d) return;
+      svg.appendChild(svgEl("path", { class: cls, d }));
+    };
+    addPath(rec.paths.metro, "metro-area");
+    addPath(rec.paths.city, "city-area");
+    addPath(rec.paths.geofence, "geofence-area");
+    if (rec.label && rec.label.text) {
+      const text = svgEl("text", {
+        class: "metro-label",
+        x: rec.label.x,
+        y: rec.label.y,
+        dy: "0.35em",
+      });
+      text.textContent = rec.label.text;
+      svg.appendChild(text);
+    }
+    if (legend) legend.hidden = false;
+  });
+}
+
+function coverageTipHtml(city, cov) {
+  const bits = [];
+  bits.push("Share of land area inside the Tesla geofence (percent of land area).");
+  if (cov.city_na || cov.pct_city == null) {
+    bits.push(cov.note || "City share is n/a: this geofence is not a single city.");
+  } else {
+    bits.push(`City: ${fmtSqMi(cov.geofence_intersect_city_sq_mi).replace(" sq mi", "")} of ${fmtSqMi(cov.city_sq_mi)} (${fmtCoveragePct(cov.pct_city)}).`);
+  }
+  if (cov.pct_metro == null) {
+    bits.push("Metro share: n/a.");
+  } else {
+    bits.push(`Metro: ${fmtSqMi(cov.geofence_intersect_metro_sq_mi).replace(" sq mi", "")} of ${fmtSqMi(cov.metro_sq_mi)} (${fmtCoveragePct(cov.pct_metro)}).`);
+  }
+  if (cov.note && !cov.city_na) bits.push(cov.note);
+  bits.push("Computed from polygon intersection in EPSG:5070 (NAD83 / Conus Albers, equal-area). City: Census 2020 place cartographic boundary (500k). Metro: Census 2025 CBSA cartographic boundary (500k).");
+  const xCity = cov.pct_city_aland != null ? fmtCoveragePct(cov.pct_city_aland) : "n/a";
+  const xMetro = cov.pct_metro_aland != null ? fmtCoveragePct(cov.pct_metro_aland) : "n/a";
+  bits.push(`Cross-check vs official Census ALAND: city ${xCity}, metro ${xMetro}.`);
+  const when = cov.geofence_source && cov.geofence_source.valid_from;
+  if (when) bits.push(`Geofence date: ${when}.`);
+  return bits.map((s) => `<p>${escapeHtml(s)}</p>`).join("");
+}
+
+function fillCoverageLine(city) {
+  const rec = metroRecFor(city && city.slug);
+  const cov = rec && rec.coverage;
+  let line = "Geofence covers n/a of city · n/a of metro";
+  if (cov) {
+    const x = cov.city_na || cov.pct_city == null ? "n/a" : fmtCoveragePct(cov.pct_city);
+    const y = cov.pct_metro == null ? "n/a" : fmtCoveragePct(cov.pct_metro);
+    const est = cov.est ? " (est.)" : "";
+    line = `Geofence covers ${x} of city · ${y} of metro`;
+    line += ` <span class="coverage-units">(land area)</span>${est}`;
+  }
+  for (const id of ["stat-coverage", "full-stat-coverage"]) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = line;
+  }
+  const tip = cov ? coverageTipHtml(city, cov) : "<p>n/a — no metro or city boundary for this geofence.</p>";
+  for (const id of ["coverage-info-text", "full-coverage-info-text"]) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = tip;
+  }
+}
+
 function applyCardCrop(city) {
   const view = mapViewFor(city);
-  const mapW = Number(view.map_w) || MAP_AXES.w;
-  const mapH = Number(view.map_h) || MAP_AXES.h;
+  const metro = metroRecFor(city && city.slug);
+  const mapW = metro ? Number(metro.width) : (Number(view.map_w) || MAP_AXES.w);
+  const mapH = metro ? Number(metro.height) : (Number(view.map_h) || MAP_AXES.h);
   const figW = Number(view.fig_w) || mapW;
   const figH = Number(view.fig_h) || mapH;
   const mapX = view.map_x == null ? 0 : Number(view.map_x);
@@ -3931,6 +4047,8 @@ function renderCityCard(city) {
   const vmtFrac = city.robotaxi_share_of_local_vmt;
   const vmt = vmtFrac == null ? "n/a" : (fmtPctWhole(vmtFrac * 100) || "n/a");
   for (const id of ["stat-vmt", "full-stat-vmt"]) setCardText(id, vmt);
+  renderMetroCardMaps(city);
+  fillCoverageLine(city);
 
   const satPer100k = satPer100kGoal(city);
   const current = city.robotaxis_per_100k;
@@ -4935,6 +5053,8 @@ function setupFullCard() {
     ["btn-other-info", "other-info-pop"],
     ["btn-map-info", "map-info-pop"],
     ["btn-vmt-info", "vmt-info-pop"],
+    ["btn-coverage-info", "coverage-info-pop"],
+    ["full-btn-coverage-info", "full-coverage-info-pop"],
     ["btn-prod-weeks-info", "prod-weeks-info-pop"],
     ["full-btn-prod-weeks-info", "full-prod-weeks-info-pop"],
     ["map-expand-btn-info", "map-expand-info-pop"],
@@ -5118,14 +5238,17 @@ async function init() {
     loadJSON("data/drive_range_4hr.json").catch(() => ({ origins: {} })),
     loadJSON("data/robotaxi_stage.json").catch(() => ({ cities: [] })),
     loadJSON("data/us_urban_density.json").catch(() => ({ points: [] })),
+    loadJSON("data/metro-card-maps.json").catch(() => ({ cities: {} })),
     ...state.cities.map((c) => loadJSON(c.geojson)),
   ]);
   const urbanPack = feats.shift();
+  const metroMaps = feats.shift();
   state.usOutline = outline;
   state.censusPoints = (censusPack && censusPack.points) || [];
   state.censusMeta = censusPack || {};
   state.countyDensity = densityPack || { counties: [], states: [] };
   state.urbanDensity = urbanPack || { points: [] };
+  state.metroMaps = metroMaps || { cities: {} };
   state.avLaws = avLaws || { allows: [], na: [], restrict: [] };
   state.driveRange = driveRange || { origins: {} };
   state.robotaxiStage = stagePack || { cities: [] };
