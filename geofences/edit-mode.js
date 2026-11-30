@@ -34,7 +34,7 @@
     editing: false,
     dirty: false,
     overrides: emptyOverrides(),
-    baseline: emptyOverrides(),
+    defaults: emptyOverrides(),
     undo: [],
     dropLine: null,
     dragging: null
@@ -221,7 +221,7 @@
     return String(value).replace(/"/g, "\\x22");
   }
 
-  function collectDraft() {
+  function collectPageState() {
     var draft = emptyOverrides();
     var seenText = {};
     document.querySelectorAll("[data-edit-id]").forEach(function (el) {
@@ -245,21 +245,88 @@
       if (!id || draft.hidden[id] !== undefined) return;
       draft.hidden[id] = el.classList.contains("admin-hidden-preview");
     });
-    // Preserve hidden flags for blocks not in this page (other pages share the file).
-    Object.keys(state.overrides.hidden || {}).forEach(function (id) {
-      if (draft.hidden[id] === undefined) draft.hidden[id] = state.overrides.hidden[id];
-    });
-    Object.keys(state.overrides.order || {}).forEach(function (name) {
-      if (!draft.order[name]) draft.order[name] = state.overrides.order[name];
-    });
-    Object.keys(state.overrides.text || {}).forEach(function (id) {
-      if (draft.text[id] === undefined) draft.text[id] = state.overrides.text[id];
-    });
     return draft;
   }
 
+  function sameList(a, b) {
+    a = a || [];
+    b = b || [];
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
+  function pageKeySets() {
+    var keys = { text: {}, order: {}, hidden: {} };
+    document.querySelectorAll("[data-edit-id]").forEach(function (el) {
+      var id = el.getAttribute("data-edit-id");
+      if (id) keys.text[id] = true;
+    });
+    document.querySelectorAll("[data-edit-container]").forEach(function (el) {
+      var name = el.getAttribute("data-edit-container");
+      if (name) keys.order[name] = true;
+    });
+    document.querySelectorAll("[data-edit-block]").forEach(function (el) {
+      var id = el.getAttribute("data-edit-block");
+      if (id) keys.hidden[id] = true;
+    });
+    return keys;
+  }
+
+  function diffFromDefaults(page) {
+    var out = emptyOverrides();
+    var def = state.defaults || emptyOverrides();
+    Object.keys(page.text || {}).forEach(function (id) {
+      var current = page.text[id] == null ? "" : String(page.text[id]);
+      var original = def.text[id] == null ? "" : String(def.text[id]);
+      if (current !== original) out.text[id] = current;
+    });
+    Object.keys(page.order || {}).forEach(function (name) {
+      if (!sameList(page.order[name], def.order[name])) out.order[name] = (page.order[name] || []).slice();
+    });
+    Object.keys(page.hidden || {}).forEach(function (id) {
+      var now = !!page.hidden[id];
+      var original = !!(def.hidden && def.hidden[id]);
+      if (now && !original) out.hidden[id] = true;
+    });
+    return out;
+  }
+
+  function pageDiff() {
+    return diffFromDefaults(collectPageState());
+  }
+
+  function applyDefaults() {
+    var def = state.defaults || emptyOverrides();
+    Object.keys(def.text || {}).forEach(function (id) {
+      applyText(id, def.text[id]);
+    });
+    Object.keys(def.order || {}).forEach(function (name) {
+      applyOrder(name, def.order[name]);
+    });
+    document.querySelectorAll("[data-edit-block]").forEach(function (el) {
+      var id = el.getAttribute("data-edit-block");
+      if (id) applyHidden(id, !!(def.hidden && def.hidden[id]));
+    });
+  }
+
+  function restoreTo(diff) {
+    applyDefaults();
+    applyOverrides(diff || emptyOverrides());
+    if (state.editing) applyHiddenFlagsForEdit();
+  }
+
+  function refreshHideButtons() {
+    document.querySelectorAll("[data-edit-block]").forEach(function (el) {
+      var btn = el.querySelector(".admin-hide-btn");
+      if (btn) updateHideLabel(btn, el.classList.contains("admin-hidden-preview"));
+    });
+  }
+
   function snapshotForUndo() {
-    state.undo.push(clone(collectDraft()));
+    state.undo.push(clone(pageDiff()));
     if (state.undo.length > 40) state.undo.shift();
   }
 
@@ -427,7 +494,6 @@
     state.editing = true;
     state.dirty = false;
     state.undo = [];
-    state.baseline = clone(collectDraft());
     document.body.classList.add("admin-editing");
     if (!/edit=1/.test(location.search)) {
       var url = new URL(location.href);
@@ -454,8 +520,7 @@
   function exitEdit(afterSave) {
     if (state.editing && state.dirty && !afterSave) {
       if (!window.confirm("Leave the editor? Unsaved changes will be discarded.")) return;
-      applyOverrides(state.baseline);
-      state.overrides = clone(state.baseline);
+      restoreTo(state.overrides);
     }
     state.editing = false;
     document.body.classList.remove("admin-editing");
@@ -468,7 +533,7 @@
       url.searchParams.delete("edit");
       history.replaceState(null, "", url);
     }
-    applyOverrides(state.overrides);
+    restoreTo(state.overrides);
     refreshLock();
   }
 
@@ -730,14 +795,9 @@
   }
 
   function discardDraft() {
-    applyOverrides(state.baseline);
-    state.overrides = clone(state.baseline);
+    restoreTo(state.overrides);
     state.dirty = false;
-    applyHiddenFlagsForEdit();
-    document.querySelectorAll("[data-edit-block]").forEach(function (el) {
-      var btn = el.querySelector(".admin-hide-btn");
-      if (btn) updateHideLabel(btn, el.classList.contains("admin-hidden-preview"));
-    });
+    refreshHideButtons();
     syncToolbarStatus("Discarded. Back to the last saved copy.");
   }
 
@@ -747,14 +807,9 @@
       syncToolbarStatus("Nothing to undo.");
       return;
     }
-    applyOverrides(prev);
-    state.overrides = clone(prev);
+    restoreTo(prev);
     state.dirty = true;
-    applyHiddenFlagsForEdit();
-    document.querySelectorAll("[data-edit-block]").forEach(function (el) {
-      var btn = el.querySelector(".admin-hide-btn");
-      if (btn) updateHideLabel(btn, el.classList.contains("admin-hidden-preview"));
-    });
+    refreshHideButtons();
     syncToolbarStatus();
   }
 
@@ -781,25 +836,32 @@
       if (Array.isArray(draft.order[k])) out.order[k] = draft.order[k].map(String);
     });
     Object.keys(draft.hidden || {}).forEach(function (k) {
-      out.hidden[k] = !!draft.hidden[k];
+      if (draft.hidden[k]) out.hidden[k] = true;
     });
     return out;
   }
 
   function mergeRemote(remote, local) {
     var out = normalize(remote);
-    document.querySelectorAll("[data-edit-id]").forEach(function (el) {
-      var id = el.getAttribute("data-edit-id");
-      if (id && Object.prototype.hasOwnProperty.call(local.text, id)) out.text[id] = local.text[id];
+    var keys = pageKeySets();
+    Object.keys(out.text).forEach(function (k) {
+      if (keys.text[k]) delete out.text[k];
     });
-    document.querySelectorAll("[data-edit-container]").forEach(function (el) {
-      var name = el.getAttribute("data-edit-container");
-      if (name && local.order[name]) out.order[name] = local.order[name];
+    Object.keys(out.order).forEach(function (k) {
+      if (keys.order[k]) delete out.order[k];
     });
-    Object.keys(local.hidden || {}).forEach(function (id) {
-      if (document.querySelector('[data-edit-block="' + cssEscape(id) + '"]')) {
-        out.hidden[id] = local.hidden[id];
-      }
+    Object.keys(out.hidden).forEach(function (k) {
+      if (keys.hidden[k]) delete out.hidden[k];
+    });
+    Object.keys(local.text || {}).forEach(function (k) {
+      out.text[k] = local.text[k];
+    });
+    Object.keys(local.order || {}).forEach(function (k) {
+      out.order[k] = local.order[k];
+    });
+    Object.keys(local.hidden || {}).forEach(function (k) {
+      if (local.hidden[k]) out.hidden[k] = true;
+      else delete out.hidden[k];
     });
     return out;
   }
@@ -814,7 +876,7 @@
       syncToolbarStatus("This editor only works on the published GitHub Pages site.");
       return;
     }
-    var local = sanitizeDraft(collectDraft());
+    var local = sanitizeDraft(pageDiff());
     syncToolbarStatus("Saving…");
     var saveBtn = document.getElementById("admin-save");
     if (saveBtn) saveBtn.disabled = true;
@@ -851,12 +913,12 @@
             if (res.status === 401 || res.status === 403) msg = "GitHub rejected the token. Log in again with a token that can write Contents.";
             throw new Error(msg);
           }
+          data._merged = merged;
           return data;
         });
       });
     }).then(function (data) {
-      state.overrides = local;
-      state.baseline = clone(local);
+      state.overrides = data._merged || local;
       state.dirty = false;
       var sha = data.commit && data.commit.sha;
       var link = sha ? "https://github.com/" + repoSlug() + "/commit/" + sha : "";
@@ -907,6 +969,7 @@
   function boot() {
     placeLock();
     bootThemeSelect();
+    state.defaults = collectPageState();
     loadOverrides().then(function () {
       bootFromQuery();
     });
