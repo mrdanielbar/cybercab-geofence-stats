@@ -43,6 +43,8 @@ html[data-theme="dark"] {
   --map-place: rgba(243, 244, 246, 0.40);
   --map-pin-secondary: #6aa8dc;
   --map-pin-secondary-stroke: #0c0e11;
+  /* Other-companies blue. Was #2c6ea3 (H 206.7 S 57.5% L 40.6%); S × 0.9. */
+  --stage-other: #326d9d;
 }
 html[data-theme="light"] {
   color-scheme: light;
@@ -73,6 +75,8 @@ html[data-theme="light"] {
   --map-place: rgba(243, 244, 246, 0.40);
   --map-pin-secondary: #2f6fa8;
   --map-pin-secondary-stroke: #f3f4f6;
+  /* Was #245e8c (H 206.5 S 59.1% L 34.5%); S × 0.9. */
+  --stage-other: #295d87;
   --stage-innovators: #9B0068;
   --stage-early-adopters: #0A6B5C;
   --stage-early-majority: #0B5C9E;
@@ -293,7 +297,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .minimap .pin.stage-other,
 .minimap .pin.selected { opacity: 1; }
 .minimap .pin.stage-prep { fill: #9aa3ad; stroke: #e8edf2; }
-.minimap .pin.stage-other { fill: #2c6ea3; stroke: #d4e6f5; }
+.minimap .pin.stage-other { fill: var(--stage-other); stroke: #d4e6f5; }
 .minimap .pin.stage-tesla { fill: var(--accent); stroke: #ffd0d0; }
 .minimap .pin.selected { /* selection is the white ring, not a fill override */ }
 .minimap .pin-sel-ring {
@@ -325,7 +329,7 @@ html[data-theme="light"] .minimap .pin-sel-ring {
 .minimap .pin-reg-halo.na { stroke: #8a9098; }
 html[data-theme="light"] .minimap .pin.stage-none { fill: #8a9098; stroke: #3a4048; }
 html[data-theme="light"] .minimap .pin.stage-prep { fill: #8b939c; stroke: #1c1f24; }
-html[data-theme="light"] .minimap .pin.stage-other { fill: #245e8c; stroke: #0c1220; }
+html[data-theme="light"] .minimap .pin.stage-other { fill: var(--stage-other); stroke: #0c1220; }
 html[data-theme="light"] .minimap .pin.stage-tesla { fill: var(--accent); stroke: #3a1010; }
 
 .us-map-legend {
@@ -438,9 +442,9 @@ html[data-theme="light"] .minimap .pin.stage-tesla { fill: var(--accent); stroke
 }
 .us-map-frame .overview-map-info-btn {
   position: absolute;
-  top: auto;
+  top: 8px;
   right: 8px;
-  bottom: 8px;
+  bottom: auto;
   z-index: 8;
   pointer-events: auto;
   /* 2× the standard (i) (1.15rem box, 0.68rem glyph) */
@@ -1625,7 +1629,13 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   margin: 4px 0 10px;
 }
 .stat-trio > .trio-col {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  position: relative;
+  min-width: 0;
+  padding: 6px 1.7rem 8px;
+  box-sizing: border-box;
 }
 .trio-col {
   position: relative;
@@ -1642,8 +1652,9 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   margin: 0;
   position: relative;
   min-height: 2.4em; /* two-line labels stay in the label row */
-  grid-row: 1;
+  grid-row: auto;
   align-self: start;
+  width: 100%;
 }
 .stat-trio .trio-num,
 .stat-trio #stat-week,
@@ -1658,12 +1669,13 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
-  grid-row: 2;
+  grid-row: auto;
   align-self: start;
+  width: 100%;
   text-align: center;
 }
 .stat-trio .data-confidence-flag {
-  grid-row: 3;
+  grid-row: auto;
 }
 .stat-trio .trio-num.na,
 .stat-trio #stat-week.na,
@@ -1801,10 +1813,6 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   padding-right: 0;
 }
 .label-with-info > .sat-info-btn {
-  position: static;
-  left: auto;
-  top: auto;
-  transform: none;
   margin: 0;
   flex: 0 0 auto;
 }
@@ -1897,7 +1905,7 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   .stat-trio #full-stat-pct-goal:not(.na),
   .stat-trio #full-stat-growth:not(.na) { font-size: 1.55rem; }
   .trio-label { font-size: 0.7rem; }
-  .stat-trio { gap: 6px 6px; padding-right: 22px; }
+  .stat-trio { gap: 6px 6px; padding-right: 0; }
 }
 
 .full-sections {
@@ -2440,7 +2448,8 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
   }
   .expand-card-btn, .map-expand-btn, .full-back { min-height: 44px; }
   .map-expand-btn { width: 44px; height: 44px; }
-  .card-map-inner > .map-info-btn-inframe { width: 44px; height: 44px; left: calc(10px + 44px + 8px); }
+  .card-map-inner > .map-info-btn-inframe { width: 44px; height: 44px; left: auto; right: 8px; top: 8px; }
+  .card-map-inner > .map-expand-btn { width: 44px; height: 44px; left: auto; right: 8px; top: auto; bottom: 8px; }
 }
 
 .taxi-history {
@@ -2926,21 +2935,37 @@ body.us-map-expand-open .wrap > :not(header.top):not(#us-map-expand-view):not(fo
 
 
 .us-map-toolbar {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 7;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px 14px;
-  margin: 0 0 8px;
+  gap: 6px 8px;
+  margin: 0;
+  padding: 4px 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.28);
   overflow: visible;
-  max-width: 100%;
+  max-width: calc(100% - 24px - 2.3rem - 52px);
+  pointer-events: auto;
+  box-sizing: border-box;
+}
+.us-map-frame-full .us-map-toolbar {
+  right: 8px;
+  max-width: calc(100% - 24px - 52px);
 }
 .us-map-toolbar .theme-picker {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
   max-width: 100%;
 }
 .us-map-toolbar .theme-picker select {
-  max-width: 100%;
+  width: 9.25rem;
+  max-width: 9.25rem;
 }
 .us-map-expand-btn {
   position: static;
@@ -2948,13 +2973,38 @@ body.us-map-expand-open .wrap > :not(header.top):not(#us-map-expand-view):not(fo
   left: auto;
   flex: 0 0 auto;
 }
+@media (max-width: 430px) {
+  .us-map-toolbar {
+    flex-wrap: nowrap;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 4px;
+    width: auto;
+    max-width: calc(100% - 16px - 56px);
+  }
+  .us-map-toolbar .theme-label {
+    display: none;
+  }
+  .us-map-toolbar .us-map-expand-btn,
+  .us-map-toolbar .theme-picker select {
+    min-height: 44px;
+  }
+  .us-map-toolbar .us-map-expand-btn {
+    min-width: 44px;
+  }
+  .us-map-toolbar .theme-picker select {
+    width: 8.25rem;
+    max-width: 8.25rem;
+  }
+}
 .minimap .land.land-outline {
   fill: none;
   stroke: var(--map-stroke);
   stroke-width: 0.7;
   pointer-events: none;
 }
-.us-heatmap, .us-county {
+.us-heatmap, .us-county, .us-urban-heat {
   pointer-events: none;
 }
 .us-county { stroke: none; }
@@ -3028,6 +3078,15 @@ html[data-theme="light"] .us-reg-na.hatch { stroke: #4a5058; }
 .us-map-hover-stage {
   font-size: 0.78rem;
   margin-top: 3px;
+}
+.us-map-hover-stage.tesla,
+.us-map-hover-fleet.tesla {
+  color: var(--accent);
+  font-weight: 650;
+}
+.us-map-hover-fleet:not(.tesla) {
+  color: var(--stage-other);
+  font-weight: 650;
 }
 
 .minimap .us-drive-route {
@@ -3170,6 +3229,28 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
   box-sizing: border-box;
 }
 #overview-info-pop .overview-swatch.sq { border-radius: 3px; }
+#overview-info-pop .overview-legend-density,
+#overview-info-pop .overview-heat-ramp {
+  grid-column: 1 / -1;
+}
+#overview-info-pop .overview-legend-density {
+  font-weight: 700;
+  margin: 4px 0 2px;
+}
+#overview-info-pop .overview-heat-ramp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  white-space: nowrap;
+}
+#overview-info-pop .overview-heat-swatch {
+  width: 18px;
+  height: 10px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255,255,255,0.15);
+}
 #overview-info-pop .overview-sources {
   margin: 4px 0 0;
   font-size: 0.68rem;
@@ -3210,4 +3291,127 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
 .us-map-hover.us-map-hover-dock {
   max-width: none;
   box-sizing: border-box;
+}
+
+
+/* v1.022.3: (i) sits in the top-right of its tile and is out of flow, so
+   labels and values center on the text only. One (i) per tile. Expand /
+   fullscreen arrows sit in the bottom-right of their box. */
+.stat-trio .trio-label,
+.stat-trio .trio-num,
+.trio-col .label-with-info {
+  position: static;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+}
+.label-with-info {
+  display: block;
+  position: static;
+  width: 100%;
+  max-width: 100%;
+  text-align: inherit;
+  gap: 0;
+  padding-right: 0;
+}
+.trio-col .label-with-info,
+.trio-stage .label-with-info,
+.metric .label-with-info,
+.prod-weeks .label-with-info,
+.other-fleets .label-with-info {
+  text-align: center;
+}
+.trio-col .sat-info-btn,
+.trio-stage .sat-info-btn,
+.metric .sat-info-btn,
+.prod-weeks .sat-info-btn,
+.other-fleets .sat-info-btn,
+.panel-title-row .sat-info-btn,
+.card-map-inner > .map-info-btn-inframe,
+.map-expand-frame .map-info-btn-inframe,
+.us-map-frame > .overview-map-info-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  left: auto;
+  bottom: auto;
+  margin: 0;
+  transform: none;
+  z-index: 5;
+}
+.trio-stage,
+.metric,
+.prod-weeks,
+.other-fleets,
+.panel-title-row,
+.card-map-inner,
+.map-expand-frame,
+.card-sec-title {
+  position: relative;
+}
+.trio-stage,
+.metric,
+.prod-weeks,
+.other-fleets {
+  padding-right: 1.4rem;
+  box-sizing: border-box;
+}
+.panel-title-row {
+  padding-right: 1.5rem;
+  box-sizing: border-box;
+}
+.panel-title-row .rank-line .label-with-info {
+  width: auto;
+}
+/* City geofence map: (i) top-right, ⤢ bottom-right. */
+.card-map-inner > .map-info-btn-inframe,
+.map-expand-frame .map-info-btn-inframe {
+  top: 8px;
+  right: 8px;
+  left: auto;
+}
+.card-map-inner > .map-expand-btn,
+.map-expand-frame .map-expand-btn {
+  position: absolute;
+  top: auto;
+  left: auto;
+  right: 8px;
+  bottom: 8px;
+  z-index: 20;
+}
+/* Keep the US-map ⤢ inside the bottom-right toolbar, not top-left. */
+.us-map-toolbar .map-expand-btn,
+.us-map-toolbar .us-map-expand-btn {
+  position: static;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+}
+/* Value-level (i) is merged into the tile (i); never reserve space for it. */
+.trio-rate-info { display: none !important; }
+.trio-rate-flag { display: none; }
+.trio-rate-core {
+  display: block;
+  margin: 0 auto;
+  text-align: center;
+}
+@media (max-width: 430px) {
+  .trio-col .sat-info-btn,
+  .trio-stage .sat-info-btn,
+  .metric .sat-info-btn,
+  .prod-weeks .sat-info-btn,
+  .other-fleets .sat-info-btn,
+  .panel-title-row .sat-info-btn {
+    /* visible 18px circle; 44px tap target via ::before */
+    top: 2px;
+    right: 2px;
+  }
+  .trio-col,
+  .trio-stage,
+  .stat-trio > .trio-col {
+    padding-left: 1.35rem;
+    padding-right: 1.35rem;
+  }
 }

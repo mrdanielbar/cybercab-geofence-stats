@@ -825,3 +825,73 @@ body.growth-chart-expanded { overflow: hidden; }
   line-height: 1.4;
 }
 .growth-low-conf-line, .growth-low-conf-line[hidden] { display: none !important; }
+
+
+/* v1.022.3: chart-frame chrome is identical in normal and expanded states.
+   (i) top-right, snapshot top-left, Expand bottom-right; 8px offset.
+   All three are out of the text/legend flow. */
+#growth-chart,
+#growth-chart-frame-plot {
+  position: relative;
+}
+#growth-chart > #growth-chart-camera,
+#growth-chart-frame-plot > #growth-chart-camera {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  z-index: 7;
+}
+#growth-chart > #btn-chart-info,
+#growth-chart-frame-plot > #btn-chart-info {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: auto;
+  bottom: auto;
+  margin: 0;
+  z-index: 7;
+}
+#growth-chart > #growth-chart-expand,
+#growth-chart-frame-plot > #growth-chart-expand {
+  position: absolute;
+  top: auto;
+  left: auto;
+  right: 8px;
+  bottom: 8px;
+  margin: 0;
+  z-index: 7;
+}
+.growth-chart-frame-camera:empty,
+.growth-chart-camera-home:empty,
+.growth-chart-toolbar:empty {
+  display: none;
+}
+.growth-slider-card {
+  position: relative;
+  padding-right: 1.5rem;
+  box-sizing: border-box;
+}
+.growth-slider-card .sat-info-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  left: auto;
+  bottom: auto;
+  margin: 0;
+  z-index: 6;
+}
+@media (max-width: 430px) {
+  #growth-chart > #growth-chart-expand,
+  #growth-chart-frame-plot > #growth-chart-expand {
+    min-height: 44px;
+    height: 44px;
+  }
+  #growth-chart > #growth-chart-camera,
+  #growth-chart-frame-plot > #growth-chart-camera {
+    width: 44px;
+    height: 44px;
+  }
+}

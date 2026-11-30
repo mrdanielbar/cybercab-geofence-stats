@@ -13,8 +13,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.022.2">
-  <link rel="stylesheet" href="growth.css?v=1.022.2">
+  <link rel="stylesheet" href="app.css?v=1.022.3">
+  <link rel="stylesheet" href="growth.css?v=1.022.3">
   <link rel="stylesheet" href="edit-mode.css?v=2">
   <script>
     (function () {
@@ -56,25 +56,6 @@
       <div id="chips" class="chips" role="list" aria-label="Geofence picker"></div>
     </div>
     <div class="us-map-block" data-edit-block="us-map">
-      <div class="us-map-toolbar">
-        <button type="button" class="map-expand-btn us-map-expand-btn" id="btn-us-map-expand" aria-label="Expand US map"><span aria-hidden="true">⤢</span></button>
-        <label class="theme-picker">
-          <span class="theme-label" data-edit-id="label-map">Map</span>
-          <select id="us-map-mode" aria-label="Map mode">
-            <option value="blank">Blank</option>
-            <option value="regulation">Regulation</option>
-            <option value="heatmap">Population density</option>
-            <option value="layered">Regulation + Population density</option>
-          </select>
-        </label>
-        <label class="theme-picker" id="us-map-grain-wrap" hidden>
-          <span class="theme-label" data-edit-id="label-show">Show</span>
-          <select id="us-map-grain" aria-label="Regulation view">
-            <option value="state">State</option>
-            <option value="city">City</option>
-          </select>
-        </label>
-      </div>
       <div class="us-map-frame">
         <div id="minimap" class="minimap"></div>
         <div class="us-map-zoom-btns" role="group" aria-label="Map zoom">
@@ -82,15 +63,35 @@
           <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
           <button type="button" data-zoom="reset" aria-label="Reset map" data-edit-id="btn-map-reset">reset</button>
         </div>
+        <div class="us-map-toolbar">
+          <button type="button" class="map-expand-btn us-map-expand-btn" id="btn-us-map-expand" aria-label="Expand US map"><span aria-hidden="true">⤢</span></button>
+          <label class="theme-picker">
+            <span class="theme-label" data-edit-id="label-map">Map</span>
+            <select id="us-map-mode" aria-label="Map mode">
+              <option value="blank">Blank</option>
+              <option value="regulation">Regulation</option>
+              <option value="heatmap">Population density</option>
+              <option value="layered">Regulation + Population density</option>
+            </select>
+          </label>
+          <label class="theme-picker" id="us-map-grain-wrap" hidden>
+            <span class="theme-label" data-edit-id="label-show">Show</span>
+            <select id="us-map-grain" aria-label="Regulation view">
+              <option value="state">State</option>
+              <option value="city">City</option>
+            </select>
+          </label>
+        </div>
         <button type="button" class="sat-info-btn overview-map-info-btn" id="btn-overview-info" aria-expanded="false" aria-controls="overview-info-pop" aria-label="How to use this page">i</button>
         <div class="sat-info-pop" id="overview-info-pop" hidden>
           <ul class="overview-info-list">
             <li data-edit-id="overview-li-scope">Top 50 U.S. cities and top 50 metros. Mainland U.S. only — Alaska and Hawaii are not shown.</li>
             <li data-edit-id="overview-li-labels">Only the selected city’s name is labeled; other names appear on hover. Hover 1.5s or tap the card for ranks, stage, fleets, and member cities. No population or sat on the card.</li>
-            <li data-edit-id="overview-li-metro">Overlapping cities in the same Census metro merge into a rounded square (metro population, metro name, highest member stage). 4-hour routes target that marker.</li>
+            <li data-edit-id="overview-li-metro">A city with a metro rank is a rounded square sized by metro population (else city), titled “Name metro.” Cities with no metro stay circles. Overlapping cities in the same Census metro merge into one square (metro name, highest member stage). 4-hour routes target that marker.</li>
             <li data-edit-id="overview-li-routes">4-hour drives, destination highlights, and hour pills appear only while hovering a robotaxi city — not from selection alone.</li>
             <li data-edit-id="overview-li-zoom">Zoom and pan: wheel or pinch, drag to pan, or use + / − / reset. Dots and labels stay the same screen size.</li>
             <li data-edit-id="overview-li-modes">Blank mode is the U.S. outline only; other modes add state lines. Regulation: allow (green), restrict (muted red: testing-only, required in-vehicle driver including an initial period, or Virginia’s ATMA-only pilot), or n/a (grey: no law, “not addressed,” or hedged). No city/metro polygons. Card maps are all-vehicle traffic, not Tesla miles.</li>
+            <li data-edit-id="overview-li-density">Population density (and layered) is urban city/metro density only, in people/sq&nbsp;mi (est.). Rural and non-urban area stays unfilled. n/a when density is missing.</li>
           </ul>
           <div class="overview-legend">
             <div class="overview-legend-title" data-edit-id="overview-legend-title">Size (metro population, else city) · Stage (sourced)</div>
@@ -103,10 +104,19 @@
             <div>
               <div class="overview-swatch-row"><span class="overview-swatch" style="background:#3a3f46;border-color:#6b727b"></span><span data-edit-id="legend-stage-none">nothing yet</span></div>
               <div class="overview-swatch-row"><span class="overview-swatch" style="background:#9aa3ad;border-color:#e8edf2"></span><span data-edit-id="legend-stage-rumors">rumors or prep</span></div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#2c6ea3;border-color:#d4e6f5"></span><span data-edit-id="legend-stage-other">other companies</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:var(--stage-other);border-color:#d4e6f5"></span><span data-edit-id="legend-stage-other">other companies</span></div>
               <div class="overview-swatch-row"><span class="overview-swatch" style="background:#ff2d2d;border-color:#ffd0d0"></span><span data-edit-id="legend-stage-tesla">Tesla Robotaxi live</span></div>
-              <div class="overview-swatch-row"><span class="overview-swatch" style="background:#2c6ea3;box-shadow:0 0 0 2px #fff,0 0 0 3px #333"></span><span data-edit-id="legend-stage-selected">selected: white ring</span></div>
-              <div class="overview-swatch-row"><span class="overview-swatch sq" style="background:#ff2d2d;border-color:#ffd0d0"></span><span data-edit-id="legend-stage-metro">merged metro</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch" style="background:var(--stage-other);box-shadow:0 0 0 2px #fff,0 0 0 3px #333"></span><span data-edit-id="legend-stage-selected">selected: white ring</span></div>
+              <div class="overview-swatch-row"><span class="overview-swatch sq" style="background:#ff2d2d;border-color:#ffd0d0"></span><span data-edit-id="legend-stage-metro">metro</span></div>
+            </div>
+            <div class="overview-legend-density" data-edit-id="overview-legend-density">Urban density (people/sq&nbsp;mi, est.)</div>
+            <div class="overview-heat-ramp">
+              <span class="overview-heat-swatch" style="background:hsl(222 42% 13%)"></span>
+              <span data-edit-id="legend-heat-low">under 1,000</span>
+              <span class="overview-heat-swatch" style="background:hsl(192 36% 20%)"></span>
+              <span data-edit-id="legend-heat-mid">about 5,000</span>
+              <span class="overview-heat-swatch" style="background:hsl(152 38% 26%)"></span>
+              <span data-edit-id="legend-heat-high">over 15,000</span>
             </div>
           </div>
           <div class="overview-sources">
@@ -116,7 +126,8 @@
             <a href="https://waymo.com/faq/" data-edit-id="overview-src-waymo">Waymo FAQ</a><span data-edit-id="overview-src-c3">,</span>
             <a href="https://www.iihs.org/research-areas/advanced-driver-assistance/highly-automated-vehicle-laws" data-edit-id="overview-src-iihs">IIHS Nov 2026</a><span data-edit-id="overview-src-c4">,</span>
             <a href="https://router.project-osrm.org" data-edit-id="overview-src-osrm">OSRM</a><span data-edit-id="overview-src-c5">,</span>
-            <a href="https://www.bts.gov/ntad" data-edit-id="overview-src-hpms">FHWA HPMS 2024 / BTS</a><span data-edit-id="overview-src-post">. Figures are estimates.</span>
+            <a href="https://www.bts.gov/ntad" data-edit-id="overview-src-hpms">FHWA HPMS 2024 / BTS</a><span data-edit-id="overview-src-c6">,</span>
+            <a href="https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2025.html" data-edit-id="overview-src-gazetteer">Census 2025 Gazetteer</a><span data-edit-id="overview-src-post">. Figures are estimates.</span>
           </div>
 </div>
       </div>
@@ -548,30 +559,30 @@
 
         <section id="us-map-expand-view" class="map-expand-view us-map-expand-view" hidden>
       <button type="button" class="full-back" id="us-map-expand-back" data-edit-id="btn-back">← Back</button>
-      <div class="us-map-toolbar">
-        <label class="theme-picker">
-          <span class="theme-label" data-edit-id="label-map">Map</span>
-          <select id="us-map-mode-full" aria-label="Map mode">
-            <option value="blank">Blank</option>
-            <option value="regulation">Regulation</option>
-            <option value="heatmap">Population density</option>
-            <option value="layered">Regulation + Population density</option>
-          </select>
-        </label>
-        <label class="theme-picker" id="us-map-grain-wrap-full" hidden>
-          <span class="theme-label" data-edit-id="label-show">Show</span>
-          <select id="us-map-grain-full" aria-label="Regulation view">
-            <option value="state">State</option>
-            <option value="city">City</option>
-          </select>
-        </label>
-      </div>
       <div class="us-map-frame us-map-frame-full">
         <div id="us-map-expand" class="minimap minimap-full"></div>
         <div class="us-map-zoom-btns" role="group" aria-label="Map zoom">
           <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
           <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
           <button type="button" data-zoom="reset" aria-label="Reset map" data-edit-id="btn-map-reset">reset</button>
+        </div>
+        <div class="us-map-toolbar">
+          <label class="theme-picker">
+            <span class="theme-label" data-edit-id="label-map">Map</span>
+            <select id="us-map-mode-full" aria-label="Map mode">
+              <option value="blank">Blank</option>
+              <option value="regulation">Regulation</option>
+              <option value="heatmap">Population density</option>
+              <option value="layered">Regulation + Population density</option>
+            </select>
+          </label>
+          <label class="theme-picker" id="us-map-grain-wrap-full" hidden>
+            <span class="theme-label" data-edit-id="label-show">Show</span>
+            <select id="us-map-grain-full" aria-label="Regulation view">
+              <option value="state">State</option>
+              <option value="city">City</option>
+            </select>
+          </label>
         </div>
       </div>
     </section>
@@ -707,8 +718,8 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.022.2"></script>
-  <script src="growth.js?v=1.022.2"></script>
+  <script src="app.js?v=1.022.3"></script>
+  <script src="growth.js?v=1.022.3"></script>
   <script src="edit-mode.js?v=2"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

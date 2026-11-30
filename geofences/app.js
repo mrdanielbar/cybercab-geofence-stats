@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.022.2";
+const APP_VERSION = "v1.022.3";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -332,8 +332,21 @@ function pinPopulationText(city) {
   return "";
 }
 
+function pinHasMetro(pinOrCity) {
+  const c = pinOrCity && pinOrCity.city ? pinOrCity.city : pinOrCity;
+  if (!c) return false;
+  if (c.metro_rank != null && c.metro_rank !== "") return true;
+  return !!(c.metro_name && String(c.metro_name).trim());
+}
+
+function pinDisplayTitle(pinOrCity) {
+  const c = pinOrCity && pinOrCity.city ? pinOrCity.city : pinOrCity;
+  const base = (c && (c.short_name || c.name)) || "";
+  return pinHasMetro(pinOrCity) ? (base + " metro") : base;
+}
+
 function hoverLabelSize(city) {
-  const name = String((city && (city.short_name || city.name)) || "");
+  const name = pinDisplayTitle(city);
   const nameW = name.length * 7.4;
   return { w: nameW + 8, h: 16, sat: "", rank: "", pop: "", third: "" };
 }
@@ -676,7 +689,7 @@ function clusterDisplayPins(atomics, k) {
   for (const g of groups.values()) {
     if (g.length === 1) {
       const p = g[0];
-      p.shape = "circle";
+      p.shape = pinHasMetro(p) ? "square" : "circle";
       p.members = null;
       p.metroMerged = false;
       out.push(p);
@@ -689,9 +702,13 @@ function clusterDisplayPins(atomics, k) {
 
 function densityFill(d) {
   /* Mid and darker tones only: deep navy → muted teal → mid green.
-     No yellow and no near-white, so the ramp never competes with pins or labels. */
+     No yellow and no near-white, so the ramp never competes with pins or labels.
+     Scale is urban (city/metro) density, people/sq mi: ~800 to ~20,000. */
   if (d == null || Number.isNaN(Number(d))) return "var(--map-land)";
-  const t = Math.max(0, Math.min(1, Math.log10(Number(d) + 1) / 4));
+  const dMin = 800, dMax = 20000;
+  const t = Math.max(0, Math.min(1,
+    (Math.log10(Math.max(Number(d), 1)) - Math.log10(dMin)) / (Math.log10(dMax) - Math.log10(dMin))
+  ));
   const light = document.documentElement.getAttribute("data-theme") === "light";
   const stops = light
     ? [[222, 34, 30], [192, 32, 34], [152, 34, 36]]
@@ -723,6 +740,53 @@ function usMapRegion(lon, lat) {
   if (lat > 50 || (lon < -129 && lat > 45)) return "ak";
   if (lon < -154 && lat < 24) return "hi";
   return "conus";
+}
+
+function urbanHeatKey(pt) {
+  if (pt && pt.opens) return String(pt.opens).toLowerCase();
+  if (pt && pt.merged_into) return String(pt.merged_into).toLowerCase();
+  const metro = pt && pt.metro_name ? String(pt.metro_name).trim().toLowerCase() : "";
+  return metro || (pt && pt.id ? "place:" + pt.id : "");
+}
+
+function urbanHeatGroups() {
+  const pts = (state.urbanDensity && state.urbanDensity.points) || [];
+  const groups = new Map();
+  for (const pt of pts) {
+    if (pt.lon == null || pt.lat == null) continue;
+    if (usMapRegion(pt.lon, pt.lat) !== "conus") continue;
+    const key = urbanHeatKey(pt);
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(pt);
+  }
+  const out = [];
+  for (const members of groups.values()) {
+    let pop = 0, area = 0, sx = 0, sy = 0, wsum = 0;
+    let named = members[0];
+    for (const m of members) {
+      const p = Number(m.city_pop);
+      const a = Number(m.area_sq_mi);
+      if (Number.isFinite(p) && p > 0) {
+        pop += p;
+        const lon = Number(m.lon), lat = Number(m.lat);
+        if (Number.isFinite(lon) && Number.isFinite(lat)) {
+          sx += lon * p; sy += lat * p; wsum += p;
+        }
+      }
+      if (Number.isFinite(a) && a > 0) area += a;
+      if ((m.city_pop || 0) > (named.city_pop || 0)) named = m;
+    }
+    const density = (pop > 0 && area > 0) ? pop / area : null;
+    if (density == null || wsum <= 0) continue;
+    out.push({
+      name: named && named.name, members,
+      lon: sx / wsum, lat: sy / wsum,
+      pop, area, density,
+    });
+  }
+  out.sort((a, b) => b.area - a.area);
+  return out;
 }
 
 function buildAllUsMaps() {
@@ -806,25 +870,45 @@ function buildMiniMap(host, opts) {
   land.setAttribute("class", "land");
   const mode = state.usMapMode || "blank";
   const grain = state.usMapGrain || "state";
-  const showDensity = (mode === "heatmap" || mode === "layered") && state.countyDensity && state.countyDensity.counties;
+  const showDensity = (mode === "heatmap" || mode === "layered") && state.urbanDensity && state.urbanDensity.points;
+  land.setAttribute("d", pathFromGeom(state.usOutline.geometry, projectConus));
+  geoG.appendChild(land);
   if (showDensity) {
-    land.setAttribute("d", pathFromGeom(state.usOutline.geometry, projectConus));
-    land.setAttribute("class", "land land-outline");
     const heat = document.createElementNS(svgNS, "g");
     heat.setAttribute("class", "us-heatmap");
-    for (const cty of state.countyDensity.counties) {
-      if (!mainlandRings(cty.r)) continue;
-      const p = document.createElementNS(svgNS, "path");
-      p.setAttribute("class", "us-county");
-      p.setAttribute("d", ringsToPath(cty.r, project));
-      p.setAttribute("fill", densityFill(cty.d));
-      heat.appendChild(p);
+    const heatDefs = document.createElementNS(svgNS, "defs");
+    heat.appendChild(heatDefs);
+    const hid = (host && host.id) ? host.id : "map";
+    let gi = 0;
+    for (const g of urbanHeatGroups()) {
+      const [cx, cy] = project(g.lon, g.lat);
+      const [nx, ny] = project(g.lon, g.lat + 0.05);
+      const pxPerDeg = Math.hypot(nx - cx, ny - cy) || 1e-6;
+      const rMiles = Math.sqrt(g.area / Math.PI);
+      /* True land-area circles are a few pixels on a national map; enlarge
+         proportionally so urban extent stays readable, with a small floor. */
+      const r = Math.max(8, rMiles * (pxPerDeg / 69) * 10);
+      const col = densityFill(g.density);
+      const id = "us-urban-heat-" + hid + "-" + (gi++);
+      const grad = document.createElementNS(svgNS, "radialGradient");
+      grad.setAttribute("id", id);
+      [[ "0%", "0.92" ], [ "55%", "0.5" ], [ "100%", "0" ]].forEach((pair) => {
+        const st = document.createElementNS(svgNS, "stop");
+        st.setAttribute("offset", pair[0]);
+        st.setAttribute("stop-color", col);
+        st.setAttribute("stop-opacity", pair[1]);
+        grad.appendChild(st);
+      });
+      heatDefs.appendChild(grad);
+      const c = document.createElementNS(svgNS, "circle");
+      c.setAttribute("class", "us-urban-heat");
+      c.setAttribute("cx", cx.toFixed(1));
+      c.setAttribute("cy", cy.toFixed(1));
+      c.setAttribute("r", r.toFixed(1));
+      c.setAttribute("fill", "url(#" + id + ")");
+      heat.appendChild(c);
     }
     geoG.appendChild(heat);
-    geoG.appendChild(land);
-  } else {
-    land.setAttribute("d", pathFromGeom(state.usOutline.geometry, projectConus));
-    geoG.appendChild(land);
   }
   if (!svg.querySelector("defs.us-map-defs")) {
     const defs = document.createElementNS(svgNS, "defs");
@@ -1033,6 +1117,9 @@ function buildMiniMap(host, opts) {
       pin.metroMerged = true;
       pin.shape = "square";
     }
+  }
+  for (const pin of pins) {
+    if (pinHasMetro(pin)) pin.shape = "square";
   }
 
   // Every city uses the same boxed label: name, rank, and sat share a center
@@ -1365,7 +1452,7 @@ function buildMiniMap(host, opts) {
     nameEl.setAttribute("x", tx.toFixed(1));
     nameEl.setAttribute("y", nameY.toFixed(1));
     nameEl.setAttribute("text-anchor", anchor);
-    nameEl.textContent = pin.city.short_name;
+    nameEl.textContent = pinDisplayTitle(pin);
     label.appendChild(nameEl);
     if (third) {
       const satEl = document.createElementNS(svgNS, "tspan");
@@ -1635,43 +1722,44 @@ function buildMiniMap(host, opts) {
       }
       return;
     }
-    const name = pin.city.short_name || pin.city.name || "";
-    const rank = pinRankText(pin.city);
-    const evStage = pin.stage || (pin.stageRow && pin.stageRow.stage) || "nothing_yet";
+    const name = pinDisplayTitle(pin);
+    const isMetro = pinHasMetro(pin);
+    const metroRank = pin.city && pin.city.metro_rank;
+    const cityRank = pin.city && pin.city.city_rank;
+    const rank = isMetro
+      ? (metroRank != null && metroRank !== "" ? ("Metro #" + metroRank) : "")
+      : (cityRank != null && cityRank !== "" ? ("City #" + cityRank) : "");
+    const isTeslaFleet = (f) => /^tesla(\b|\s|$)/i.test(String(f || ""));
     hover.innerHTML = "";
     const n = document.createElement("div");
     n.className = "us-map-hover-name";
     n.textContent = name;
     hover.appendChild(n);
-    const rln = document.createElement("div");
-    rln.className = "us-map-hover-rank";
-    rln.textContent = rank || "City n/a · Metro n/a";
-    hover.appendChild(rln);
-    const st = document.createElement("div");
-    st.className = "us-map-hover-stage";
-    st.textContent = stageTitle(evStage);
-    hover.appendChild(st);
-    const fl = document.createElement("div");
-    fl.className = "us-map-hover-fleets";
-    const flh = document.createElement("div");
-    flh.className = "us-map-hover-fleets-label";
-    flh.textContent = "Robotaxi fleets";
-    fl.appendChild(flh);
-    const fleets = fleetNamesForPin(pin);
-    if (!fleets.length) {
-      const one = document.createElement("div");
-      one.className = "us-map-hover-fleet";
-      one.textContent = "none (sourced)";
-      fl.appendChild(one);
-    } else {
+    if (rank) {
+      const rln = document.createElement("div");
+      rln.className = "us-map-hover-rank";
+      rln.textContent = rank;
+      hover.appendChild(rln);
+    }
+    const rawFleets = fleetNamesForPin(pin);
+    const teslaFleets = rawFleets.filter(isTeslaFleet);
+    const otherFleets = rawFleets.filter((f) => !isTeslaFleet(f));
+    const fleets = teslaFleets.concat(otherFleets);
+    if (fleets.length) {
+      const fl = document.createElement("div");
+      fl.className = "us-map-hover-fleets";
+      const flh = document.createElement("div");
+      flh.className = "us-map-hover-fleets-label";
+      flh.textContent = "Robotaxi fleets";
+      fl.appendChild(flh);
       for (const f of fleets) {
         const one = document.createElement("div");
-        one.className = "us-map-hover-fleet";
+        one.className = "us-map-hover-fleet" + (isTeslaFleet(f) ? " tesla" : "");
         one.textContent = f;
         fl.appendChild(one);
       }
+      hover.appendChild(fl);
     }
-    hover.appendChild(fl);
     if (pin.members && pin.members.length) {
       const ml = document.createElement("div");
       ml.className = "us-map-hover-members";
@@ -1713,6 +1801,8 @@ function buildMiniMap(host, opts) {
     addEl(pin.labelGroup, 6);
     host.querySelectorAll(".pin.in-range, .pin-range-ring").forEach((el) => addEl(el, 6));
     host.querySelectorAll(".us-drive-hours, .us-drive-hours-bg, .us-drive-hours-leader, .us-drive-hours-stack-bg").forEach((el) => addEl(el, 4));
+    const frame = host.parentElement;
+    (frame || host).querySelectorAll(".us-map-toolbar, .overview-map-info-btn, .us-map-zoom-btns").forEach((el) => addEl(el, 6));
     const routes = [...host.querySelectorAll(".us-drive-route")];
     const pathHits = (pathEl, rect) => {
       if (!pathEl.getTotalLength || !svg.createSVGPoint) return false;
@@ -1966,19 +2056,68 @@ function buildMiniMap(host, opts) {
       const labelRoutes = [...labelByDest.values()].map((v) => v.rt);
       const placedHours = [];
       const MAX_PILL_DIST = 40;
-      const CLUSTER_DIST = 28;
       const pillBox = (cx, cy, text) => {
         const w = text.length * 4.8 + 8;
         const h = 12;
         return { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2, w, h, cx, cy, text };
       };
+      const vbRect = () => {
+        const raw = (svg.getAttribute("viewBox") || ("0 0 " + W + " " + H)).trim().split(/[\s,]+/).map(Number);
+        return (raw.length === 4 && raw.every(Number.isFinite)) ? raw : [0, 0, W, H];
+      };
+      const screenToSvg = (x, y) => {
+        if (!svg.createSVGPoint || !svg.getScreenCTM) return null;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return null;
+        const pt = svg.createSVGPoint();
+        pt.x = x; pt.y = y;
+        const p = pt.matrixTransform(ctm.inverse());
+        return { x: p.x, y: p.y };
+      };
+      const chromeBoxes = () => {
+        const out = [];
+        const frame = host.parentElement;
+        const root = frame || host;
+        root.querySelectorAll(".us-map-toolbar, .overview-map-info-btn, .us-map-zoom-btns").forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          const a = screenToSvg(r.left - 2, r.top - 2);
+          const b = screenToSvg(r.right + 2, r.bottom + 2);
+          if (!a || !b) return;
+          out.push({
+            x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y),
+            x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y),
+          });
+        });
+        return out;
+      };
+      const inFrame = (box, pad) => {
+        pad = pad == null ? 6 : pad;
+        const [vx, vy, vw, vh] = vbRect();
+        return box.x0 >= vx + pad && box.y0 >= vy + pad && box.x1 <= vx + vw - pad && box.y1 <= vy + vh - pad;
+      };
+      const visibleLabels = () => {
+        const out = [];
+        for (const pin of pins) {
+          if (!pin.labelBox) continue;
+          const on = pin.sel || (pin.labelGroup && pin.labelGroup.classList.contains("is-hover"));
+          if (on) out.push(pin.labelBox);
+        }
+        return out;
+      };
       const pillBlocked = (box) => {
+        if (!inFrame(box)) return true;
         for (const other of placedHours) {
           if (rectsOverlap(box, other, 3)) return true;
         }
         for (const pin of pins) {
           if (circleHitsRect(pin.x, pin.y, pin.r + 2.4, box.x0, box.y0, box.x1, box.y1)) return true;
-          if (pin.labelBox && (pin.sel || (pin.labelGroup && pin.labelGroup.classList.contains("is-hover"))) && rectsOverlap(box, pin.labelBox, 3)) return true;
+        }
+        for (const lb of visibleLabels()) {
+          if (rectsOverlap(box, lb, 4)) return true;
+        }
+        for (const ch of chromeBoxes()) {
+          if (rectsOverlap(box, ch, 2)) return true;
         }
         return false;
       };
@@ -2060,7 +2199,6 @@ function buildMiniMap(host, opts) {
         const add = (cx, cy, pref) => {
           const box = pillBox(cx, cy, text);
           box.pref = pref;
-          if (dest && !nearEnough(box, dest)) return;
           cands.push(box);
         };
         if (dest && dest.labelBox) {
@@ -2072,7 +2210,7 @@ function buildMiniMap(host, opts) {
           add(b.x0 - 3 - pw / 2, b.cy, 1);
         }
         if (dest) {
-          const gap = dest.r + 5;
+          const gap = dest.r + 6;
           const pw = text.length * 4.8 + 8, ph = 12;
           const base = dest.labelBox ? 2 : 0;
           add(dest.x + gap + pw / 2, dest.y, base);
@@ -2080,7 +2218,7 @@ function buildMiniMap(host, opts) {
           add(dest.x, dest.y - gap - ph / 2, base + 1);
           add(dest.x, dest.y + gap + ph / 2, base + 1);
           for (let rad = 8; rad <= MAX_PILL_DIST; rad += 4) {
-            for (let ang = 0; ang < 360; ang += 25) {
+            for (let ang = 0; ang < 360; ang += 20) {
               const a = ang * Math.PI / 180;
               add(dest.x + Math.cos(a) * rad, dest.y + Math.sin(a) * rad, 6 + rad * 0.05);
             }
@@ -2102,131 +2240,117 @@ function buildMiniMap(host, opts) {
         drawPill(pick, text, (rt && (rt.slug || rt.id || rt.name)) || "", dest);
         return true;
       };
-      const placeStack = (group) => {
-        const lineH = 11;
-        const padX = 5, padY = 3.5;
-        const rows = group.slice().sort((a, b) => {
-          const ha = a.rt && a.rt.hr != null ? Number(a.rt.hr) : 99;
-          const hb = b.rt && b.rt.hr != null ? Number(b.rt.hr) : 99;
-          return ha - hb || a.text.localeCompare(b.text);
-        });
-        const w = Math.max.apply(null, rows.map((it) => it.text.length * 4.6 + padX * 2));
+      const placeColumn = (group, opts) => {
+        const rows = group.filter((it) => it.dest).sort((a, b) => a.dest.y - b.dest.y || a.dest.x - b.dest.x);
+        if (!rows.length) return false;
+        const lineH = 13, padX = 5, padY = 3;
+        const w = Math.max.apply(null, rows.map((it) => it.text.length * 4.8 + padX * 2));
         const h = padY * 2 + rows.length * lineH;
         let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
-        const bumpG = (x, y) => {
-          if (x < gx0) gx0 = x; if (y < gy0) gy0 = y;
-          if (x > gx1) gx1 = x; if (y > gy1) gy1 = y;
-        };
-        for (const it of rows) {
-          if (!it.dest) continue;
-          bumpG(it.dest.x - it.dest.r, it.dest.y - it.dest.r);
-          bumpG(it.dest.x + it.dest.r, it.dest.y + it.dest.r);
-        }
-        if (!isFinite(gx0)) return false;
+        rows.forEach((it) => {
+          const d = it.dest;
+          gx0 = Math.min(gx0, d.x - d.r); gy0 = Math.min(gy0, d.y - d.r);
+          gx1 = Math.max(gx1, d.x + d.r); gy1 = Math.max(gy1, d.y + d.r);
+        });
         const gcx = (gx0 + gx1) / 2, gcy = (gy0 + gy1) / 2;
+        const [vx, vy, vw, vh] = vbRect();
         const cands = [];
-        const addTL = (x, y, pref) => {
-          cands.push({ x0: x, y0: y, x1: x + w, y1: y + h, w, h, cx: x + w / 2, cy: y + h / 2, pref });
+        const addTL = (x, y, pref, side) => {
+          let y0 = y;
+          const m = 6;
+          if (y0 < vy + m) y0 = vy + m;
+          if (y0 + h > vy + vh - m) y0 = vy + vh - m - h;
+          const box = { x0: x, y0, x1: x + w, y1: y0 + h, w, h, cx: x + w / 2, cy: y0 + h / 2, pref, side };
+          if (!inFrame(box)) return;
+          cands.push(box);
         };
-        for (const gap of [6, 8, 10, 14, 18, 24, 32]) {
-          addTL(gcx - w / 2, gy0 - gap - h, gap);
-          addTL(gcx - w / 2, gy1 + gap, gap);
-          addTL(gx1 + gap, gcy - h / 2, gap + 6);
-          addTL(gx0 - gap - w, gcy - h / 2, gap + 6);
-          for (const t of [-0.6, -0.3, 0.3, 0.6, -0.9, 0.9]) {
-            addTL(gcx - w / 2 + t * w, gy0 - gap - h, gap + 3);
-            addTL(gcx - w / 2 + t * w, gy1 + gap, gap + 3);
-          }
-          addTL(gx1 + gap, gy0 - h, gap + 8);
-          addTL(gx1 + gap, gy1, gap + 8);
-          addTL(gx0 - gap - w, gy0 - h, gap + 8);
-          addTL(gx0 - gap - w, gy1, gap + 8);
+        for (const gap of [8, 12, 16, 22, 30, 40, 52, 70]) {
+          addTL(gx1 + gap, gcy - h / 2, gap, "east");
+          addTL(gx0 - gap - w, gcy - h / 2, gap + 2, "west");
+          addTL(gcx - w / 2, gy0 - gap - h, gap + 10, "north");
+          addTL(gcx - w / 2, gy1 + gap, gap + 10, "south");
         }
+        addTL(vx + vw - 8 - w, gcy - h / 2, 90, "east");
+        addTL(vx + 8, gcy - h / 2, 95, "west");
+        if (opts && opts.scan) {
+          const step = 8;
+          for (let x = vx + 8; x + w <= vx + vw - 8; x += step) {
+            for (let y = vy + 8; y + h <= vy + vh - 8; y += step) {
+              const side = (x + w / 2 >= gcx) ? "east" : "west";
+              addTL(x, y, Math.hypot(x + w / 2 - gcx, y + h / 2 - gcy), side);
+            }
+          }
+        }
+        const destsOnSide = (box, side) => {
+          if (side === "east") return rows.every((it) => it.dest.x <= box.x0 + 1);
+          if (side === "west") return rows.every((it) => it.dest.x >= box.x1 - 1);
+          if (side === "north") return rows.every((it) => it.dest.y >= box.y1 - 1);
+          if (side === "south") return rows.every((it) => it.dest.y <= box.y0 + 1);
+          return false;
+        };
         const scored = cands.map((box) => {
           const blocked = pillBlocked(box);
-          const dests = rows.filter((it) => it.dest);
-          const dists = dests.map((it) => edgeDistToBox(it.dest.x, it.dest.y, box));
-          const minD = Math.min.apply(null, dists);
-          const maxD = Math.max.apply(null, dists);
-          const farPen = dists.reduce((s, d) => s + Math.max(0, d - MAX_PILL_DIST), 0);
-          return { ...box, blocked, score: (blocked ? 1e6 : 0) + farPen * 40 + box.pref * 3 + minD + maxD * 0.25 };
+          const sameSide = destsOnSide(box, box.side);
+          const lead = rows.reduce((sum, it) => sum + edgeDistToBox(it.dest.x, it.dest.y, box), 0);
+          return { ...box, blocked, score: (blocked ? 1e6 : 0) + (sameSide ? 0 : 250) + lead + box.pref };
         });
         scored.sort((a, b) => a.score - b.score);
-        let pick = scored.find((c) => !c.blocked);
-        if (!pick) {
-          pick = {
-            x0: gx1 + 6, y0: gcy - h / 2, x1: gx1 + 6 + w, y1: gcy - h / 2 + h,
-            w, h, cx: gx1 + 6 + w / 2, cy: gcy,
-          };
-        }
-        placedHours.push(pick);
-        bumpV(pick.x0, pick.y0);
-        bumpV(pick.x1, pick.y1);
-        const bg = document.createElementNS(svgNS, "rect");
-        bg.setAttribute("class", "us-drive-hours-bg us-drive-hours-stack-bg");
-        bg.setAttribute("x", pick.x0.toFixed(1));
-        bg.setAttribute("y", pick.y0.toFixed(1));
-        bg.setAttribute("width", pick.w.toFixed(1));
-        bg.setAttribute("height", pick.h.toFixed(1));
-        bg.setAttribute("rx", "4");
-        const anchor = rows.find((it) => it.dest) || rows[0];
-        if (anchor && anchor.dest) {
-          bg.setAttribute("data-ax", anchor.dest.x.toFixed(1));
-          bg.setAttribute("data-ay", anchor.dest.y.toFixed(1));
-        }
-        hoursG.appendChild(bg);
+        const pick = scored.find((c) => !c.blocked);
+        if (!pick) return false;
         rows.forEach((it, i) => {
+          const cy = pick.y0 + padY + i * lineH + lineH / 2;
+          const box = pillBox(pick.x0 + w / 2, cy, it.text);
+          box.x0 = pick.x0; box.x1 = pick.x0 + w; box.w = w; box.cx = pick.x0 + w / 2;
+          placedHours.push(box);
+          bumpV(box.x0, box.y0);
+          bumpV(box.x1, box.y1);
+          drawLeader(it.dest, box, box.cy);
           it.placed = true;
-          const rowY = pick.y0 + padY + i * lineH + 8;
-          const t = document.createElementNS(svgNS, "text");
-          t.setAttribute("class", "us-drive-hours us-drive-hours-stack");
-          t.setAttribute("x", (pick.x0 + padX).toFixed(1));
-          t.setAttribute("y", rowY.toFixed(1));
-          t.setAttribute("text-anchor", "start");
-          t.setAttribute("data-dest", (it.rt && (it.rt.slug || it.rt.id || it.rt.name)) || "");
-          t.textContent = it.text;
-          if (it.dest) {
-            t.setAttribute("data-ax", it.dest.x.toFixed(1));
-            t.setAttribute("data-ay", it.dest.y.toFixed(1));
-          }
-          hoursG.appendChild(t);
-          drawLeader(it.dest, pick, pick.y0 + padY + i * lineH + lineH / 2);
+          drawPill(box, it.text, (it.rt && (it.rt.slug || it.rt.id || it.rt.name)) || "", it.dest);
         });
         return true;
       };
-      const items = [];
+      const itemsRaw = [];
       for (const rt of labelRoutes) {
         const dest = pinForRoute(rt);
-        const text = hourText(rt, dest);
-        if (!text) continue;
-        items.push({ rt, dest, text });
+        const hrNum = rt.hr != null ? Number(rt.hr) : (rt.sec / 3600);
+        if (!Number.isFinite(hrNum)) continue;
+        itemsRaw.push({ rt, dest, hr: hrNum });
       }
-      const parent = items.map((_, i) => i);
-      const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-      const unite = (i, j) => { i = find(i); j = find(j); if (i !== j) parent[j] = i; };
-      for (let i = 0; i < items.length; i++) {
-        for (let j = i + 1; j < items.length; j++) {
-          const a = items[i].dest, b = items[j].dest;
-          if (a && b && Math.hypot(a.x - b.x, a.y - b.y) < CLUSTER_DIST) unite(i, j);
-        }
+      const byPin = new Map();
+      for (const it of itemsRaw) {
+        const key = it.dest ? "pin:" + it.dest.slug : ("rt:" + (it.rt.slug || it.rt.id || it.rt.name));
+        const prev = byPin.get(key);
+        if (!prev || it.hr < prev.hr) byPin.set(key, it);
       }
-      const groups = new Map();
-      items.forEach((it, i) => {
-        const r = find(i);
-        if (!groups.has(r)) groups.set(r, []);
-        groups.get(r).push(it);
+      const items = [];
+      byPin.forEach((it) => {
+        const name = (it.dest && it.dest.city)
+          ? (it.dest.city.short_name || it.dest.city.name || destName(it.rt, it.dest))
+          : destName(it.rt, it.dest);
+        it.text = (name ? name + " " : "") + it.hr.toFixed(1) + " hr";
+        it.placed = false;
+        items.push(it);
       });
-      for (const group of groups.values()) {
-        if (group.length === 1) {
-          if (!placeSingle(group[0])) placeStack(group);
-        } else {
-          if (!placeStack(group)) {
-            for (const it of group) placeSingle(it);
-          }
-        }
+      const leftover = () => items.filter((it) => !it.placed);
+      for (const it of items) {
+        if (!placeSingle(it)) { /* defer to a column */ }
       }
-      const leftover = items.filter((it) => !it.placed);
-      if (leftover.length) placeStack(leftover);
+      if (leftover().length) placeColumn(leftover());
+      if (leftover().length) {
+        const rest = leftover();
+        const mid = Math.ceil(rest.length / 2);
+        placeColumn(rest.slice(0, mid));
+        if (leftover().length) placeColumn(leftover());
+      }
+      if (leftover().length) placeColumn(leftover(), { scan: true });
+      if (leftover().length) {
+        const rest = leftover();
+        const mid = Math.ceil(rest.length / 2);
+        placeColumn(rest.slice(0, mid), { scan: true });
+        if (leftover().length) placeColumn(leftover(), { scan: true });
+      }
+
     }
     geoG.appendChild(layer);
     marksG.appendChild(hoursG);
@@ -2269,7 +2393,7 @@ function buildMiniMap(host, opts) {
     let hn = svg.querySelector(".us-hover-name");
     if (hn) hn.remove();
     if (pin && !pin.labelGroup) {
-      const nm = (pin.city && (pin.city.short_name || pin.city.name)) || "";
+      const nm = pinDisplayTitle(pin);
       if (nm) {
         hn = document.createElementNS(svgNS, "text");
         hn.setAttribute("class", "pin-label pin-name us-hover-name");
@@ -2994,34 +3118,18 @@ function setTrioGrowth(el, text, flag) {
   const na = isNaGrowthText(text);
   el.className = trioClass(na);
   el.textContent = "";
-  if (na) {
-    el.textContent = (text && String(text).startsWith("growth n/a")) ? text : (text === "n/a" || !text ? "growth n/a" : String(text));
-    return;
-  }
-  const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
-  if (!m) {
-    el.textContent = text;
-    return;
-  }
-  const core = document.createElement("span");
-  core.className = "trio-rate-core";
-  core.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
-  const unit = document.createElement("span");
-  unit.className = "trio-unit";
-  const extra = (m[4] || "").trim();
-  const useEst = !!(flag && (flag.est || flag === true)) || /\best\.?\b/i.test(extra);
-  unit.textContent = useEst ? "/wk est." : "/wk";
-  core.appendChild(unit);
-  if (flag) {
-    el.classList.add("has-rate-flag");
-    const why = typeof flag === "string" ? flag : (flag.reason || flag.title || "Unsustainable growth rate (est.)");
+  const attachRateInfo = (parent, flag, withMark) => {
+    const why = typeof flag === "string" ? flag : (flag.reason || flag.title || "About this growth rate");
     const flagEl = document.createElement("span");
     flagEl.className = "trio-rate-flag";
     flagEl.title = why;
-    const mark = document.createElement("span");
-    mark.className = "trio-rate-flag-mark";
-    mark.setAttribute("aria-hidden", "true");
-    mark.textContent = "▲";
+    if (withMark) {
+      const mark = document.createElement("span");
+      mark.className = "trio-rate-flag-mark";
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = "▲";
+      flagEl.appendChild(mark);
+    }
     const info = document.createElement("button");
     info.type = "button";
     info.className = "sat-info-btn trio-rate-info";
@@ -3038,17 +3146,30 @@ function setTrioGrowth(el, text, flag) {
       const src = document.getElementById(btnId);
       if (src) src.click();
     });
-    flagEl.append(mark, info);
-    core.appendChild(flagEl);
-    /* v1.012: "unsustainable" lives in the growth (i) tooltip, not on the card. */
-    const measured = (flag && typeof flag === "object") ? Number(flag.measured) : NaN;
-    if (!Number.isNaN(measured) && measured > 0) {
-      const measEl = document.createElement("span");
-      measEl.className = "trio-rate-measured";
-      measEl.textContent = `measured ${(measured * 100).toFixed(1)}%/wk`;
-      core.appendChild(measEl);
-    }
+    flagEl.appendChild(info);
+    parent.appendChild(flagEl);
+  };
+  if (na) {
+    const label = (text && String(text).startsWith("growth n/a")) ? text : (text === "n/a" || !text ? "n/a" : String(text));
+    el.textContent = label;
+    return;
   }
+  const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
+  if (!m) {
+    el.textContent = text;
+    return;
+  }
+  const core = document.createElement("span");
+  core.className = "trio-rate-core";
+  core.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
+  const unit = document.createElement("span");
+  unit.className = "trio-unit";
+  const extra = (m[4] || "").trim();
+  const useEst = !!(flag && (flag.est || flag === true)) || /\best\.?\b/i.test(extra);
+  unit.textContent = useEst ? "/wk est." : "/wk";
+  core.appendChild(unit);
+  /* The tile already has one (i) in the top-right; do not add a second
+     (i) or ▲ on the value (that would throw the number off-center). */
   el.appendChild(core);
 }
 
@@ -3087,27 +3208,25 @@ function naGrowthText(city) {
 }
 
 function observedWeeklyLabel(city) {
-  const flag = (window.growthModel && typeof window.growthModel.rateFlagInfo === "function")
-    ? window.growthModel.rateFlagInfo(city && city.slug)
-    : null;
-  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
-    const p = window.growthModel.paramsFor(city.slug);
-    if (p && p.weekly != null) {
-      const text = `${(p.weekly * 100).toFixed(1)}%/wk`;
-      return {
-        text,
-        observed: p.source === "fitted" || p.source === "capped" || p.source === "data",
-        weekly: p.weekly,
-        flag,
-      };
-    }
+  if (window.growthModel && typeof window.growthModel.cardGrowthDisplay === "function") {
+    return window.growthModel.cardGrowthDisplay(city);
   }
-  if (city.weekly_fleet_growth == null) {
-    return { text: "5.0%/wk", observed: false, weekly: 0.05, flag: flag || { reason: "Showing the 5%/wk default (est.).", est: true } };
+  const pts = ((city && city.points) || []).filter((p) => p.in_service != null);
+  const n = pts.length;
+  let span = 0;
+  if (n >= 2 && pts[0].date && pts[n - 1].date) {
+    const a = new Date(pts[0].date), b = new Date(pts[n - 1].date);
+    if (!Number.isNaN(a) && !Number.isNaN(b)) span = Math.abs(b - a) / 86400000;
   }
-  const n = (city.weekly_fleet_growth * 100);
-  const text = Math.abs(n - Math.round(n)) < 0.05 ? `${Math.round(n)}%/wk` : `${n.toFixed(1)}%/wk`;
-  return { text, observed: true, weekly: city.weekly_fleet_growth, flag };
+  if (city.weekly_fleet_growth == null || n < 2 || span < 6.5) {
+    const why = !city || city.robotaxis == null || n === 0
+      ? "Growth rate n/a: no published in-service count."
+      : "Growth rate n/a: not enough weekly counts. A rate needs at least two published in-service counts about a week apart.";
+    return { text: "n/a", na: true, observed: false, weekly: null, flag: { reason: why, mark: false } };
+  }
+  const pct = city.weekly_fleet_growth * 100;
+  const text = `${pct.toFixed(1)}%/wk`;
+  return { text, na: false, observed: true, weekly: city.weekly_fleet_growth, flag: null };
 }
 
 function rankLineText(city) {
@@ -3125,18 +3244,8 @@ function rankLineText(city) {
 }
 
 function tileGrowthLabel(city) {
-  if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
-    const p = window.growthModel.paramsFor(city.slug);
-    if (p && p.weekly != null) {
-      const flag = window.growthModel.rateFlagInfo ? window.growthModel.rateFlagInfo(city.slug) : null;
-      const est = flag ? " est." : "";
-      return { text: `${(p.weekly * 100).toFixed(1)}%/wk${est}`, na: false };
-    }
-  }
-  if (city.weekly_fleet_growth == null) return { text: "5.0%/wk est.", na: false };
-  const n = city.weekly_fleet_growth * 100;
-  const text = Math.abs(n - Math.round(n)) < 0.05 ? `${Math.round(n)}%/wk` : `${n.toFixed(1)}%/wk`;
-  return { text, na: false };
+  const rec = observedWeeklyLabel(city);
+  return { text: rec.na ? "n/a" : rec.text, na: !!rec.na };
 }
 
 function renderCityTiles() {
@@ -3802,6 +3911,13 @@ function renderCityCard(city) {
   const obs = observedWeeklyLabel(city);
   setTrioGrowth(document.getElementById("stat-growth"), obs.text, obs.flag);
   setTrioGrowth(document.getElementById("full-stat-growth"), obs.text, obs.flag);
+  const growInfoText = obs.info || (obs.flag && obs.flag.reason) || "";
+  if (growInfoText) {
+    for (const id of ["growth-info-text", "full-growth-info-text"]) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = growInfoText;
+    }
+  }
 
   let n = city.robotaxis;
   if (window.growthModel && typeof window.growthModel.paramsFor === "function") {
@@ -5001,12 +5117,15 @@ async function init() {
     loadJSON("data/av_state_laws.json").catch(() => ({ allows: [], na: [], restrict: [] })),
     loadJSON("data/drive_range_4hr.json").catch(() => ({ origins: {} })),
     loadJSON("data/robotaxi_stage.json").catch(() => ({ cities: [] })),
+    loadJSON("data/us_urban_density.json").catch(() => ({ points: [] })),
     ...state.cities.map((c) => loadJSON(c.geojson)),
   ]);
+  const urbanPack = feats.shift();
   state.usOutline = outline;
   state.censusPoints = (censusPack && censusPack.points) || [];
   state.censusMeta = censusPack || {};
   state.countyDensity = densityPack || { counties: [], states: [] };
+  state.urbanDensity = urbanPack || { points: [] };
   state.avLaws = avLaws || { allows: [], na: [], restrict: [] };
   state.driveRange = driveRange || { origins: {} };
   state.robotaxiStage = stagePack || { cities: [] };

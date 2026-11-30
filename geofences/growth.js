@@ -398,6 +398,51 @@ function growthNaLabel(cityOrSlug) {
   return `growth n/a: ${growthNaReason(cityOrSlug)}`;
 }
 
+function canMeasureWeekly(city) {
+  const c = asGrowthCity(city);
+  const meas = measuredWeekly(c);
+  if (!c || !meas || meas.weekly == null) return false;
+  if (c.fit && (c.fit.kind === "none" || c.fit.kind === "assumed")) return false;
+  if (publishedInServiceCount(c) < 2) return false;
+  if (publishedSpanDays(c) < 6.5) return false;
+  return true;
+}
+
+function cardGrowthInfoText(city) {
+  const c = asGrowthCity(city);
+  if (canMeasureWeekly(c)) {
+    const meas = measuredWeekly(c);
+    const bits = [];
+    if (meas.window) bits.push(`Measured from published counts ${meas.window}.`);
+    if (meas.note) bits.push(meas.note);
+    if (c.slug === "houston" && !(meas.note && /10[×x]|expansion/i.test(meas.note))) {
+      bits.push("This window includes a roughly 10× geofence expansion.");
+    }
+    if (meas.weekly > DEFAULT_WEEKLY_CAP) {
+      bits.push(`This pace is flagged as unsustainable. The S-curve projection uses a 5%/wk cap.`);
+    } else if (hasLowSampleConfidence(c)) {
+      bits.push(LOW_SAMPLE_FLAG + ".");
+    }
+    return bits.join(" ");
+  }
+  const note = c && c.fit && c.fit.note;
+  if (note) return `Growth rate n/a. ${note}`;
+  return `Growth rate n/a: ${growthNaReason(c)}. A rate needs at least two published in-service counts about a week apart.`;
+}
+
+function cardGrowthDisplay(city) {
+  const c = asGrowthCity(city);
+  const reason = cardGrowthInfoText(c);
+  if (canMeasureWeekly(c)) {
+    const meas = measuredWeekly(c);
+    const over = meas.weekly > DEFAULT_WEEKLY_CAP;
+    const low = hasLowSampleConfidence(c);
+    const flag = (over || low) ? { reason, est: false, mark: over } : null;
+    return { text: fmtRate(meas.weekly), na: false, observed: true, weekly: meas.weekly, flag, info: reason };
+  }
+  return { text: "n/a", na: true, observed: false, weekly: null, flag: { reason, mark: false }, info: reason };
+}
+
 function fmtAppliedRateLabel(city) {
   const applied = appliedWeekly(city);
   if (applied == null) return growthNaLabel(city);
@@ -1566,9 +1611,32 @@ function parkPicker() {
 }
 
 function parkCamera() {
-  const cam = qs("#growth-chart-camera");
-  const slot = chartExpanded() ? qs("#growth-chart-frame-camera") : qs("#growth-chart-camera-home");
-  if (cam && slot && cam.parentElement !== slot) slot.appendChild(cam);
+  parkChartControls();
+}
+
+function chartPlotHost() {
+  return chartExpanded() ? qs("#growth-chart-frame-plot") : qs("#growth-chart");
+}
+
+function chartControlEls() {
+  return ["#growth-chart-camera", "#growth-chart-expand", "#btn-chart-info", "#chart-info-pop"]
+    .map((sel) => qs(sel))
+    .filter(Boolean);
+}
+
+function rescueChartControls(host) {
+  if (!host || !host.parentElement) return;
+  for (const el of chartControlEls()) {
+    if (host.contains(el)) host.parentElement.insertBefore(el, host);
+  }
+}
+
+function parkChartControls() {
+  const host = chartPlotHost();
+  if (!host) return;
+  for (const el of chartControlEls()) {
+    if (el.parentElement !== host) host.appendChild(el);
+  }
 }
 
 function parkFleetLine() {
@@ -1764,6 +1832,7 @@ function ensureChartParts(host) {
   if (!box) {
     const strayToolbar = host.querySelector(".growth-chart-toolbar");
     if (strayToolbar && host.parentElement) host.parentElement.insertBefore(strayToolbar, host);
+    rescueChartControls(host);
     host.innerHTML = "";
     box = document.createElement("div");
     box.className = "growth-chart-stack";
@@ -1791,6 +1860,7 @@ function ensureChartParts(host) {
   }
   const leftover = box.querySelector(".growth-low-conf-line");
   if (leftover) leftover.remove();
+  parkChartControls();
   return {
     chrome,
     legend: chrome.querySelector(".growth-chart-legend") || box.querySelector(".growth-chart-legend"),
@@ -1802,11 +1872,7 @@ function ensureChartParts(host) {
 }
 
 function parkToolbar() {
-  const toolbar = qs("#growth-chart-toolbar") || qs(".growth-chart-toolbar");
-  if (!toolbar) return;
-  const host = chartExpanded() ? qs("#growth-chart-frame-plot") : qs("#growth-chart");
-  const chrome = host && host.querySelector(".growth-chart-chrome");
-  if (chrome && toolbar.parentElement !== chrome) chrome.appendChild(toolbar);
+  parkChartControls();
 }
 
 function alignChartChrome(parts, svg, m, W) {
@@ -3036,34 +3102,18 @@ function setTrioGrowth(el, text, flag) {
   const na = isNaGrowthText(text);
   el.className = trioClass(na);
   el.textContent = "";
-  if (na) {
-    el.textContent = (text && String(text).startsWith("growth n/a")) ? text : (text === "n/a" || !text ? "growth n/a" : String(text));
-    return;
-  }
-  const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
-  if (!m) {
-    el.textContent = text;
-    return;
-  }
-  const core = document.createElement("span");
-  core.className = "trio-rate-core";
-  core.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
-  const unit = document.createElement("span");
-  unit.className = "trio-unit";
-  const extra = (m[4] || "").trim();
-  const useEst = !!(flag && (flag.est || flag === true)) || /\best\.?\b/i.test(extra);
-  unit.textContent = useEst ? "/wk est." : "/wk";
-  core.appendChild(unit);
-  if (flag) {
-    el.classList.add("has-rate-flag");
-    const why = typeof flag === "string" ? flag : (flag.reason || flag.title || "Unsustainable growth rate (est.)");
+  const attachRateInfo = (parent, flag, withMark) => {
+    const why = typeof flag === "string" ? flag : (flag.reason || flag.title || "About this growth rate");
     const flagEl = document.createElement("span");
     flagEl.className = "trio-rate-flag";
     flagEl.title = why;
-    const mark = document.createElement("span");
-    mark.className = "trio-rate-flag-mark";
-    mark.setAttribute("aria-hidden", "true");
-    mark.textContent = "▲";
+    if (withMark) {
+      const mark = document.createElement("span");
+      mark.className = "trio-rate-flag-mark";
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = "▲";
+      flagEl.appendChild(mark);
+    }
     const info = document.createElement("button");
     info.type = "button";
     info.className = "sat-info-btn trio-rate-info";
@@ -3080,16 +3130,30 @@ function setTrioGrowth(el, text, flag) {
       const src = document.getElementById(btnId);
       if (src) src.click();
     });
-    flagEl.append(mark, info);
-    core.appendChild(flagEl);
-    const measured = (flag && typeof flag === "object") ? Number(flag.measured) : NaN;
-    if (!Number.isNaN(measured) && measured > 0) {
-      const measEl = document.createElement("span");
-      measEl.className = "trio-rate-measured";
-      measEl.textContent = `measured ${(measured * 100).toFixed(1)}%/wk`;
-      core.appendChild(measEl);
-    }
+    flagEl.appendChild(info);
+    parent.appendChild(flagEl);
+  };
+  if (na) {
+    const label = (text && String(text).startsWith("growth n/a")) ? text : (text === "n/a" || !text ? "n/a" : String(text));
+    el.textContent = label;
+    return;
   }
+  const m = String(text).match(/^(\d+(?:\.\d+)?)(%?)(\/wk)(.*)$/);
+  if (!m) {
+    el.textContent = text;
+    return;
+  }
+  const core = document.createElement("span");
+  core.className = "trio-rate-core";
+  core.appendChild(document.createTextNode(m[1] + (m[2] || "%")));
+  const unit = document.createElement("span");
+  unit.className = "trio-unit";
+  const extra = (m[4] || "").trim();
+  const useEst = !!(flag && (flag.est || flag === true)) || /\best\.?\b/i.test(extra);
+  unit.textContent = useEst ? "/wk est." : "/wk";
+  core.appendChild(unit);
+  /* The tile already has one (i) in the top-right; do not add a second
+     (i) or ▲ on the value (that would throw the number off-center). */
   el.appendChild(core);
 }
 
@@ -3177,10 +3241,9 @@ function applyToPanel(city) {
     window.fillRobotaxiHistoryLists(c.slug);
   }
   const meas = measuredWeekly(c);
-  const growText = fmtAppliedRateLabel(c);
-  const flag = rateFlagInfo(c);
-  setTrioGrowth(document.getElementById("stat-growth"), growText, flag);
-  setTrioGrowth(document.getElementById("full-stat-growth"), growText, flag);
+  const cardGrow = cardGrowthDisplay(c);
+  setTrioGrowth(document.getElementById("stat-growth"), cardGrow.text, cardGrow.flag);
+  setTrioGrowth(document.getElementById("full-stat-growth"), cardGrow.text, cardGrow.flag);
   for (const id of ["full-data-flag", "data-flag"]) {
     const el = document.getElementById(id);
     if (!el) continue;
@@ -3188,12 +3251,7 @@ function applyToPanel(city) {
     el.hidden = true;
     el.textContent = "";
   }
-  const growInfoText = flag
-    ? flag.reason
-    : (meas
-      ? (meas.window + (meas.weekly >= 0.10 ? " — window shown because this rate is double-digit." : "")
-        + (c.slug === "houston" ? " This window includes a roughly 10× geofence expansion." : ""))
-      : "Showing the 5%/wk default (est.).");
+  const growInfoText = cardGrow.info || cardGrowthInfoText(c);
   for (const id of ["growth-info-text", "full-growth-info-text"]) {
     const growInfo = document.getElementById(id);
     if (growInfo) growInfo.textContent = growInfoText;
@@ -3206,6 +3264,7 @@ window.growthModel = {
   firstSighting,
   growthNaReason,
   growthNaLabel,
+  cardGrowthDisplay: (slug) => cardGrowthDisplay(asGrowthCity(slug)),
   rateFlagInfo: (slug) => rateFlagInfo(asGrowthCity(slug)),
   isThinRateData: (slug) => isThinRateData(asGrowthCity(slug)),
   publishedInServiceCount,
