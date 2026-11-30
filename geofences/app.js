@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.4b";
+const APP_VERSION = "v1.023.4b.1";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
 const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
@@ -165,6 +165,59 @@ function fmtPct(n, digits = 1) {
 }
 
 /* Whole-number percentages, standard half-up. Values in (0, 1) show "<1%". */
+
+function fmtVmtShare(frac) {
+  if (frac == null || Number.isNaN(Number(frac))) return "n/a";
+  return fmtPctWhole(Number(frac) * 100) || "n/a";
+}
+
+function metroVmtAnnual(city) {
+  if (!city) return null;
+  if (city.metro_vmt_annual != null && Number.isFinite(Number(city.metro_vmt_annual))) {
+    return Number(city.metro_vmt_annual);
+  }
+  return null;
+}
+
+function robotaxiMilesAnnual(city) {
+  if (!city) return null;
+  const frac = city.robotaxi_share_of_local_vmt;
+  const local = city.local_vmt_annual;
+  if (frac != null && local != null && Number.isFinite(Number(frac)) && Number.isFinite(Number(local))) {
+    return Number(frac) * Number(local);
+  }
+  const n = city.robotaxis;
+  const mi = (state.data && state.data.avg_annual_mi_per_robotaxi) || null;
+  if (n != null && mi != null && Number.isFinite(Number(n)) && Number.isFinite(Number(mi))) {
+    return Number(n) * Number(mi);
+  }
+  return null;
+}
+
+/* Exact compact wording: "VMT - <1% of geofence , XX% of metro". (est.) when the share is derived; n/a when a published figure is missing. */
+function fmtVmtLine(city) {
+  const gf = fmtVmtShare(city && city.robotaxi_share_of_local_vmt);
+  const rmi = robotaxiMilesAnnual(city);
+  const metroAnnual = metroVmtAnnual(city);
+  let metro = "n/a";
+  if (rmi != null && metroAnnual) metro = fmtVmtShare(rmi / metroAnnual);
+  const est = (gf !== "n/a" || metro !== "n/a") ? " (est.)" : "";
+  return `VMT - ${gf} of geofence , ${metro} of metro${est}`;
+}
+
+function fillVmtInfo(city) {
+  const uza = city && city.metro_vmt_uza_name;
+  const body = "VMT = vehicle miles traveled: all miles driven by all vehicles in the area. "
+    + "The geofence share is estimated robotaxi miles in the geofence divided by geofence VMT from FHWA HPMS 2024 / BTS NTAD (data as of 31 Dec 2024). "
+    + "The metro share is the same estimated robotaxi miles divided by the matching urbanized-area annual VMT from FHWA Highway Statistics 2024 Table HM-71"
+    + (uza ? ` (${uza}` + ", daily VMT × 365)" : " (daily VMT × 365)")
+    + ". n/a where a published figure is missing.";
+  for (const id of ["vmt-info-body", "full-vmt-info-body"]) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = body;
+  }
+}
+
 function fmtPctWhole(n) {
   if (n == null || Number.isNaN(Number(n))) return null;
   const v = Number(n);
@@ -4626,9 +4679,8 @@ function renderCityCard(city) {
   for (const id of ["stat-robotaxis", "full-stat-robotaxis"]) setCardText(id, taxiText);
   fillRobotaxiHistoryLists(city.slug);
 
-  const vmtFrac = city.robotaxi_share_of_local_vmt;
-  const vmt = vmtFrac == null ? "n/a" : (fmtPctWhole(vmtFrac * 100) || "n/a");
-  for (const id of ["stat-vmt", "full-stat-vmt"]) setCardText(id, vmt);
+  for (const id of ["stat-vmt", "full-stat-vmt"]) setCardText(id, fmtVmtLine(city));
+  fillVmtInfo(city);
   renderMetroCardMaps(city);
   fillCoverageLine(city);
 
@@ -5853,6 +5905,18 @@ function loadBuildStamp() {
 async function init() {
   setupTheme();
   const data = await loadJSON("data/cards.json");
+  const hm71 = await loadJSON("data/metro_vmt_hm71.json").catch(() => ({ cities: {} }));
+  const hm71Cities = (hm71 && hm71.cities) || {};
+  (data.cities || []).forEach((c) => {
+    const row = hm71Cities[c.slug];
+    if (!row) return;
+    c.metro_vmt_annual = row.metro_vmt_annual;
+    c.metro_vmt_uza_name = row.uza_name;
+    c.metro_vmt_dvmt_thousands = row.dvmt_thousands;
+    c.metro_vmt_derived = !!row.derived;
+    c.metro_vmt_source = hm71.source || null;
+  });
+  state.hm71 = hm71;
   state.data = data;
   state.cities = data.cities.filter((c) => c.in_picker !== false);
   state.cities.sort((a, b) => {

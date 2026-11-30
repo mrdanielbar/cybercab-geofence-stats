@@ -1,0 +1,78 @@
+{
+  "source": "FHWA Highway Statistics 2024, Table HM-71 (Urbanized Areas \u2014 Miles and Daily Vehicle-Miles Traveled), January 22, 2026.",
+  "url": "https://www.fhwa.dot.gov/policyinformation/statistics/2024/pdf/hm71.pdf",
+  "year": 2024,
+  "dvmt_unit": "daily vehicle-miles of travel, thousands",
+  "annualization": "metro_vmt_annual = dvmt_thousands \u00d7 1,000 \u00d7 365",
+  "notes": [
+    "Denominator is the published HM-71 total daily VMT for the urbanized area that best matches the card metro, annualized. Satellite urbanized areas inside the same CBSA (for example Kissimmee--St. Cloud, The Woodlands--Conroe, McKinney--Frisco, Denton--Lewisville, San Marcos, New Braunfels, San Jose) are not added.",
+    "Dallas and Fort Worth share the Dallas--Fort Worth--Arlington, TX urbanized area.",
+    "Urbanized areas are not identical to CBSA metro areas. The (i) cites this source."
+  ],
+  "cities": {
+    "austin": {
+      "uza_name": "Austin, TX",
+      "census_population": 1809888,
+      "dvmt_thousands": 44914,
+      "metro_vmt_annual": 16393610000,
+      "derived": false
+    },
+    "dallas": {
+      "uza_name": "Dallas--Fort Worth--Arlington, TX",
+      "census_population": 5732354,
+      "dvmt_thousands": 157387,
+      "metro_vmt_annual": 57446255000,
+      "derived": false
+    },
+    "tampa": {
+      "uza_name": "Tampa--St. Petersburg, FL",
+      "census_population": 2783045,
+      "dvmt_thousands": 80129,
+      "metro_vmt_annual": 29247085000,
+      "derived": false
+    },
+    "orlando": {
+      "uza_name": "Orlando, FL",
+      "census_population": 1853896,
+      "dvmt_thousands": 57976,
+      "metro_vmt_annual": 21161240000,
+      "derived": false
+    },
+    "houston": {
+      "uza_name": "Houston, TX",
+      "census_population": 5853575,
+      "dvmt_thousands": 143918,
+      "metro_vmt_annual": 52530070000,
+      "derived": false
+    },
+    "fort-worth": {
+      "uza_name": "Dallas--Fort Worth--Arlington, TX",
+      "census_population": 5732354,
+      "dvmt_thousands": 157387,
+      "metro_vmt_annual": 57446255000,
+      "derived": false
+    },
+    "san-antonio": {
+      "uza_name": "San Antonio, TX",
+      "census_population": 1992689,
+      "dvmt_thousands": 50000,
+      "metro_vmt_annual": 18250000000,
+      "derived": false
+    },
+    "miami": {
+      "uza_name": "Miami--Fort Lauderdale, FL",
+      "census_population": 6077522,
+      "dvmt_thousands": 146045,
+      "metro_vmt_annual": 53306425000,
+      "derived": false
+    },
+    "bay-area": {
+      "uza_name": "San Francisco--Oakland, CA",
+      "census_population": 3515933,
+      "dvmt_thousands": 59379,
+      "note": "Matches the card metro (San Francisco-Oakland-Fremont). San Jose, CA is a separate HM-71 urbanized area and is not added.",
+      "metro_vmt_annual": 21673335000,
+      "derived": false
+    }
+  }
+}

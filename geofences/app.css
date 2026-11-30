@@ -2691,7 +2691,7 @@ html[data-theme="light"] .card-map-inner > .map-info-btn-inframe {
 }
 .stage:not(.full-stage) .metric-vmt-row .vmt-text,
 .stage:not(.full-stage) .vmt-keep {
-  white-space: nowrap;
+  white-space: normal;
 }
 .stage:not(.full-stage) .metric-taxi-row .taxi-count {
   white-space: normal;

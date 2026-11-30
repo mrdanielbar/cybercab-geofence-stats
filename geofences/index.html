@@ -13,8 +13,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.023.4b">
-  <link rel="stylesheet" href="growth.css?v=1.023.4b">
+  <link rel="stylesheet" href="app.css?v=1.023.4b.1">
+  <link rel="stylesheet" href="growth.css?v=1.023.4b.1">
   <link rel="stylesheet" href="edit-mode.css?v=2">
   <script>
     (function () {
@@ -285,10 +285,10 @@
         <div class="card-sec card-sec-other" data-edit-block="card-other">
             <div class="metric metric-vmt-row">
               <span class="metric-vmt label-with-info">
-                <span class="vmt-text"><span id="stat-vmt">—</span> <span data-edit-id="label-vmt-of">of geofence</span> <span class="vmt-keep" data-edit-id="label-vmt">VMT</span></span>
+                <span class="vmt-text" id="stat-vmt" data-edit-id="label-vmt">—</span>
                 <button type="button" class="sat-info-btn" id="btn-vmt-info" aria-expanded="false" aria-controls="vmt-info-pop" aria-label="About VMT">i</button>
                 <div class="sat-info-pop" id="vmt-info-pop" hidden>
-                  <p data-edit-id="info-vmt-body">VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
+                  <p data-edit-id="info-vmt-body" id="vmt-info-body">VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
                 </div>
               </span>
             </div>
@@ -474,10 +474,10 @@
         <div class="card-sec card-sec-other" data-edit-block="card-other">
             <div class="metric metric-vmt-row">
               <span class="metric-vmt label-with-info">
-                <span class="vmt-text"><span id="full-stat-vmt">—</span> <span data-edit-id="label-vmt-of">of geofence</span> <span class="vmt-keep" data-edit-id="label-vmt">VMT</span></span>
+                <span class="vmt-text" id="full-stat-vmt" data-edit-id="label-vmt">—</span>
                 <button type="button" class="sat-info-btn" id="full-btn-vmt-info" aria-expanded="false" aria-controls="full-vmt-info-pop" aria-label="About VMT">i</button>
                 <div class="sat-info-pop" id="full-vmt-info-pop" hidden>
-                  <p data-edit-id="info-vmt-body">VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
+                  <p data-edit-id="info-vmt-body" id="full-vmt-info-body">VMT = vehicle miles traveled: all miles driven by all vehicles in the area.</p>
                 </div>
               </span>
             </div>
@@ -773,8 +773,8 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.023.4b"></script>
-  <script src="growth.js?v=1.023.4b"></script>
+  <script src="app.js?v=1.023.4b.1"></script>
+  <script src="growth.js?v=1.023.4b.1"></script>
   <script src="edit-mode.js?v=2"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
