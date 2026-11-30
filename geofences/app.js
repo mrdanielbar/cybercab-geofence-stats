@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.018.1";
+const APP_VERSION = "v1.019";
 window.APP_VERSION = APP_VERSION;
 
 function withAssetVersion(path) {
@@ -840,7 +840,8 @@ const COUNT_MARKS = [
   { p: 0.99,  title: "laggards (99%)" },
 ];
 
-const RANK_SOURCE = "Source: Census Vintage 2025, 1 July 2025";
+const RANK_SOURCE = "Source: Census Vintage 2025 population estimates, 1 July 2025. City ranks are incorporated places. Metro ranks are metropolitan area population.";
+const RANK_SOURCE_URL = "https://www.census.gov/data/datasets/time-series/demo/popest/2020s-total-metro-and-micro-statistical-areas.html";
 const PLACE_POP = {"Alameda": 76876, "Albany": 19195, "Austin": 1002632, "Belmont": 28752, "Benbrook": 24279, "Berkeley": 121911, "Burlingame": 31929, "Campbell": 42490, "Carrollton": 134562, "Coral Gables": 49578, "Cupertino": 58333, "Dallas": 1329491, "Daly City": 101261, "Doral": 81634, "East Palo Alto": 28872, "El Cerrito": 26121, "Farmers Branch": 38320, "Fort Worth": 1028117, "Foster City": 32411, "Fremont": 226442, "Haltom City": 45542, "Hayward": 157113, "Hialeah": 230968, "Houston": 2397315, "Irving": 257076, "Los Altos": 30965, "Los Gatos": 32576, "Manor": 23070, "Menlo Park": 32713, "Miami": 489812, "Millbrae": 22869, "Milpitas": 78596, "Mountain View": 85438, "Newark": 47895, "North Richland Hills": 70843, "Oakland": 440838, "Orlando": 333888, "Pacifica": 36890, "Palo Alto": 67609, "Pflugerville": 68316, "Redwood City": 82178, "Richardson": 118542, "Richmond": 114861, "Saginaw": 26706, "San Antonio": 1548422, "San Bruno": 42305, "San Carlos": 29261, "San Francisco": 826079, "San Jose": 989814, "San Leandro": 85353, "San Mateo": 103337, "Santa Clara": 133446, "Saratoga": 30418, "South San Francisco": 64941, "Sunnyvale": 156577, "Sweetwater": 20828, "Tampa": 413554, "Union City": 65282, "University Park": 25323, "Watauga": 22981};
 
 function stageColorAt(p) {
@@ -971,37 +972,78 @@ function setRankExplainerText(expEl, text) {
   if (lastEl) lastEl.textContent = last;
 }
 
-function renderRankLine(city) {
-  const line = document.getElementById("rank-line");
-  const ordEl = document.getElementById("stat-rank");
-  const expEl = document.getElementById("rank-explainer");
-  if (!line || !ordEl || !expEl) return;
+function metroFor(city) {
+  if (!city || city.metro_rank == null || Number.isNaN(Number(city.metro_rank))) return null;
+  const pop = city.metro_pop == null ? null : Number(city.metro_pop);
+  return {
+    rank: Number(city.metro_rank),
+    name: city.metro_name || "",
+    pop: (pop != null && !Number.isNaN(pop)) ? pop : null,
+    note: city.metro_note || "",
+  };
+}
+
+function cityMetroParts(city) {
   const parsed = parseRankLabel(city && city.rank_label);
-  if (!parsed.parts.length) {
+  const metro = metroFor(city);
+  const cityPart = parsed.parts.length ? `City #${parsed.parts[0].rank}` : "City n/a";
+  const metroPart = metro ? `Metro #${metro.rank}` : "Metro n/a";
+  return {
+    parsed,
+    metro,
+    cityPart,
+    metroPart,
+    visible: `${cityPart} · ${metroPart}`,
+  };
+}
+
+function rankTipText(city, parsed) {
+  const size = rankSizeLine(city, parsed);
+  const metro = metroFor(city);
+  let metroLine = "Metro rank n/a.";
+  if (metro) {
+    const popBit = metro.pop != null ? `, population ${metro.pop.toLocaleString("en-US")}` : "";
+    const nameBit = metro.name ? `${metro.name} ` : "";
+    metroLine = `Metro rank is the ${nameBit}metro (#${metro.rank}${popBit}).`;
+    if (metro.note) metroLine += ` ${metro.note}`;
+  }
+  return `${size} ${metroLine} ${RANK_SOURCE} ${RANK_SOURCE_URL}`.replace(/\s+/g, " ").trim();
+}
+
+function applyRankLine(city, ids) {
+  const line = document.getElementById(ids.lineId);
+  const ordEl = document.getElementById(ids.ordId);
+  const expEl = document.getElementById(ids.expId);
+  const info = document.getElementById(ids.infoId);
+  if (!ordEl || !expEl) return;
+  const parts = cityMetroParts(city);
+  const tip = rankTipText(city, parts.parsed);
+  if (!parts.parsed.parts.length && !parts.metro) {
     ordEl.textContent = "n/a";
     setRankExplainerText(expEl, "");
-    line.removeAttribute("title");
-    line.setAttribute("aria-label", "City rank n/a");
-    const empty = document.getElementById("rank-info-text");
-    if (empty) empty.textContent = RANK_SOURCE;
+    if (line) {
+      line.removeAttribute("title");
+      line.setAttribute("aria-label", "City rank n/a");
+    }
+    if (info) info.textContent = `${RANK_SOURCE} ${RANK_SOURCE_URL}`;
     return;
   }
-  const primary = parsed.parts[0];
-  ordEl.textContent = `#${primary.rank}`;
-  if (city.slug === "bay-area" && primary.name) {
-    setRankExplainerText(expEl, `largest US city (${primary.name})`);
-  } else {
-    setRankExplainerText(expEl, "largest US city");
+  ordEl.textContent = `${parts.cityPart} ·`;
+  setRankExplainerText(expEl, parts.metroPart);
+  if (line) {
+    line.setAttribute("title", tip);
+    line.setAttribute("aria-label", `${parts.visible}. ${tip}`);
   }
-  const info = document.getElementById("rank-info-text");
-  const size = rankSizeLine(city, parsed);
-  const tip = `${size} ${RANK_SOURCE}`.trim();
-  line.setAttribute("title", tip);
   if (info) info.textContent = tip;
-  const label = city.slug === "bay-area" && primary.name
-    ? `#${primary.rank} largest US city (${primary.name})`
-    : `#${primary.rank} largest US city`;
-  line.setAttribute("aria-label", `${label}. ${tip}`);
+}
+
+function renderRankLine(city) {
+  applyRankLine(city, {
+    lineId: "rank-line",
+    ordId: "stat-rank",
+    expId: "rank-explainer",
+    infoId: "rank-info-text",
+  });
 }
 
 function rankSizeLine(city, parsed) {
@@ -1538,15 +1580,17 @@ function observedWeeklyLabel(city) {
 }
 
 function rankLineText(city) {
-  const parsed = parseRankLabel(city && city.rank_label);
-  if (!parsed.parts.length) return { ordinal: "n/a", explainer: "", tip: "City rank n/a", line: "U.S. city rank n/a" };
-  const primary = parsed.parts[0];
-  const explainer = (city.slug === "bay-area" && primary.name)
-    ? `largest US city (${primary.name})`
-    : "largest US city";
-  const line = `#${primary.rank} ${explainer}`;
-  const tip = `${rankSizeLine(city, parsed)} ${RANK_SOURCE}`.trim();
-  return { ordinal: `#${primary.rank}`, explainer, tip, primary, line };
+  const parts = cityMetroParts(city);
+  if (!parts.parsed.parts.length && !parts.metro) {
+    return { ordinal: "n/a", explainer: "", tip: "City rank n/a", line: "City n/a · Metro n/a" };
+  }
+  return {
+    ordinal: parts.cityPart,
+    explainer: parts.metroPart,
+    tip: rankTipText(city, parts.parsed),
+    primary: parts.parsed.parts[0] || null,
+    line: parts.visible,
+  };
 }
 
 function tileGrowthLabel(city) {
@@ -2197,28 +2241,14 @@ function renderCityCard(city) {
   for (const id of ["stat-week", "full-stat-week"]) setTrioWeek(document.getElementById(id), wk);
 
   renderRankLine(city);
-  const parsed = parseRankLabel(city.rank_label);
-  const ordEl = document.getElementById("full-stat-rank");
-  const expEl = document.getElementById("full-rank-explainer");
-  const infoEl = document.getElementById("full-rank-info-text");
-  if (ordEl && expEl) {
-    if (!parsed.parts.length) {
-      ordEl.textContent = "n/a";
-      setRankExplainerText(expEl, "");
-      if (infoEl) infoEl.textContent = RANK_SOURCE;
-    } else {
-      const primary = parsed.parts[0];
-      ordEl.textContent = `#${primary.rank}`;
-      setRankExplainerText(
-        expEl,
-        (city.slug === "bay-area" && primary.name)
-          ? `largest US city (${primary.name})`
-          : "largest US city"
-      );
-      if (infoEl) infoEl.textContent = `${rankSizeLine(city, parsed)} ${RANK_SOURCE}`.trim();
-    }
-  }
+  applyRankLine(city, {
+    lineId: "full-rank-line",
+    ordId: "full-stat-rank",
+    expId: "full-rank-explainer",
+    infoId: "full-rank-info-text",
+  });
   const compactInfo = document.getElementById("rank-info-text");
+  const infoEl = document.getElementById("full-rank-info-text");
   if (compactInfo && infoEl) compactInfo.textContent = infoEl.textContent;
 
   const pctLabel = fmtPctWhole(city.pct_of_goal);
@@ -2701,12 +2731,16 @@ function rankTableRows() {
     const extra = extrasFor(city.slug);
     const parsed = parseRankLabel(city.rank_label);
     const popRank = parsed.parts.length ? parsed.parts[0].rank : null;
+    const metroRank = (city.metro_rank == null || Number.isNaN(Number(city.metro_rank))) ? null : Number(city.metro_rank);
+    const rankLine = cityMetroParts(city).visible;
     const density = extra.density_per_sq_mi;
     const cong = fmtCongestionCell(congestionFor(city.slug));
     return {
       slug: city.slug,
       name: city.short_name || city.name || city.title || city.slug,
       popRank,
+      metroRank,
+      rankLine,
       density: (density == null || Number.isNaN(Number(density))) ? null : Number(density),
       congestion: cong.sort,
       congestionText: cong.rankText,
@@ -2746,11 +2780,20 @@ function renderRankTable() {
     btn.addEventListener("click", () => selectCity(row.slug));
     nameTd.appendChild(btn);
     const popTd = document.createElement("td");
-    if (row.popRank == null) {
+    if (row.popRank == null && row.metroRank == null) {
       popTd.textContent = "n/a";
       popTd.className = "na";
     } else {
-      popTd.textContent = `#${row.popRank}`;
+      const citySpan = document.createElement("span");
+      citySpan.className = "rank-city-part";
+      citySpan.textContent = row.popRank == null ? "City n/a" : `City #${row.popRank}`;
+      const sep = document.createElement("span");
+      sep.className = "rank-sep";
+      sep.textContent = " · ";
+      const metroSpan = document.createElement("span");
+      metroSpan.className = "rank-metro-part";
+      metroSpan.textContent = row.metroRank == null ? "Metro n/a" : `Metro #${row.metroRank}`;
+      popTd.append(citySpan, sep, metroSpan);
     }
     const densTd = document.createElement("td");
     if (row.density == null) {
@@ -2779,7 +2822,7 @@ function renderRankTable() {
     const congNote = pack.source
       ? `Congestion: ${pack.source} (${pack.data_year} data) — ${pack.metric} (annual, not monthly), rank among ${pack.rank_universe}. Dallas and Fort Worth share the Dallas-Fort Worth-Arlington urban area. Bay Area uses San Francisco-Oakland; San Jose is #5/101 · 94 hrs/commuter/yr.`
       : "Congestion: n/a — no cited TTI or INRIX figure loaded.";
-    sources.textContent = `Density: people per square mile over the densest 90% of the geofence, 2020 Census block groups (1 April 2020). ${congNote}`;
+    sources.textContent = `City ranks are incorporated places; metro ranks are metropolitan area population (Census Vintage 2025, 1 July 2025). Dallas and Fort Worth share the Dallas-Fort Worth-Arlington metro. The Bay Area metro rank is San Francisco-Oakland-Fremont; San Jose is in a separate metro (#36). Density: people per square mile over the densest 90% of the geofence, 2020 Census block groups (1 April 2020). ${congNote}`;
   }
   document.querySelectorAll("#full-rank-table .rank-sort").forEach((btn) => {
     const key = btn.getAttribute("data-sort");
@@ -2836,14 +2879,14 @@ function fillFullCardDetails(city) {
   const parsed = parseRankLabel(city.rank_label);
   const lead = document.getElementById("full-rank-lead");
   if (lead) {
-    if (!parsed.parts.length) {
+    const parts = cityMetroParts(city);
+    if (!parts.parsed.parts.length && !parts.metro) {
       lead.textContent = "n/a";
       lead.className = "na";
     } else {
-      const primary = parsed.parts[0];
-      const name = primary.name || city.short_name || city.name;
-      lead.textContent = `#${primary.rank} largest US city${name ? ` (${name})` : ""}`;
+      lead.textContent = parts.visible;
       lead.className = "";
+      lead.title = rankTipText(city, parts.parsed);
     }
   }
   const rankHost = document.getElementById("full-city-ranks");
@@ -2964,7 +3007,7 @@ function fillFullCardDetails(city) {
     const lines = [
       "Robotaxi Tracker, retrieved 29 Nov 2026 — in-service counts.",
       "James Douma, Chicago ride-share model — saturation goal (1 per 250 people).",
-      "Census 2020 blocks clipped to the current fence — residents. Census Vintage 2025 — city ranks.",
+      "Census 2020 blocks clipped to the current fence — residents. Census Vintage 2025 — city ranks and metro ranks.",
     ];
     if (USE_ADJUSTED_GOAL) {
       lines.push("Census 2020 block groups and PL 94-171, densest 90% of area vs City of Chicago — density-adjusted goal (est.).");

@@ -678,14 +678,14 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 .rank-ordinal {
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: -0.03em;
   color: var(--ink);
   white-space: nowrap;
 }
 .rank-explainer {
   font-size: 1.15rem;
-  font-weight: 400;
+  font-weight: 650;
   color: var(--ink);
   letter-spacing: 0;
 }
@@ -1158,6 +1158,9 @@ footer.fine {
   color: var(--muted);
   font-size: 0.78rem;
   margin: 2px 0 0;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
 }
 .city-tile .t-sat {
   font-size: 1.2rem;
@@ -1928,15 +1931,29 @@ svg { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   cursor: pointer; text-align: left;
   white-space: normal; line-height: 1.25;
 }
+.rank-table td.num {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+}
+@media (max-width: 800px) {
+  .rank-table td.num .rank-sep { display: none; }
+  .rank-table td.num .rank-city-part,
+  .rank-table td.num .rank-metro-part {
+    display: block;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+}
 @media (max-width: 800px) {
   .rank-table { font-size: 0.72rem; }
   .rank-table th, .rank-table td { padding: 5px 3px; }
   .rank-table th { vertical-align: bottom; }
-  .rank-table th.rank-name, .rank-table td.rank-name { width: 18%; padding-left: 0; }
-  .rank-table th:nth-child(2), .rank-table td:nth-child(2) { width: 14%; }
-  .rank-table th:nth-child(3), .rank-table td:nth-child(3) { width: 18%; }
-  .rank-table th:nth-child(4), .rank-table td:nth-child(4) { width: 22%; }
-  .rank-table th:nth-child(5), .rank-table td:nth-child(5) { width: 28%; }
+  .rank-table th.rank-name, .rank-table td.rank-name { width: 16%; padding-left: 0; }
+  .rank-table th:nth-child(2), .rank-table td:nth-child(2) { width: 22%; }
+  .rank-table th:nth-child(3), .rank-table td:nth-child(3) { width: 16%; }
+  .rank-table th:nth-child(4), .rank-table td:nth-child(4) { width: 20%; }
+  .rank-table th:nth-child(5), .rank-table td:nth-child(5) { width: 26%; }
   .rank-table th.num .rank-sort {
     font-size: 0.62rem;
     line-height: 1.25;
