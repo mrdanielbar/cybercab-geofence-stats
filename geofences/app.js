@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.4a.1";
+const APP_VERSION = "v1.023.4c";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
 const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
@@ -2180,6 +2180,9 @@ function buildMiniMap(host, opts) {
     return false;
   }
   function drawDriveLayer() {
+    state.driveHiddenPills = [];
+    state.drivePlacedPills = [];
+    state.drivePillApi = null;
     const old = svg.querySelector(".us-drive-layer");
     if (old) old.remove();
     const oldH = svg.querySelector(".us-drive-hours-layer");
@@ -2451,23 +2454,32 @@ function buildMiniMap(host, opts) {
         hoursG.appendChild(tName);
         hoursG.appendChild(tStat);
       };
+      const hardOverlap = (box) => {
+        if (!inFrame(box)) return true;
+        for (const other of placedHours) {
+          if (overlapArea(box, other, 1) > 0) return true;
+        }
+        for (const ch of chromeBoxes()) {
+          if (overlapArea(box, ch, 1) > 0) return true;
+        }
+        return false;
+      };
       const placeSingle = (item) => {
         const { dest, name, stat, rt } = item;
         const m = pillMetrics(name, stat);
         if (!dest) return false;
         const obstacles = labelObstacles(null, placedHours.concat(routeBoxes));
         for (const ch of chromeBoxes()) obstacles.push(ch);
-        const box = pickAvoidingBox(dest.x, dest.y, dest.r, m.w, m.h, obstacles, { inFrame })
-          || pillBox(dest.x + dest.r + 3 + m.w / 2, dest.y, name, stat);
+        const box = pickAvoidingBox(dest.x, dest.y, dest.r, m.w, m.h, obstacles, { inFrame });
+        if (!box || hardOverlap(box)) return false;
         box.name = m.name; box.stat = m.stat; box.w = m.w; box.h = m.h; box.fs = m.fs; box.padY = m.padY; box.gap = m.gap;
-        const pick = box;
-        if (!pick) return false;
-        placedHours.push(pick);
-        bumpV(pick.x0, pick.y0);
-        bumpV(pick.x1, pick.y1);
-        drawLeader(dest, pick);
+        placedHours.push(box);
+        bumpV(box.x0, box.y0);
+        bumpV(box.x1, box.y1);
+        drawLeader(dest, box);
         item.placed = true;
-        drawPill(pick, item, (rt && (rt.slug || rt.id || rt.name)) || "", dest);
+        item.box = box;
+        drawPill(box, item, (rt && (rt.slug || rt.id || rt.name)) || "", dest);
         return true;
       };
       const placeColumn = (group, opts) => {
@@ -2568,8 +2580,20 @@ function buildMiniMap(host, opts) {
         it.placed = false;
         items.push(it);
       });
-      /* Keep every pill next to its own city. No far-away overflow columns. */
-      for (const it of items) placeSingle(it);
+      /* Closer dests first. If a pill cannot sit with zero pill/chrome overlap, hide it
+         (route and marker stay). Hovering that dest reveals its pill. */
+      items.sort((a, b) => (a.hr - b.hr) || ((a.name || "").localeCompare(b.name || "")));
+      const hiddenPills = [];
+      for (const it of items) {
+        if (!placeSingle(it)) hiddenPills.push(it);
+      }
+      state.driveHiddenPills = hiddenPills;
+      state.drivePlacedPills = items.filter((it) => it.placed);
+      state.drivePillApi = {
+        pillMetrics, pickAvoidingBox, drawLeader, drawPill,
+        routeHitsPin, chromeBoxes, labelObstacles, inFrame, hardOverlap,
+        placedHours, hiddenPills,
+      };
 
     }
     if (layer.parentNode !== geoG) geoG.appendChild(layer);
@@ -2610,8 +2634,54 @@ function buildMiniMap(host, opts) {
   }
   drawDriveLayer();
 
+  const clearRevealedPill = () => {
+    svg.querySelectorAll(".us-drive-hours-reveal").forEach((el) => el.remove());
+  };
+  const destItemForPin = (pin) => {
+    const api = state.drivePillApi;
+    const hit = (it) => {
+      if (!it || !it.dest || !pin) return false;
+      if (it.dest === pin) return true;
+      return !!(api && api.routeHitsPin && api.routeHitsPin(it.rt, pin));
+    };
+    return (state.driveHiddenPills || []).find(hit) || (state.drivePlacedPills || []).find(hit) || null;
+  };
+  const isCurrentDriveDest = (pin) => {
+    if (!state.usMapHoverSlug || !pin) return false;
+    if (driveOriginSlugsForPin(pin).some((s) => (state.usMapHoverSlugs || []).indexOf(s) >= 0)) return false;
+    return !!destItemForPin(pin);
+  };
+  const revealHiddenPill = (pin) => {
+    clearRevealedPill();
+    const api = state.drivePillApi;
+    if (!api) return;
+    const item = (state.driveHiddenPills || []).find((it) => destItemForPin(pin) === it) || destItemForPin(pin);
+    if (!item || !item.dest || item.placed) return;
+    const m = api.pillMetrics(item.name, item.stat);
+    const obstacles = api.labelObstacles(null, (state.drivePlacedPills || []).map((it) => it.box).filter(Boolean));
+    let box = api.pickAvoidingBox(item.dest.x, item.dest.y, item.dest.r, m.w, m.h, obstacles, { inFrame: api.inFrame });
+    if (!box) box = {
+      x0: item.dest.x + item.dest.r + 4, y0: item.dest.y - m.h / 2,
+      x1: item.dest.x + item.dest.r + 4 + m.w, y1: item.dest.y + m.h / 2,
+      w: m.w, h: m.h, cx: item.dest.x + item.dest.r + 4 + m.w / 2, cy: item.dest.y,
+    };
+    box.name = m.name; box.stat = m.stat; box.w = m.w; box.h = m.h; box.fs = m.fs; box.padY = m.padY; box.gap = m.gap;
+    const hoursG = svg.querySelector(".us-drive-hours-layer");
+    const before = hoursG ? hoursG.childElementCount : 0;
+    api.drawLeader(item.dest, box);
+    api.drawPill(box, item, (item.rt && (item.rt.slug || item.rt.id || item.rt.name)) || "", item.dest);
+    if (hoursG) {
+      [...hoursG.children].slice(before).forEach((el) => el.classList.add("us-drive-hours-reveal"));
+    }
+  };
   const _showHoverDrive = showHover;
   showHover = (pin) => {
+    if (state._driveHideTimer) { clearTimeout(state._driveHideTimer); state._driveHideTimer = null; }
+    if (isCurrentDriveDest(pin)) {
+      revealHiddenPill(pin);
+      return;
+    }
+    clearRevealedPill();
     _showHoverDrive(pin);
     const slugs = driveOriginSlugsForPin(pin);
     const key = slugs.join(",");
@@ -2637,14 +2707,28 @@ function buildMiniMap(host, opts) {
   const _hideHoverDrive = hideHover;
   hideHover = (pin, force) => {
     _hideHoverDrive(pin, force);
-    if (force || !pinnedHover) {
+    clearRevealedPill();
+    if (force) {
+      if (state._driveHideTimer) { clearTimeout(state._driveHideTimer); state._driveHideTimer = null; }
       clearHoverName();
       if (state.usMapHoverSlug) {
         state.usMapHoverSlug = null;
         state.usMapHoverSlugs = null;
         drawDriveLayer();
       }
+      return;
     }
+    if (pinnedHover) return;
+    if (state._driveHideTimer) clearTimeout(state._driveHideTimer);
+    state._driveHideTimer = setTimeout(() => {
+      state._driveHideTimer = null;
+      clearHoverName();
+      if (state.usMapHoverSlug) {
+        state.usMapHoverSlug = null;
+        state.usMapHoverSlugs = null;
+        drawDriveLayer();
+      }
+    }, 180);
   };
 
   /* Color meaning lives in the hover card and the (i) note, not a map legend. */
@@ -3804,7 +3888,7 @@ function sizeCompactMapInner() {
     fitProdWeeksLine();
     relayoutAllPlaceLabels();
     const navHost = stage.querySelector(".card-map");
-    if (navHost && navHost._cardNav) navHost._cardNav.reset();
+    if (navHost && navHost._cardNav && !navHost._cardNav.st.userMoved) navHost._cardNav.reset();
   });
     return;
   }
@@ -3855,7 +3939,7 @@ function sizeCompactMapInner() {
     fitProdWeeksLine();
     relayoutAllPlaceLabels();
     const navHost = stage.querySelector(".card-map");
-    if (navHost && navHost._cardNav) navHost._cardNav.reset();
+    if (navHost && navHost._cardNav && !navHost._cardNav.st.userMoved) navHost._cardNav.reset();
   });
 }
 
@@ -3931,8 +4015,8 @@ function renderMetroCardMaps(city) {
     pat.appendChild(svgEl("path", {
       d: "M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6",
       stroke: "var(--fleet-stroke)",
-      "stroke-width": "1.6",
-      "stroke-opacity": "0.85",
+      "stroke-width": "2.4",
+      "stroke-opacity": "1",
     }));
     defs.appendChild(pat);
     svg.appendChild(defs);
@@ -4009,6 +4093,82 @@ function renderMetroCardMaps(city) {
   });
 }
 
+function cardMapContentBox(svg) {
+  if (!svg) return null;
+  const unionOf = (sels) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    svg.querySelectorAll(sels.join(", ")).forEach((el) => {
+      try {
+        const b = el.getBBox();
+        if (!b || (!b.width && !b.height)) return;
+        x0 = Math.min(x0, b.x);
+        y0 = Math.min(y0, b.y);
+        x1 = Math.max(x1, b.x + b.width);
+        y1 = Math.max(y1, b.y + b.height);
+      } catch (err) { /* path not ready */ }
+    });
+    if (!Number.isFinite(x0) || x1 <= x0 || y1 <= y0) return null;
+    return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+  };
+  const operating = unionOf([".range-line", ".fleet-area", ".city-area", ".geofence-area"]);
+  const metro = unionOf([".metro-area"]);
+  const raw = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+  const vw = (raw.length === 4 && raw.every(Number.isFinite)) ? raw[2] : 0;
+  const vh = (raw.length === 4 && raw.every(Number.isFinite)) ? raw[3] : 0;
+  /* Miami's CBSA runs most of the baked peninsula; fitting that path barely zooms.
+     When the viewBox is much taller/wider than the range+fleets cluster, frame that
+     cluster. Other cities keep metro + range + fleets. Zoom out still shows the rest. */
+  if (operating && vw && vh) {
+    const longVb = Math.max(vw, vh);
+    const longOp = Math.max(operating.w, operating.h);
+    if (longOp > 0 && longVb / longOp > 2.4) return operating;
+  }
+  if (operating && metro) {
+    const x0 = Math.min(operating.x0, metro.x0), y0 = Math.min(operating.y0, metro.y0);
+    const x1 = Math.max(operating.x1, metro.x1), y1 = Math.max(operating.y1, metro.y1);
+    return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+  }
+  return operating || metro;
+}
+
+function fitCardMapToContent(host, st, apply) {
+  const inner = host && host.querySelector(".card-map-inner");
+  const svg = inner && inner.querySelector(".card-metro-svg");
+  if (!inner || !st || !apply) return;
+  const box = cardMapContentBox(svg);
+  if (!box) { st.z = 1; st.tx = 0; st.ty = 0; apply(); return; }
+  const raw = (svg.getAttribute("viewBox") || "0 0 1000 1000").trim().split(/[\s,]+/).map(Number);
+  const [vx, vy, vw, vh] = (raw.length === 4 && raw.every(Number.isFinite)) ? raw : [0, 0, 1000, 1000];
+  const iw = inner.clientWidth || inner.getBoundingClientRect().width;
+  const ih = inner.clientHeight || inner.getBoundingClientRect().height;
+  if (iw < 8 || ih < 8 || vw <= 0 || vh <= 0) { st.z = 1; st.tx = 0; st.ty = 0; apply(); return; }
+  const sx = iw / vw, sy = ih / vh;
+  const padU = Math.max(box.w, box.h) * 0.10;
+  const cx0 = (box.x0 - padU - vx) * sx;
+  const cy0 = (box.y0 - padU - vy) * sy;
+  const cw = (box.w + 2 * padU) * sx;
+  const ch = (box.h + 2 * padU) * sy;
+  const hr = host.getBoundingClientRect();
+  const padPx = 18;
+  let padL = padPx, padR = padPx, padT = padPx, padB = padPx;
+  const legend = host.querySelector(".metro-map-legend");
+  if (legend && legend.offsetParent !== null) {
+    const lr = legend.getBoundingClientRect();
+    /* Reserve the legend's height at the bottom so the range ring isn't
+       covered; don't steal a full left column, which left a huge gap. */
+    padB = Math.max(padB, (hr.bottom - lr.top) + 8);
+  }
+  const availW = Math.max(40, hr.width - padL - padR);
+  const availH = Math.max(40, hr.height - padT - padB);
+  const z = Math.min(8, Math.max(1, Math.min(availW / Math.max(cw, 1), availH / Math.max(ch, 1))));
+  st.z = z;
+  const midX = padL + availW / 2;
+  const midY = padT + availH / 2;
+  st.tx = midX - inner.offsetLeft - (cx0 + cw / 2) * z;
+  st.ty = midY - inner.offsetTop - (cy0 + ch / 2) * z;
+  apply();
+}
+
 function setupCardMapNav(host) {
   if (!host) return null;
   if (host._cardNav) return host._cardNav;
@@ -4019,10 +4179,11 @@ function setupCardMapNav(host) {
     inner.style.transformOrigin = "0 0";
     inner.style.transform = "translate(" + st.tx + "px, " + st.ty + "px) scale(" + st.z + ")";
   };
-  const reset = () => { st.z = 1; st.tx = 0; st.ty = 0; apply(); };
+  const reset = () => { st.userMoved = false; fitCardMapToContent(host, st, apply); };
   const zoomAt = (factor, cx, cy) => {
     const z1 = Math.min(8, Math.max(1, st.z * factor));
     if (z1 === st.z) return;
+    st.userMoved = true;
     const lx = (cx - inner.offsetLeft - st.tx) / st.z;
     const ly = (cy - inner.offsetTop - st.ty) / st.z;
     st.z = z1;
@@ -4052,6 +4213,7 @@ function setupCardMapNav(host) {
     if (!drag || ev.pointerId !== drag.id) return;
     st.tx = drag.tx + (ev.clientX - drag.x);
     st.ty = drag.ty + (ev.clientY - drag.y);
+    st.userMoved = true;
     apply();
   });
   const endDrag = (ev) => {
@@ -4772,7 +4934,7 @@ function setOtherFleets(id, infoId, slug) {
   const row = lookupStage({ slug, city });
   const names = operatorNamesFromRow(row);
   const head = el.closest(".other-fleets") && el.closest(".other-fleets").querySelector("dt");
-  if (head) head.textContent = "Robotaxi fleets";
+  if (head) head.textContent = "Vehicle count";
   if (!names.length) {
     el.textContent = "n/a";
     el.className = "other-fleets-value na";
@@ -4789,16 +4951,17 @@ function setOtherFleets(id, infoId, slug) {
       el.appendChild(sep);
     }
     const tesla = /^tesla(\b|\s|$)/i.test(name);
+    const label = String(name || "").replace(/\s*Robotaxi\s*/gi, " ").replace(/\s+/g, " ").trim() || name;
     let count = "n/a";
     if (tesla && city && city.robotaxis != null && !Number.isNaN(Number(city.robotaxis))) {
-      count = `${Number(city.robotaxis).toLocaleString("en-US")} robotaxis`;
+      count = Number(city.robotaxis).toLocaleString("en-US");
     } else if (!tesla) {
       const also = ((row && row.also) || []).find((a) => a && String(a.operator || "").toLowerCase() === name.toLowerCase());
       if (also && also.count != null && !Number.isNaN(Number(also.count))) {
-        count = `${Number(also.count).toLocaleString("en-US")} robotaxis`;
+        count = Number(also.count).toLocaleString("en-US");
       }
     }
-    let text = `${name} ${count}`;
+    let text = `${label} ${count}`;
     if (tesla) {
       const wk = weekSinceSpotted(city);
       if (wk != null && wk !== 0) text += ` · Week ${wk}`;

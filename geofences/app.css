@@ -3461,8 +3461,8 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
 :root, html[data-theme="dark"] {
   --metro-fill: #3a3d44;
   --metro-stroke: #8a8e96;
-  --fleet-fill: color-mix(in srgb, var(--stage-other) 18%, transparent);
-  --fleet-stroke: color-mix(in srgb, var(--stage-other) 55%, white);
+  --fleet-fill: color-mix(in srgb, #7ec8ff 32%, transparent);
+  --fleet-stroke: #7ec8ff;
   --city-fill: #3d4a32;
   --city-stroke: #c5d4a8;
   --fence-fill: rgba(255, 45, 45, 0.42);
@@ -3471,8 +3471,8 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
 html[data-theme="light"] {
   --metro-fill: #d5d7dc;
   --metro-stroke: #6a6e76;
-  --fleet-fill: color-mix(in srgb, var(--stage-other) 16%, transparent);
-  --fleet-stroke: color-mix(in srgb, var(--stage-other) 70%, #0b4a78);
+  --fleet-fill: color-mix(in srgb, #0a6fb8 28%, transparent);
+  --fleet-stroke: #0a6fb8;
   --city-fill: #cfe0c4;
   --city-stroke: #3d5a30;
   --fence-fill: rgba(225, 29, 29, 0.32);
@@ -3573,10 +3573,10 @@ html[data-theme="light"] .metro-map-legend {
 .metro-map-legend .sw-other {
   background: repeating-linear-gradient(
     -45deg,
-    color-mix(in srgb, var(--fleet-stroke) 42%, transparent) 0 3px,
-    color-mix(in srgb, var(--fleet-stroke) 12%, transparent) 3px 6px
+    color-mix(in srgb, var(--fleet-stroke) 70%, transparent) 0 3px,
+    color-mix(in srgb, var(--fleet-stroke) 18%, transparent) 3px 6px
   );
-  border: 1.8px solid var(--fleet-stroke);
+  border: 1.5px solid var(--fleet-stroke);
 }
 .metro-map-legend .sw-range {
   background: transparent;
@@ -3621,7 +3621,7 @@ html[data-theme="light"] .card-metro-svg .ctx-cbsa { stroke: #1c1f24; }
 .card-metro-svg .fleet-area {
   fill: url(#fleet-hatch);
   stroke: var(--fleet-stroke);
-  stroke-width: 2.2px;
+  stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
 .card-metro-svg .range-line {
@@ -3887,11 +3887,10 @@ html[data-theme="light"] .card-metro-svg .ctx-cbsa { stroke: #1c1f24; }
 .coverage-metro {
   white-space: nowrap;
 }
-.fleet-name.tesla {
-  /* Never truncate; wrap only when the 66vw panel is too narrow for one line. */
-  white-space: normal;
+.fleet-name.tesla,
+.fleet-name.other {
+  white-space: nowrap;
   overflow: visible;
-  overflow-wrap: anywhere;
 }
 .stage:not(.full-stage) > .panel,
 .panel {
