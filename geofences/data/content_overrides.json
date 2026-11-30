@@ -1,6 +1,8 @@
 {
   "version": 1,
-  "text": {},
+  "text": {
+    "page-title-line": "Crossing the Chasm (diff test)"
+  },
   "order": {},
   "hidden": {}
 }
