@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-30",
+  "as_of": "2026-12-01",
   "k_ratio": 250,
   "notes": [
     "In-service figures are Robotaxi Tracker counts (est.), not a Tesla forecast.",
@@ -8,14 +8,14 @@
     "Austin's October 2026 jump (265 to 675) coincided with the Cybercab rollout and is not used as the current rate."
   ],
   "austin_reference": {
-    "weekly": 0.034552271700593495,
-    "r_per_year": 2.2058571780157714,
+    "weekly": 0.03302236010266024,
+    "r_per_year": 2.1190916681625143,
     "window_start": "2026-10-31",
-    "window_end": "2026-11-29",
-    "n0": 675,
-    "n1": 777,
-    "label": "3.5%/wk (est., 31 Oct–29 Nov 2026, 675→777)",
-    "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 30 Nov 2026. https://robotaxitracker.com/"
+    "window_end": "2026-12-01",
+    "n0": 685,
+    "n1": 791,
+    "label": "3.3%/wk (est., 31 Oct–1 Dec 2026, 685→791)",
+    "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 1 Dec 2026. https://robotaxitracker.com/"
   },
   "cities": {
     "austin": {
@@ -27,53 +27,53 @@
       "fit": {
         "kind": "fitted",
         "window_start": "2026-10-31",
-        "window_end": "2026-11-29",
-        "n0": 675,
-        "n1": 777,
-        "weekly": 0.034552271700593495,
-        "r_per_year": 2.2058571780157714,
-        "note": "Post-Cybercab window on the current fence. The Sep–Oct Cybercab injection (265→675, 23.5%/wk) is excluded so that one-month jump is not over-fit."
+        "window_end": "2026-12-01",
+        "n0": 685,
+        "n1": 791,
+        "weekly": 0.03302236010266024,
+        "r_per_year": 2.1190916681625143,
+        "note": "Post-Cybercab window on the current fence. The Sep–Oct Cybercab injection is excluded so that one-month jump is not over-fit."
       },
       "points": [
         {
           "date": "2026-06-30",
-          "in_service": 57,
-          "model_y": 57,
+          "in_service": 58,
+          "model_y": 58,
           "cybercab": 0,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 1 Dec 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-07-31",
-          "in_service": 83,
-          "model_y": 83,
+          "in_service": 85,
+          "model_y": 85,
           "cybercab": 0,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 1 Dec 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-08-31",
-          "in_service": 129,
-          "model_y": 128,
+          "in_service": 132,
+          "model_y": 131,
           "cybercab": 1,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 1 Dec 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-09-30",
-          "in_service": 265,
-          "model_y": 199,
-          "cybercab": 66,
+          "in_service": 271,
+          "model_y": 202,
+          "cybercab": 69,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 1 Dec 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-10-31",
-          "in_service": 675,
-          "model_y": 238,
-          "cybercab": 437,
+          "in_service": 685,
+          "model_y": 242,
+          "cybercab": 443,
           "metric": "in_service_unsupervised",
-          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 29 Nov 2026. https://robotaxitracker.com/"
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 1 Dec 2026. https://robotaxitracker.com/"
         },
         {
           "date": "2026-11-28",
@@ -99,7 +99,15 @@
           "cybercab": 530,
           "metric": "in_service_unsupervised",
           "source": "Robotaxi Tracker city chips, 30 Nov 2026. https://robotaxitracker.com/",
-          "note": "Chip count as published on 30 Nov 2026. Same in-service total as the official monthly table on 29 Nov."
+          "note": "Chip count as published on 30 Nov 2026 was 777. The official monthly table, retrieved 1 Dec 2026, later lists 790 on 30 Nov."
+        },
+        {
+          "date": "2026-12-01",
+          "in_service": 791,
+          "model_y": 250,
+          "cybercab": 541,
+          "metric": "in_service_unsupervised",
+          "source": "Robotaxi Tracker, Fleet growth · Tesla · Austin monthly table, retrieved 1 Dec 2026. https://robotaxitracker.com/"
         }
       ]
     },
@@ -111,12 +119,12 @@
       "fit": {
         "kind": "fitted",
         "window_start": "2026-10-30",
-        "window_end": "2026-11-30",
+        "window_end": "2026-12-01",
         "n0": 47,
-        "n1": 162,
-        "weekly": 0.32236778678770706,
-        "r_per_year": 15.067336990325957,
-        "note": "32.2%/wk (est., 30 Oct–30 Nov 2026, 47→162). This window includes Tesla's roughly 10× Houston geofence expansion around 26 Oct 2026, so the rate is not a steady-state pace."
+        "n1": 159,
+        "weekly": 0.30552205948691635,
+        "r_per_year": 14.367103329633476,
+        "note": "30.6%/wk (est., 30 Oct–1 Dec 2026, 47→159). This window includes Tesla's roughly 10× Houston geofence expansion around 26 Oct 2026, so the rate is not a steady-state pace."
       },
       "points": [
         {
@@ -143,6 +151,14 @@
           "cybercab": null,
           "metric": "spotted_by_riders",
           "source": "Robotaxi Tracker city chips, 30 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-12-01",
+          "in_service": 159,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 1 Dec 2026. https://robotaxitracker.com/"
         }
       ],
       "other_figures": [
@@ -164,7 +180,7 @@
         "kind": "assumed",
         "assumed_from": "austin",
         "label": "assumed (Austin rate)",
-        "note": "Not enough comparable in-service history (28–30 Nov chip counts span only two days). The 19 Nov figure of 192 is Cybercabs on Tesla's lookup, a different metric."
+        "note": "Not enough comparable in-service history (28 Nov–1 Dec chip counts span only three days). The 19 Nov figure of 192 is Cybercabs on Tesla's lookup, a different metric."
       },
       "points": [
         {
@@ -190,6 +206,14 @@
           "cybercab": null,
           "metric": "spotted_by_riders",
           "source": "Robotaxi Tracker city chips, 30 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-12-01",
+          "in_service": 256,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 1 Dec 2026. https://robotaxitracker.com/"
         }
       ],
       "other_figures": [
@@ -211,7 +235,7 @@
         "kind": "assumed",
         "assumed_from": "austin",
         "label": "assumed (Austin rate)",
-        "note": "Not enough in-service history (28–30 Nov chip counts span only two days)."
+        "note": "Not enough in-service history (28 Nov–1 Dec chip counts span only three days)."
       },
       "points": [
         {
@@ -237,6 +261,14 @@
           "cybercab": null,
           "metric": "spotted_by_riders",
           "source": "Robotaxi Tracker city chips, 30 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-12-01",
+          "in_service": 54,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 1 Dec 2026. https://robotaxitracker.com/"
         }
       ]
     },
@@ -249,7 +281,7 @@
         "kind": "assumed",
         "assumed_from": "austin",
         "label": "assumed (Austin rate)",
-        "note": "Not enough in-service history (28–30 Nov chip counts span only two days)."
+        "note": "Not enough in-service history (28 Nov–1 Dec chip counts span only three days)."
       },
       "points": [
         {
@@ -275,6 +307,14 @@
           "cybercab": null,
           "metric": "spotted_by_riders",
           "source": "Robotaxi Tracker city chips, 30 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-12-01",
+          "in_service": 66,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 1 Dec 2026. https://robotaxitracker.com/"
         }
       ]
     },
@@ -287,7 +327,7 @@
         "kind": "assumed",
         "assumed_from": "austin",
         "label": "assumed (Austin rate)",
-        "note": "Not enough in-service history (28–30 Nov chip counts span only two days)."
+        "note": "Not enough in-service history (28 Nov–1 Dec chip counts span only three days)."
       },
       "points": [
         {
@@ -313,6 +353,14 @@
           "cybercab": null,
           "metric": "spotted_by_riders",
           "source": "Robotaxi Tracker city chips, 30 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-12-01",
+          "in_service": 28,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 1 Dec 2026. https://robotaxitracker.com/"
         }
       ]
     },
@@ -325,7 +373,7 @@
         "kind": "assumed",
         "assumed_from": "austin",
         "label": "assumed (Austin rate)",
-        "note": "Not enough in-service history (28–30 Nov chip counts span only two days)."
+        "note": "Not enough in-service history (28 Nov–1 Dec chip counts span only three days)."
       },
       "points": [
         {
@@ -351,6 +399,14 @@
           "cybercab": null,
           "metric": "spotted_by_riders",
           "source": "Robotaxi Tracker city chips, 30 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-12-01",
+          "in_service": 19,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 1 Dec 2026. https://robotaxitracker.com/"
         }
       ]
     },
@@ -363,7 +419,7 @@
         "kind": "assumed",
         "assumed_from": "austin",
         "label": "assumed (Austin rate)",
-        "note": "Not enough in-service history (28–30 Nov chip counts span only two days)."
+        "note": "Not enough in-service history (28 Nov–1 Dec chip counts span only three days)."
       },
       "points": [
         {
@@ -389,6 +445,14 @@
           "cybercab": null,
           "metric": "spotted_by_riders",
           "source": "Robotaxi Tracker city chips, 30 Nov 2026. https://robotaxitracker.com/"
+        },
+        {
+          "date": "2026-12-01",
+          "in_service": 13,
+          "model_y": null,
+          "cybercab": null,
+          "metric": "spotted_by_riders",
+          "source": "Robotaxi Tracker city chips, 1 Dec 2026. https://robotaxitracker.com/"
         }
       ]
     },
