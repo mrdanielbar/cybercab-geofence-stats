@@ -13,8 +13,8 @@
   <meta property="og:description" content="Compare robotaxi geofences and how each fleet is growing toward a rough saturation goal (est.).">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Tesla Robotaxi: Crossing the Chasm">
-  <link rel="stylesheet" href="app.css?v=1.023.4d.1">
-  <link rel="stylesheet" href="growth.css?v=1.023.4d.1">
+  <link rel="stylesheet" href="app.css?v=1.023.5">
+  <link rel="stylesheet" href="growth.css?v=1.023.5">
   <link rel="stylesheet" href="edit-mode.css?v=2">
   <script>
     (function () {
@@ -148,22 +148,11 @@
                 <div class="lg-row lg-city"><span class="sw sw-city"></span>City boundary</div>
                 <div class="lg-row"><span class="sw sw-fence"></span>Tesla geofence</div>
               </div>
-            <div class="card-map-zoom-btns" role="group" aria-label="Map zoom">
-              <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-              <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-              <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
-            </div>
-
-            <div class="cong-toggle" role="radiogroup" aria-label="Route display">
-              <button type="button" data-cong="congested" aria-pressed="true">Congested routes</button>
-              <button type="button" data-cong="routes" aria-pressed="false">Routes only</button>
-            </div>
-              <button type="button" class="map-expand-btn" id="btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
+<button type="button" class="map-expand-btn" id="btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
               <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="btn-map-info" aria-expanded="false" aria-controls="map-info-pop" aria-label="About the map">i</button>
               <div class="sat-info-pop" id="map-info-pop" hidden>
-                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. Other operators’ published service areas are in blue (same color as other companies on the US map). A dashed contour is 10 miles from the city edge (metro edge if there is no single city) — a distance buffer (est.), not a drive-time isochrone. Surroundings (counties, nearby metros, state lines, coast) are heavily ghosted. Scroll or pinch to zoom, drag to pan; reset shows the whole metro and does not crop the geofence.</p>
-                <p data-edit-id="map-congestion-source">Routes: Census TIGER/Line 2024 primary and secondary roads. "Congested routes" shades them grey to white, and thicker = more congested (est.): road class (interstate/primary vs secondary) × the metro's annual hours of delay per auto commuter from the Texas A&amp;M Transportation Institute 2025 Urban Mobility Report. Not per-road traffic counts. Outlined, labeled shapes are other municipalities the geofence spills into (Census 2020 places; labels hide when they would overlap, zoom in to see more). "Routes only" shows the roads without the congestion shading.</p>
-                <p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
+                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. The metro outline is not cropped.</p>
+<p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
               </div>
 
           </div>
@@ -341,22 +330,11 @@
                 <div class="lg-row lg-city"><span class="sw sw-city"></span>City boundary</div>
                 <div class="lg-row"><span class="sw sw-fence"></span>Tesla geofence</div>
               </div>
-            <div class="card-map-zoom-btns" role="group" aria-label="Map zoom">
-              <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-              <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-              <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
-            </div>
-
-            <div class="cong-toggle" role="radiogroup" aria-label="Route display">
-              <button type="button" data-cong="congested" aria-pressed="true">Congested routes</button>
-              <button type="button" data-cong="routes" aria-pressed="false">Routes only</button>
-            </div>
-                <button type="button" class="map-expand-btn" id="full-btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
+<button type="button" class="map-expand-btn" id="full-btn-map-expand" aria-label="Expand map"><span aria-hidden="true">⤢</span></button>
                 <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="full-btn-map-info" aria-expanded="false" aria-controls="full-map-info-pop" aria-label="About the map">i</button>
                 <div class="sat-info-pop" id="full-map-info-pop" hidden>
-                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. Other operators’ published service areas are in blue (same color as other companies on the US map). A dashed contour is 10 miles from the city edge (metro edge if there is no single city) — a distance buffer (est.), not a drive-time isochrone. Surroundings (counties, nearby metros, state lines, coast) are heavily ghosted. Scroll or pinch to zoom, drag to pan; reset shows the whole metro and does not crop the geofence.</p>
-                <p data-edit-id="map-congestion-source">Routes: Census TIGER/Line 2024 primary and secondary roads. "Congested routes" shades them grey to white, and thicker = more congested (est.): road class (interstate/primary vs secondary) × the metro's annual hours of delay per auto commuter from the Texas A&amp;M Transportation Institute 2025 Urban Mobility Report. Not per-road traffic counts. Outlined, labeled shapes are other municipalities the geofence spills into (Census 2020 places; labels hide when they would overlap, zoom in to see more). "Routes only" shows the roads without the congestion shading.</p>
-                <p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
+                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. The metro outline is not cropped.</p>
+<p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
                 </div>
 
             </div>
@@ -656,21 +634,10 @@
                 <div class="lg-row lg-city"><span class="sw sw-city"></span>City boundary</div>
                 <div class="lg-row"><span class="sw sw-fence"></span>Tesla geofence</div>
               </div>
-            <div class="card-map-zoom-btns" role="group" aria-label="Map zoom">
-              <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-              <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-              <button type="button" data-zoom="reset" aria-label="Reset map">reset</button>
-            </div>
-
-            <div class="cong-toggle" role="radiogroup" aria-label="Route display">
-              <button type="button" data-cong="congested" aria-pressed="true">Congested routes</button>
-              <button type="button" data-cong="routes" aria-pressed="false">Routes only</button>
-            </div>
-              <button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="map-expand-btn-info" aria-expanded="false" aria-controls="map-expand-info-pop" aria-label="About the map">i</button>
+<button type="button" class="sat-info-btn map-info-btn map-info-btn-inframe" id="map-expand-btn-info" aria-expanded="false" aria-controls="map-expand-info-pop" aria-label="About the map">i</button>
               <div class="sat-info-pop" id="map-expand-info-pop" hidden>
-                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. Other operators’ published service areas are in blue (same color as other companies on the US map). A dashed contour is 10 miles from the city edge (metro edge if there is no single city) — a distance buffer (est.), not a drive-time isochrone. Surroundings (counties, nearby metros, state lines, coast) are heavily ghosted. Scroll or pinch to zoom, drag to pan; reset shows the whole metro and does not crop the geofence.</p>
-                <p data-edit-id="map-congestion-source">Routes: Census TIGER/Line 2024 primary and secondary roads. "Congested routes" shades them grey to white, and thicker = more congested (est.): road class (interstate/primary vs secondary) × the metro's annual hours of delay per auto commuter from the Texas A&amp;M Transportation Institute 2025 Urban Mobility Report. Not per-road traffic counts. Outlined, labeled shapes are other municipalities the geofence spills into (Census 2020 places; labels hide when they would overlap, zoom in to see more). "Routes only" shows the roads without the congestion shading.</p>
-                <p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
+                <p data-edit-id="map-metro-note">The mini-map shows the whole metro (Census CBSA) in blue, the city boundary in green, and the Tesla geofence in red. The metro outline is not cropped.</p>
+<p data-edit-id="map-metro-source">Metro: Census 2025 CBSA cartographic boundary (500k). City: Census 2020 place cartographic boundary (500k). Geofence: Tesla service area polygon. Areas use an equal-area projection (EPSG:5070).</p>
               </div>
 
           </div>
@@ -791,8 +758,8 @@
     </footer>
   </div>
   <p class="app-version" id="app-version"></p>
-  <script src="app.js?v=1.023.4d.1"></script>
-  <script src="growth.js?v=1.023.4d.1"></script>
+  <script src="app.js?v=1.023.5"></script>
+  <script src="growth.js?v=1.023.5"></script>
   <script src="edit-mode.js?v=2"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fb9795bc50c4bfabcdaeea4b74a88e7"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

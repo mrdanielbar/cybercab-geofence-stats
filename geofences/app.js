@@ -17,7 +17,7 @@ window.INBOUND_SHARE = {
   hash: decodeURIComponent((location.hash || "").replace(/^#/, "")),
 };
 
-const APP_VERSION = "v1.023.4d.1";
+const APP_VERSION = "v1.023.5";
 const SHOW_DENSITY_MODE = true; /* v1.023.3: Density stays in the Map dropdown (16:07). */
 const SHOW_REGULATION_STATE_VIEW = false; /* hide Regulation "State" grain; default is city/metro. */
 window.APP_VERSION = APP_VERSION;
@@ -4227,10 +4227,7 @@ function renderMetroCardMaps(city) {
   document.querySelectorAll(".card-map-inner").forEach((inner) => {
     const host = inner.closest(".card-map") || inner.parentElement || inner;
     const svg = inner.querySelector(".card-metro-svg");
-    const existingDock = legendDockFor(host);
-    const legend = host.querySelector(".metro-map-legend")
-      || (existingDock && existingDock.querySelector(".metro-map-legend"))
-      || inner.querySelector(".metro-map-legend");
+    const legend = host.querySelector(".metro-map-legend") || inner.querySelector(".metro-map-legend");
     const has = !!(rec && rec.paths && rec.paths.metro && rec.paths.geofence);
     const noCity = !!(rec && rec.has_city === false);
     inner.classList.toggle("has-metro-map", has);
@@ -4239,64 +4236,23 @@ function renderMetroCardMaps(city) {
       host.classList.toggle("has-metro-map", has);
       host.classList.toggle("no-city-layer", noCity);
     }
+    host.classList.remove("legend-open");
     if (!svg) return;
     svg.replaceChildren();
     if (!rec || !rec.paths) return;
     svg.setAttribute("viewBox", rec.viewBox || "0 0 1000 1000");
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.setAttribute("role", "img");
-    const defs = svgEl("defs");
-    const pat = svgEl("pattern", {
-      id: "fleet-hatch",
-      patternUnits: "userSpaceOnUse",
-      width: "8",
-      height: "8",
-    });
-    pat.appendChild(svgEl("rect", { width: "8", height: "8", fill: "var(--fleet-fill)" }));
-    pat.appendChild(svgEl("path", {
-      d: "M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6",
-      stroke: "var(--fleet-stroke)",
-      "stroke-width": "2.4",
-      "stroke-opacity": "1",
-    }));
-    defs.appendChild(pat);
-    svg.appendChild(defs);
     const title = (city && (city.title || city.name)) || "Geofence";
     svg.setAttribute("aria-label", `${title}: Tesla geofence inside the city and metro`);
     svg.removeAttribute("aria-hidden");
     const addPath = (d, cls) => {
-      if (!d) return null;
-      const el = svgEl("path", { class: cls, d });
-      svg.appendChild(el);
-      return el;
+      if (!d) return;
+      svg.appendChild(svgEl("path", { class: cls, d }));
     };
-    const ctx = rec.paths;
-    addPath(ctx.ctx_water, "ctx-water");
-    addPath(ctx.ctx_coast, "ctx-coast");
-    addPath(ctx.ctx_states, "ctx-states");
-    addPath(ctx.ctx_counties, "ctx-counties");
-    addPath(ctx.ctx_cbsa, "ctx-cbsa");
-    addPath(ctx.metro, "metro-area");
-    addPath(ctx.city, "city-area");
-    for (const fl of rec.fleets || []) {
-      if (!fl || !fl.path) continue;
-      const el = addPath(fl.path, "fleet-area");
-      if (el) el.setAttribute("data-fleet", fl.name);
-    }
-    addPath(ctx.geofence, "geofence-area");
-    addPath(ctx.range, "range-line");
-    const rng = rec.range;
-    if (ctx.range && rng && rng.label && rng.label_x != null && rng.label_y != null) {
-      const tx = svgEl("text", {
-        class: "range-label",
-        x: rng.label_x,
-        y: rng.label_y,
-        "text-anchor": "start",
-        dy: "0.35em",
-      });
-      tx.textContent = rng.label;
-      svg.appendChild(tx);
-    }
+    addPath(rec.paths.metro, "metro-area");
+    addPath(rec.paths.city, "city-area");
+    addPath(rec.paths.geofence, "geofence-area");
     if (rec.label && rec.label.text) {
       const text = svgEl("text", {
         class: "metro-label",
@@ -4307,77 +4263,10 @@ function renderMetroCardMaps(city) {
       text.textContent = rec.label.text;
       svg.appendChild(text);
     }
-    const munis = rec.spill_munis || [];
-    for (const m of munis) {
-      if (!m || !m.path) continue;
-      const el = addPath(m.path, "spill-muni");
-      if (el && m.name) el.setAttribute("data-muni", m.name);
-    }
-    for (const m of munis) {
-      if (!m || !m.name || m.label_x == null || m.label_y == null) continue;
-      const tx = svgEl("text", {
-        class: "spill-muni-label",
-        x: m.label_x,
-        y: m.label_y,
-        "text-anchor": "middle",
-        dy: "0.35em",
-        "data-muni": m.name,
-      });
-      tx.textContent = m.name;
-      svg.appendChild(tx);
-    }
-    if (legend) {
-      legend.hidden = false;
-      legend.querySelectorAll(".lg-extra").forEach((el) => el.remove());
-      const addRow = (cls, swClass, label) => {
-        const row = document.createElement("div");
-        row.className = "lg-row lg-extra" + (cls ? " " + cls : "");
-        if (swClass) {
-          const sw = document.createElement("span");
-          sw.className = "sw " + swClass;
-          row.appendChild(sw);
-        }
-        row.appendChild(document.createTextNode(label));
-        legend.appendChild(row);
-      };
-      for (const fl of rec.fleets || []) {
-        if (fl && fl.path) addRow("", "sw-other", fl.name);
-      }
-      for (const name of rec.fleets_na || []) {
-        addRow("lg-na", "", name + " area: n/a");
-      }
-      if (ctx.range && rng && rng.label) addRow("", "sw-range", rng.label);
-      if (munis.length) addRow("", "sw-spill", "Other municipalities");
-      const congPack = ((state.congestionRoutes && state.congestionRoutes.cities) || {})[city && city.slug];
-      if (congPack && congPack.routes && congPack.routes.length) {
-        addRow("lg-cong", "sw-cong", "Congestion (est.)");
-      }
-    }
-    renderCongestionRoutes(svg, city && city.slug);
-    if (host !== inner) {
-      placeLegendDock(host);
-      if (!host.querySelector(":scope > .legend-chip")) {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "legend-chip";
-        chip.textContent = "Legend";
-        chip.setAttribute("aria-expanded", "false");
-        chip.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          const open = host.classList.toggle("legend-open");
-          chip.setAttribute("aria-expanded", open ? "true" : "false");
-          chip.textContent = open ? "Hide legend" : "Legend";
-        });
-        host.appendChild(chip);
-      }
-    }
-    setupCardMapNav(host);
-    if (host._cardNav) host._cardNav.reset();
-    requestAnimationFrame(() => { layoutSpillMuniLabels(svg); applyCongestionStyles(svg); });
-    setupCongToggles();
-    setupLegendDockResize();
+    if (legend) legend.hidden = false;
   });
 }
+
 
 function cardMapContentBox(svg) {
   if (!svg) return null;

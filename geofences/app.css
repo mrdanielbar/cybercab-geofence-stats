@@ -3459,8 +3459,8 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
 
 /* v1.023: city-card metro / city / geofence mini-map and coverage line */
 :root, html[data-theme="dark"] {
-  --metro-fill: #3a3d44;
-  --metro-stroke: #8a8e96;
+  --metro-fill: #2a3a4e;
+  --metro-stroke: #8eabc8;
   --fleet-fill: color-mix(in srgb, #7ec8ff 32%, transparent);
   --fleet-stroke: #7ec8ff;
   --city-fill: #3d4a32;
@@ -3469,8 +3469,8 @@ html[data-theme="light"] .minimap .us-drive-route { stroke: #1a6fb8; }
   --fence-stroke: #ff6b6b;
 }
 html[data-theme="light"] {
-  --metro-fill: #d5d7dc;
-  --metro-stroke: #6a6e76;
+  --metro-fill: #c5d6ea;
+  --metro-stroke: #3a6a96;
   --fleet-fill: color-mix(in srgb, #0a6fb8 28%, transparent);
   --fleet-stroke: #0a6fb8;
   --city-fill: #cfe0c4;
@@ -3504,20 +3504,18 @@ html[data-theme="light"] {
 }
 .card-metro-svg .metro-area {
   fill: var(--metro-fill);
-  fill-opacity: 0.52;
   stroke: var(--metro-stroke);
-  stroke-width: calc(1.2px / var(--card-z, 1));
-  stroke-opacity: 0.7;
+  stroke-width: 1.6px;
 }
 .card-metro-svg .city-area {
   fill: var(--city-fill);
   stroke: var(--city-stroke);
-  stroke-width: calc(1.8px / var(--card-z, 1));
+  stroke-width: 1.8px;
 }
 .card-metro-svg .geofence-area {
   fill: var(--fence-fill);
   stroke: var(--fence-stroke);
-  stroke-width: calc(2.2px / var(--card-z, 1));
+  stroke-width: 2.2px;
 }
 .card-metro-svg .metro-label {
   fill: var(--ink);
@@ -3599,7 +3597,7 @@ html[data-theme="light"] .metro-map-legend {
   flex: 0 0 auto;
   box-sizing: border-box;
 }
-.metro-map-legend .sw-metro { background: var(--metro-fill); opacity: 0.7; border: 1.4px solid var(--metro-stroke); }
+.metro-map-legend .sw-metro { background: var(--metro-fill); border: 1.6px solid var(--metro-stroke); }
 .metro-map-legend .sw-city { background: var(--city-fill); border: 1.6px solid var(--city-stroke); }
 .metro-map-legend .sw-fence { background: var(--fence-fill); border: 1.8px solid var(--fence-stroke); }
 .metro-map-legend .sw-other {
@@ -4050,56 +4048,9 @@ html[data-theme="light"] .card-metro-svg .ctx-cbsa { stroke: #1c1f24; }
   height: 8px;
 }
 
-/* Legend chip: collapsed by default on narrow cards so nothing on the map is covered.
-   When opened, the legend and route toggle sit in a dock under the map, not over it. */
-.legend-chip { display: none; }
-.legend-dock { display: none; }
-@media (max-width: 600px) {
-  .card-map.has-metro-map > .legend-chip {
-    display: block;
-    position: absolute;
-    left: 8px;
-    bottom: 8px;
-    z-index: 23;
-    margin: 0;
-    padding: 5px 10px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--bg-2);
-    color: var(--ink);
-    font: 650 12px/1.2 Inter, "Segoe UI", system-ui, sans-serif;
-    cursor: pointer;
-  }
-  .card-map.has-metro-map > .metro-map-legend,
-  .card-map.has-metro-map > .cong-toggle { display: none !important; }
-  .legend-dock {
-    display: none;
-    margin: 8px 0 0;
-    width: 100%;
-    box-sizing: border-box;
-  }
-  /* Dock lives after .card-pane, outside .card-crop's fixed height / overflow:hidden. */
-  .stage:has(.card-map.legend-open) > .legend-dock {
-    display: block;
-    grid-column: 1;
-    grid-row: 4;
-  }
-  .legend-dock .metro-map-legend {
-    display: block;
-    position: static;
-    margin: 0;
-    width: 100%;
-    box-sizing: border-box;
-    pointer-events: auto;
-  }
-  .legend-dock .cong-toggle {
-    display: flex;
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 8px 0 0;
-    max-width: none;
-    pointer-events: auto;
-  }
-}
+
+/* v1.023.5: card map restored to the v1.023.2 three-layer metro map; hide later chrome. */
+.card-map-zoom-btns,
+.cong-toggle,
+.legend-chip,
+.legend-dock { display: none !important; }
