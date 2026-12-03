@@ -9,7 +9,7 @@
       "pop_in_geofence": 797485.6
     }
   ],
-  "robotaxis": 798,
+  "robotaxis": 805,
   "valid_from": "2026-10-18",
   "source": "robotaxi_tracker",
   "fence_date_label": "18 Oct 2026"
